@@ -1,0 +1,184 @@
+import { useRef } from 'react'
+import Battery from './components/Battery'
+import LED from './components/LED'
+import Mascot from './components/Mascot'
+import { useCircuit } from './store'
+import type { PartType } from './store'
+
+const SHELF: { type: PartType; name: string; emoji: string; color: string }[] = [
+  { type: 'battery', name: 'Battery', emoji: '🔋', color: 'bg-amber-300 hover:bg-amber-200' },
+  { type: 'led', name: 'LED', emoji: '💡', color: 'bg-rose-300 hover:bg-rose-200' },
+]
+
+function App() {
+  const parts = useCircuit((s) => s.parts)
+  const running = useCircuit((s) => s.running)
+  const addPart = useCircuit((s) => s.addPart)
+  const movePart = useCircuit((s) => s.movePart)
+  const clearAll = useCircuit((s) => s.clearAll)
+  const setRunning = useCircuit((s) => s.setRunning)
+
+  const svgRef = useRef<SVGSVGElement>(null)
+  // remembers which part is being dragged and where we grabbed it
+  const drag = useRef<{ id: number; dx: number; dy: number } | null>(null)
+
+  const hasBattery = parts.some((p) => p.type === 'battery')
+  const hasLed = parts.some((p) => p.type === 'led')
+  const ledOn = running && hasBattery && hasLed
+
+  const steps = [
+    { label: 'Add a battery', done: hasBattery },
+    { label: 'Add an LED', done: hasLed },
+    { label: 'Press Start', done: ledOn },
+  ]
+  const doneCount = steps.filter((s) => s.done).length
+
+  let message = "Hi! I'm Volt! Tap the battery 🔋 below to begin."
+  if (hasBattery && !hasLed) message = 'Great! Now tap the LED 💡 below.'
+  if (hasBattery && hasLed && !running)
+    message = 'Try dragging the parts around, then press the big green Start button!'
+  if (ledOn) message = 'Yay! The bulb is glowing! Mission complete! 🎉'
+
+  // mouse position relative to the board
+  const boardPoint = (e: React.PointerEvent) => {
+    const rect = svgRef.current!.getBoundingClientRect()
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+  }
+
+  const startDrag = (
+    e: React.PointerEvent<SVGGElement>,
+    id: number,
+    px: number,
+    py: number
+  ) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const pt = boardPoint(e)
+    drag.current = { id, dx: pt.x - px, dy: pt.y - py }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag.current) return
+    const pt = boardPoint(e)
+    movePart(
+      drag.current.id,
+      Math.max(0, pt.x - drag.current.dx),
+      Math.max(0, pt.y - drag.current.dy)
+    )
+  }
+
+  const stopDrag = () => {
+    drag.current = null
+  }
+
+  return (
+    <div className="flex h-screen flex-col bg-sky-100">
+      {/* top: logo + mission card */}
+      <header className="flex items-center gap-4 px-5 py-3">
+        <h1 className="text-2xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
+
+        <div className="ml-auto w-full max-w-xl rounded-3xl border-4 border-yellow-300 bg-yellow-50 px-5 py-3 shadow">
+          <p className="text-lg font-extrabold text-amber-700">⭐ Mission 1: Make the bulb glow!</p>
+          <div className="mt-2 flex gap-4 text-sm font-bold text-slate-600">
+            {steps.map((s) => (
+              <span key={s.label}>
+                {s.done ? '✅' : '⬜'} {s.label}
+              </span>
+            ))}
+          </div>
+          <div className="mt-2 h-3 overflow-hidden rounded-full bg-yellow-200">
+            <div
+              className="h-full rounded-full bg-green-400 transition-all duration-500"
+              style={{ width: `${(doneCount / steps.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* the playground board */}
+      <main className="relative mx-4 min-h-0 flex-1 overflow-hidden rounded-3xl border-4 border-sky-300 bg-white">
+        <svg
+          ref={svgRef}
+          className="absolute inset-0 block h-full w-full"
+          style={{ touchAction: 'none' }}
+        >
+          <defs>
+            <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e0f2fe" strokeWidth="1.5" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)" />
+
+          {parts.map((p) => (
+            <g
+              key={p.id}
+              style={{ cursor: 'grab' }}
+              onPointerDown={(e) => startDrag(e, p.id, p.x, p.y)}
+              onPointerMove={onMove}
+              onPointerUp={stopDrag}
+              onPointerCancel={stopDrag}
+            >
+              {/* invisible grab area, so the whole part is easy to pick up */}
+              <rect
+                x={p.x}
+                y={p.y}
+                width={p.type === 'battery' ? 200 : 60}
+                height={p.type === 'battery' ? 60 : 145}
+                fill="transparent"
+              />
+              {p.type === 'battery' ? (
+                <Battery x={p.x} y={p.y} />
+              ) : (
+                <LED x={p.x} y={p.y} on={ledOn} />
+              )}
+            </g>
+          ))}
+        </svg>
+
+        {/* Volt + speech bubble (pointer-events-none so it never blocks dragging) */}
+        <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2">
+          <Mascot happy={ledOn} />
+          <div className="mb-10 max-w-xs rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
+            {message}
+          </div>
+        </div>
+      </main>
+
+      {/* bottom toy-shelf */}
+      <footer className="flex items-center justify-between gap-4 px-5 py-3">
+        <div className="flex gap-4">
+          {SHELF.map((s) => (
+            <button
+              key={s.type}
+              onClick={() => addPart(s.type)}
+              className={`flex h-20 w-24 flex-col items-center justify-center rounded-3xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 hover:rotate-2 active:scale-95 ${s.color}`}
+            >
+              <span className="text-3xl">{s.emoji}</span>
+              <span className="text-sm font-extrabold">{s.name}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={clearAll}
+            className="rounded-full bg-white px-5 py-3 font-extrabold text-slate-600 shadow hover:bg-slate-100"
+          >
+            🗑️ Clear
+          </button>
+          <button
+            onClick={() => setRunning(!running)}
+            className={`rounded-full px-8 py-4 text-xl font-extrabold text-white shadow-lg transition active:scale-95 ${
+              running ? 'bg-rose-500 hover:bg-rose-400' : 'bg-green-500 hover:bg-green-400'
+            }`}
+          >
+            {running ? '⏹ Stop' : '▶ Start'}
+          </button>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+export default App
