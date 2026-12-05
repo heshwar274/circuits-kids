@@ -137,11 +137,25 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
         const bp = state.parts.find((p) => isBoard(p.type)) as Part
         const gnd = sim.voltageAt({ partId: bp.id, term: 'GND' }) ?? 0
         const volts = (pin: string) => (sim.voltageAt({ partId: bp.id, term: pin }) ?? 0) - gnd
+        // an HC-SR04 (or the car's) answers if it is powered and its TRIG/ECHO go to these pins
+        const node = (partId: number, term: string) => sim.nodeOf({ partId, term })
+        const sonar = (trig: string, echo: string) => {
+          const s = state.parts.find(
+            (p) =>
+              (p.type === 'distance' || p.type === 'car') &&
+              sim.powered.has(p.id) &&
+              node(p.id, 'trig') === node(bp.id, trig) &&
+              node(p.id, 'echo') === node(bp.id, echo)
+          )
+          if (!s) return 0
+          return s.type === 'car' ? carDistance(carRef.current) : state.room.distance
+        }
         const changed = stepMachine(
           m,
           {
             board: boardType,
             volts,
+            sonar,
             analog: (pin) => Math.max(0, Math.min(def.adcMax, Math.round((volts(pin) / def.logicV) * def.adcMax))),
             phoneSwitch: (name) => !!phoneRef.current.switches[name],
             phoneHold: (name) => !!phoneRef.current.holds[name],

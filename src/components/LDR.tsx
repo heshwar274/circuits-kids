@@ -34,8 +34,16 @@ export default function LDR({ x, y, light = 0.8, rotation = 0 }: LDRProps) {
       <line x1="70" y1="22" x2="94" y2="22" stroke="#6b7280" strokeWidth="4" />
 
       {/* the sensor disc with its wiggly track */}
-      <circle cx="50" cy="22" r="20" fill="#fdba74" stroke="#1f2937" strokeWidth="3" />
-      <path d="M 38 12 H 62 V 17 H 38 V 22 H 62 V 27 H 38 V 32 H 62" fill="none" stroke="#9a3412" strokeWidth="2.5" />
+      <circle cx="50" cy="22" r="20" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
+      <circle cx="50" cy="22" r="17" fill="#fb923c" stroke="#c2410c" strokeWidth="1.5" />
+      <path d="M 37 13 H 63 V 17.5 H 37 V 22 H 63 V 26.5 H 37 V 31 H 63" fill="none" stroke="#7c2d12" strokeWidth="2" />
+      {/* the clear coating catches the light */}
+      <ellipse cx="43" cy="14" rx="6" ry="3" fill="white" opacity={0.25 + 0.5 * light} />
+      {light > 0.5 && (
+        <circle cx="50" cy="22" r="20" fill="#fde047" opacity="0">
+          <animate attributeName="opacity" values="0;0.18;0" dur="2s" repeatCount="indefinite" />
+        </circle>
+      )}
 
       {/* its resistance right now */}
       <text

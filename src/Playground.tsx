@@ -126,7 +126,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
   arduino: { title: '🟦 Arduino Uno', text: 'A tiny computer. Pins with ~ can dim. 5V and GND give power to sensors. Pin 13 also has a little built-in light, L.' },
   esp32: { title: '⬛ ESP32', text: 'Like an Arduino, but with WiFi and Bluetooth. Its pins give 3.3 V, not 5 V. Use the 3V3 pin to power sensors. Analog pins: 32 to 35.' },
   temp: { title: '🌡️ Temperature sensor (TMP36)', text: 'VCC to {power}, GND to GND, OUT to an analog pin. The "temperature °C" value block turns its voltage into degrees. Change the room temperature in the corner.' },
-  distance: { title: '📏 Distance sensor', text: 'VCC to {power}, GND to GND, OUT to an analog pin. Use the "distance cm" value block. Move your hand with the slider in the corner.' },
+  distance: { title: '📏 Ultrasonic distance sensor (HC-SR04)', text: 'VCC to {power}, GND to GND, TRIG and ECHO to two digital pins. It sends a squeak too high to hear and times the echo. Use the "distance cm" value block with the same pins. Move your hand with the slider in the corner.' },
   pir: { title: '🚶 Motion sensor (PIR)', text: 'VCC to {power}, GND to GND, OUT to a digital pin. OUT goes HIGH when someone moves. Use "Walk past" in the corner.' },
   sound: { title: '👂 Sound sensor', text: 'VCC to {power}, GND to GND, OUT to a pin. OUT goes HIGH on a loud sound. Press 👏 Clap in the corner.' },
   soil: { title: '🌱 Soil moisture sensor', text: 'VCC to {power}, GND to GND, OUT to an analog pin. Wet soil gives a big number, dry soil a small one.' },
@@ -135,7 +135,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
   display: { title: '📺 Screen (16×2 LCD)', text: 'VCC to {power}, GND to GND. SDA and SCL must go to the board’s SDA and SCL pins (Uno: A4 and A5, ESP32: 21 and 22).' },
   relay: { title: '🧲 Relay', text: 'A switch worked by a tiny magnet. VCC to {power}, GND to GND, IN to a pin. When IN is HIGH, COM and NO join up, and a separate battery can run a pump or motor.' },
   pump: { title: '💧 Water pump', text: 'A motor that pushes water. It needs lots of current: run it from a battery through a relay.' },
-  car: { title: '🚗 Robot car kit', text: 'Has its own batteries for the wheels. VCC to {power}, GND to GND. LEFT and RIGHT set each wheel’s speed (use dimming pins). DIST tells how far the wall is: read it with "distance cm".' },
+  car: { title: '🚗 Robot car kit', text: 'Has its own batteries for the wheels. VCC to {power}, GND to GND. LEFT and RIGHT set each wheel’s speed (use dimming pins). TRIG and ECHO are its front distance sensor: read it with "distance cm".' },
 }
 
 // parts that need power from VCC and GND to work
@@ -385,6 +385,21 @@ export default function Playground() {
       sound: room.sound >= 0.5 ? 'LOUD!' : 'quiet',
       soil: `${Math.round(room.moisture * 100)}% wet`,
     })[type as string]
+  // 0 … 1: how strongly a sensor senses right now (drives its animation)
+  const sensorLevel = (type: PartType) =>
+    ({
+      temp: Math.max(0, Math.min(1, room.temp / 45)),
+      distance: 1 - Math.min(200, room.distance) / 200,
+      pir: room.motion ? 1 : 0,
+      sound: room.sound,
+      soil: room.moisture,
+    })[type as string] ?? 0
+  // the robot car's wheel speeds, from its LEFT/RIGHT voltages
+  const carWheel = (id: number, term: 'left' | 'right') => {
+    const v = (t: string) => sim.voltageAt({ partId: id, term: t }) ?? 0
+    const supply = Math.max(0.1, v('vcc') - v('gnd'))
+    return Math.max(0, Math.min(1, (v(term) - v('gnd')) / supply))
+  }
   const pinHigh = (pin: string) => {
     const d = runtime.drive.get(pin)
     return running && d?.mode === 'out' ? d.duty : 0
@@ -1065,6 +1080,8 @@ export default function Playground() {
                   type={p.type as BoardType}
                   running={running}
                   pinHigh={p.id === boardPart?.id ? pinHigh : undefined}
+                  talking={p.id === boardPart?.id && runtime.out.serial.length > 0}
+                  wireless={p.id === boardPart?.id && programInfo.usesPhone}
                   rotation={p.rotation ?? 0}
                 />
               )}
@@ -1075,6 +1092,7 @@ export default function Playground() {
                   type={p.type}
                   powered={running && sim.powered.has(p.id)}
                   reading={sensorReading(p.type)}
+                  level={sensorLevel(p.type)}
                   rotation={p.rotation ?? 0}
                 />
               )}
@@ -1088,7 +1106,7 @@ export default function Playground() {
               {p.type === 'relay' && (
                 <Relay x={p.x} y={p.y} on={running && sim.relaysOn.has(p.id)} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />
               )}
-              {p.type === 'car' && <RobotCar x={p.x} y={p.y} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />}
+              {p.type === 'car' && <RobotCar x={p.x} y={p.y} powered={running && sim.powered.has(p.id)} left={carWheel(p.id, 'left')} right={carWheel(p.id, 'right')} rotation={p.rotation ?? 0} />}
               {p.type === 'led' && (
                 <LED
                   x={p.x}

@@ -131,7 +131,13 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
   arduino: boardTerminals('arduino'),
   esp32: boardTerminals('esp32'),
   temp: MODULE_PINS,
-  distance: MODULE_PINS,
+  distance: [
+    // HC-SR04 ultrasonic sensor, pins in the real order
+    { name: 'vcc', dx: 40, dy: 84 },
+    { name: 'trig', dx: 60, dy: 84 },
+    { name: 'echo', dx: 80, dy: 84 },
+    { name: 'gnd', dx: 100, dy: 84 },
+  ],
   pir: MODULE_PINS,
   sound: MODULE_PINS,
   soil: MODULE_PINS,
@@ -160,11 +166,12 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'no', dx: 125, dy: 6 },
   ],
   car: [
-    { name: 'vcc', dx: 25, dy: 114 },
-    { name: 'gnd', dx: 55, dy: 114 },
-    { name: 'left', dx: 85, dy: 114 },
-    { name: 'right', dx: 115, dy: 114 },
-    { name: 'dist', dx: 145, dy: 114 },
+    { name: 'vcc', dx: 20, dy: 124 },
+    { name: 'gnd', dx: 46, dy: 124 },
+    { name: 'left', dx: 72, dy: 124 },
+    { name: 'right', dx: 98, dy: 124 },
+    { name: 'trig', dx: 124, dy: 124 },
+    { name: 'echo', dx: 150, dy: 124 },
   ],
 }
 
@@ -211,7 +218,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   arduino: { w: BOARDS.arduino.w, h: BOARDS.arduino.h },
   esp32: { w: BOARDS.esp32.w, h: BOARDS.esp32.h },
   temp: { w: 110, h: 90 },
-  distance: { w: 110, h: 90 },
+  distance: { w: 140, h: 90 },
   pir: { w: 110, h: 90 },
   sound: { w: 110, h: 90 },
   soil: { w: 110, h: 90 },
@@ -219,7 +226,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   rgb: { w: 100, h: 150 },
   display: { w: 200, h: 100 },
   relay: { w: 140, h: 100 },
-  car: { w: 170, h: 120 },
+  car: { w: 170, h: 130 },
 }
 
 // The world around the circuit, which sensors can feel. Kids change it with sliders.

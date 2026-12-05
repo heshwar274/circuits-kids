@@ -14,7 +14,8 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
       <line x1="74" y1="40" x2="94" y2="40" stroke="#6b7280" strokeWidth="4" />
 
       {/* square base with four little feet */}
-      <rect x="24" y="18" width="52" height="44" rx="8" fill="#334155" stroke="#1f2937" strokeWidth="3" />
+      <rect x="24" y="18" width="52" height="44" rx="4" fill="#1f2937" stroke="#000" strokeWidth="2" />
+      <rect x="27" y="21" width="46" height="38" rx="3" fill="none" stroke="#cbd5e1" strokeWidth="2.5" />
       {[
         [30, 24],
         [70, 24],
@@ -26,13 +27,15 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
 
       {/* the round cap: pressed = pushed down and glowing green */}
       {pressed && <circle cx="50" cy="40" r="19" fill="#4ade80" opacity="0.45" />}
+      <circle cx="50" cy="41" r="15" fill="#0f172a" />
       <circle
         cx="50"
         cy={pressed ? 42 : 38}
         r={pressed ? 13 : 15}
         fill={pressed ? '#16a34a' : '#ef4444'}
         stroke="#1f2937"
-        strokeWidth="3"
+        strokeWidth="2.5"
+        style={{ transition: 'all 0.08s' }}
       />
       {!pressed && <ellipse cx="45" cy="33" rx="5" ry="3" fill="white" opacity="0.6" />}
 

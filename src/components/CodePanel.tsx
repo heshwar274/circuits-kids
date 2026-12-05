@@ -188,8 +188,9 @@ function defaultValue(k: Value['k'], ctx: Ctx): Value {
       return { k, name: ctx.vars[0] ?? 'count' }
     case 'analog':
     case 'temp':
-    case 'dist':
       return { k, pin: b.analog[0] }
+    case 'dist':
+      return ctx.board === 'esp32' ? { k, trig: 'D5', echo: 'D18' } : { k, trig: 'D9', echo: 'D10' }
     case 'digital':
       return { k, pin: b.digital[0] }
     case 'random':
@@ -220,8 +221,16 @@ function ValueEdit({ value, onChange, ctx }: { value: Value; onChange: (v: Value
           ))}
         </select>
       )}
-      {(value.k === 'analog' || value.k === 'temp' || value.k === 'dist') && (
+      {(value.k === 'analog' || value.k === 'temp') && (
         <PinSelect value={value.pin} pins={b.analog} onChange={(pin) => onChange({ ...value, pin })} />
+      )}
+      {value.k === 'dist' && (
+        <>
+          trig
+          <PinSelect value={value.trig} pins={b.digital} onChange={(trig) => onChange({ ...value, trig })} />
+          echo
+          <PinSelect value={value.echo} pins={b.digital} onChange={(echo) => onChange({ ...value, echo })} />
+        </>
       )}
       {value.k === 'digital' && <PinSelect value={value.pin} pins={b.digital} onChange={(pin) => onChange({ k: 'digital', pin })} />}
       {value.k === 'random' && (

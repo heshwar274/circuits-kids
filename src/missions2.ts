@@ -546,7 +546,7 @@ export const MISSIONS2: Mission[] = [
     steps: [
       {
         label: 'Power the distance sensor',
-        hint: 'Add the distance sensor 📏. Wire VCC → 5V, GND → GND, OUT → A0.',
+        hint: 'Add the HC-SR04 distance sensor 📏. Wire VCC → 5V, GND → GND, TRIG → pin 9, ECHO → pin 10.',
         check: (s) => now(s, 'powered:distance'),
       },
       {
@@ -556,7 +556,7 @@ export const MISSIONS2: Mission[] = [
       },
       {
         label: 'Code: if distance < 20 → beep',
-        hint: 'In 🧩 Code: if "distance cm" on A0 < 20 → turn pin 8 ON, else → OFF.',
+        hint: 'In 🧩 Code: if "distance cm" (trig 9, echo 10) < 20 → turn pin 8 ON, else → OFF.',
         check: (s) => now(s, 'code:if', 'code:v:dist'),
       },
       {
@@ -574,7 +574,7 @@ export const MISSIONS2: Mission[] = [
       slides: [
         {
           title: 'Bouncing signals',
-          text: 'Distance sensors send out invisible light or sound, and time how long it takes to bounce back. Cars use them to help drivers park.',
+          text: 'The HC-SR04 is like a bat: one silver eye shouts a sound too high for us to hear, the other listens for the echo. The longer the echo takes, the further away the wall. Cars use this to help drivers park.',
           scene: 'robot',
         },
       ],
@@ -914,8 +914,8 @@ export const MISSIONS2: Mission[] = [
     ],
     steps: [
       {
-        label: 'Power the car and wire LEFT, RIGHT, DIST',
-        hint: 'Add the robot car 🚗. Wire VCC → 5V, GND → GND, LEFT → pin 5, RIGHT → pin 6, DIST → A0.',
+        label: 'Power the car and wire its pins',
+        hint: 'Add the robot car 🚗. Wire VCC → 5V, GND → GND, LEFT → pin 5, RIGHT → pin 6, TRIG → pin 9, ECHO → pin 10.',
         check: (s) => now(s, 'powered:car'),
       },
       {
@@ -925,7 +925,7 @@ export const MISSIONS2: Mission[] = [
       },
       {
         label: 'Turn away from walls',
-        hint: 'Add: if "distance cm" on A0 < 30 → set pin 6 brightness to 0 (one wheel stops, so it turns), else both 200. Press ↺ Reset after a crash.',
+        hint: 'Add: if "distance cm" (trig 9, echo 10) < 30 → set pin 6 brightness to 0 (one wheel stops, so it turns), else both 200. Press ↺ Reset after a crash.',
         check: (s) => ever(s, 'carAvoided'),
       },
     ],

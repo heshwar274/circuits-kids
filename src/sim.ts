@@ -48,7 +48,7 @@ const MODULE_MIN_VOLTS = 2.5 // below this between vcc and gnd, a module is not 
 export type Environment = {
   light: number // 0 = dark, 1 = full sun
   room?: Room
-  carDistance?: number // the robot car's own distance sensor (cm)
+  carDistance?: number // the robot car's own distance sensor (cm), read by the program through TRIG/ECHO
 }
 
 // A light sensor (LDR): about 400 Ω in full sun, about 100 kΩ in the dark.
@@ -58,20 +58,17 @@ export const ldrOhms = (light: number) => 400 * Math.pow(10, 2.4 * (1 - Math.min
 export type PinDrive = { mode: 'out'; duty: number } | { mode: 'pullup' }
 export type BoardDrive = Map<string, PinDrive>
 
-const SENSOR_TYPES = ['temp', 'distance', 'pir', 'sound', 'soil'] as const
-const MODULE_TYPES = [...SENSOR_TYPES, 'servo', 'display', 'relay', 'car'] as string[]
+// sensors with an OUT pin that gives a voltage (the HC-SR04 distance sensor answers with timing instead)
+const SENSOR_TYPES = ['temp', 'pir', 'sound', 'soil'] as const
+const MODULE_TYPES = [...SENSOR_TYPES, 'distance', 'servo', 'display', 'relay', 'car'] as string[]
 const isSensor = (t: string) => (SENSOR_TYPES as readonly string[]).includes(t)
 
 // a sensor's signal voltage, for a given supply voltage
-function sensorVolts(type: string, supply: number, room: Room, carDistance?: number) {
+function sensorVolts(type: string, supply: number, room: Room) {
   const clamp = (v: number) => Math.max(0, Math.min(supply, v))
   switch (type) {
     case 'temp':
       return clamp(0.5 + room.temp * 0.01) // TMP36: 0.5 V at 0 °C, +10 mV per °C
-    case 'distance':
-      return clamp((supply * Math.min(200, room.distance)) / 200) // 0 V = touching, full = 2 m away
-    case 'car':
-      return clamp((supply * Math.min(200, carDistance ?? 200)) / 200)
     case 'pir':
       return room.motion ? supply : 0
     case 'sound':
@@ -107,7 +104,7 @@ function resistivePieces(parts: Part[], find: (k: string) => string, key: (id: n
     // modules draw a little power, and their inputs are almost (but not quite) disconnected
     if (MODULE_TYPES.includes(p.type)) {
       pieces.push({ a: at(p, 'vcc'), b: at(p, 'gnd'), ohms: MODULE_LOAD_OHMS, partId: p.id, kind: 'load' })
-      const inputs = { servo: ['sig'], display: ['sda', 'scl'], relay: ['in'], car: ['left', 'right'] }[p.type as string] ?? []
+      const inputs = { servo: ['sig'], display: ['sda', 'scl'], relay: ['in'], car: ['left', 'right', 'trig'], distance: ['trig'] }[p.type as string] ?? []
       inputs.forEach((t) => pieces.push({ a: at(p, t), b: at(p, 'gnd'), ohms: MODULE_INPUT_OHMS, partId: p.id, kind: 'load' }))
     }
   }
@@ -330,12 +327,10 @@ function solveCircuit(
     relays.forEach((r, k) => relayOn[k] && stamp(at(r, 'com'), at(r, 'no'), 1 / SWITCH_ON_RESISTANCE))
     sources.forEach((s) => stamp(s.node, s.gnd, s.g, s.v * s.g))
     modules.forEach((m, k) => {
-      if (!powered[k]) return
-      const out = m.type === 'car' ? 'dist' : 'out'
-      if (!isSensor(m.type) && m.type !== 'car') return
+      if (!powered[k] || !isSensor(m.type)) return
       const supply = volts ? vAt(volts, at(m, 'vcc')) - vAt(volts, at(m, 'gnd')) : 0
-      const v = sensorVolts(m.type, supply, room, env.carDistance)
-      stamp(at(m, out), at(m, 'gnd'), 1 / MODULE_OUT_OHMS, v / MODULE_OUT_OHMS)
+      const v = sensorVolts(m.type, supply, room)
+      stamp(at(m, 'out'), at(m, 'gnd'), 1 / MODULE_OUT_OHMS, v / MODULE_OUT_OHMS)
     })
     batteries.forEach((b, k) => {
       const row = N + k

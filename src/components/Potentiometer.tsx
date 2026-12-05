@@ -16,19 +16,24 @@ export default function Potentiometer({ x, y, knob = 0.5, rotation = 0 }: PotPro
       <line x1="50" y1="54" x2="50" y2="74" stroke="#6b7280" strokeWidth="4" />
 
       {/* body */}
-      <rect x="22" y="6" width="56" height="48" rx="12" fill="#c4b5fd" stroke="#1f2937" strokeWidth="3" />
+      <rect x="22" y="6" width="56" height="48" rx="6" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="2.5" />
+      <circle cx="50" cy="30" r="21" fill="#cbd5e1" stroke="#64748b" strokeWidth="2" />
+      {Array.from({ length: 18 }).map((_, i) => (
+        <line key={i} x1="50" y1="11" x2="50" y2="15" stroke="#111827" strokeWidth="2" transform={`rotate(${i * 20} 50 30)`} />
+      ))}
 
       {/* the knob, pointing where the wiper is */}
-      <circle cx="50" cy="30" r="17" fill="#f1f5f9" stroke="#1f2937" strokeWidth="3" />
+      <circle cx="50" cy="30" r="17" fill="#1f2937" stroke="#000" strokeWidth="2" />
+      <circle cx="50" cy="30" r="12" fill="#334155" />
       <line
         x1="50"
         y1="30"
         x2="50"
         y2="16"
-        stroke="#7c3aed"
-        strokeWidth="5"
+        stroke="#f8fafc"
+        strokeWidth="4"
         strokeLinecap="round"
-        transform={`rotate(${angle} 50 30)`}
+        style={{ transform: `rotate(${angle}deg)`, transformBox: 'view-box', transformOrigin: '50px 30px', transition: 'transform 0.15s ease-out' }}
       />
       <circle cx="50" cy="30" r="3.5" fill="#1f2937" />
 

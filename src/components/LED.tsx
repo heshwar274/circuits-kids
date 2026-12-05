@@ -54,6 +54,16 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
       {/* bright layer on top, fades in with brightness */}
       {on && <path d={dome} fill={c.on} opacity={brightness} />}
 
+      {/* what you can see inside a real LED: the post (+) and the bigger anvil (−) with its tiny chip */}
+      {!burnt && (
+        <g opacity="0.75">
+          <path d="M 18 62 V 46 H 24 V 62" fill="none" stroke="#e2e8f0" strokeWidth="2" />
+          <path d="M 34 62 V 46 L 30 40 H 44 L 42 46 V 62" fill="#cbd5e1" opacity="0.6" stroke="#e2e8f0" strokeWidth="1.5" />
+          <rect x="35" y="37" width="4" height="3" fill={on ? 'white' : '#475569'} />
+          <path d="M 37 37 Q 30 30 23 46" fill="none" stroke="#e2e8f0" strokeWidth="0.8" />
+        </g>
+      )}
+
       {/* shine */}
       {!burnt && (
         <ellipse cx="22" cy="28" rx="5" ry="9" fill="white" opacity={on ? 0.35 + 0.4 * brightness : 0.3} />

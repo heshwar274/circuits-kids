@@ -14,7 +14,7 @@ export type Value =
   | { k: 'analog'; pin: string } // analogRead: 0 … 1023 (Arduino) or 0 … 4095 (ESP32)
   | { k: 'digital'; pin: string } // digitalRead: 1 (HIGH) or 0 (LOW)
   | { k: 'temp'; pin: string } // a TMP36 temperature sensor, in °C
-  | { k: 'dist'; pin: string } // a distance sensor, in cm
+  | { k: 'dist'; trig: string; echo: string } // an HC-SR04 ultrasonic distance sensor, in cm
   | { k: 'random'; min: number; max: number }
   | { k: 'phoneSlider'; name: string } // a slider on the phone, 0 … 100
   | { k: 'time' } // seconds since the board started
@@ -116,6 +116,8 @@ export function scanProgram(p: Program) {
     if (c.k === 'high') inputs.add(c.pin)
   })
   values.forEach((v) => v.k === 'digital' && inputs.add(v.pin))
+  const sonars = new Map<string, string>() // trig pin → echo pin
+  values.forEach((v) => v.k === 'dist' && sonars.set(v.trig, v.echo))
   const servos = new Set(stmts.flatMap((s) => (s.t === 'servo' ? [s.pin] : [])))
   const phoneSwitches = new Set(conds.flatMap((c) => (c.k === 'phoneSwitch' ? [c.name] : [])))
   const phoneHolds = new Set(conds.flatMap((c) => (c.k === 'phoneHold' ? [c.name] : [])))
@@ -131,6 +133,7 @@ export function scanProgram(p: Program) {
     pullups,
     inputs,
     servos,
+    sonars,
     usesSerial: stmts.some((s) => s.t === 'print'),
     usesLcd: stmts.some((s) => s.t === 'lcd' || s.t === 'lcdClear'),
     usesPhone: phoneSwitches.size + phoneHolds.size + phoneSliders.size + phoneShows.size > 0 || types.has('phoneNotify'),
@@ -253,7 +256,7 @@ function valueCode(v: Value, board: BoardType): string {
     case 'temp':
       return `((analogRead(${pinCode(v.pin)}) * ${b.logicV} / ${b.adcMax}.0 - 0.5) * 100)`
     case 'dist':
-      return `(analogRead(${pinCode(v.pin)}) * 200 / ${b.adcMax})`
+      return `readDistanceCm(${pinCode(v.trig)}, ${pinCode(v.echo)})`
     case 'random':
       return `random(${num(v.min)}, ${num(v.max + 1)})`
     case 'phoneSlider':
@@ -347,11 +350,25 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
   if (info.usesLcd) lines.push('LiquidCrystal_I2C lcd(0x27, 16, 2);')
   if (info.usesPhone) lines.push('KidsPhone phone;')
   if (info.vars.length || info.servos.size || info.usesLcd || info.usesPhone) lines.push('')
+  if (info.sonars.size)
+    lines.push(
+      '// HC-SR04: send a 10 µs ping, then time the echo (sound takes 58 µs per cm, there and back)',
+      'long readDistanceCm(int trig, int echo) {',
+      '  digitalWrite(trig, LOW);',
+      '  delayMicroseconds(2);',
+      '  digitalWrite(trig, HIGH);',
+      '  delayMicroseconds(10);',
+      '  digitalWrite(trig, LOW);',
+      '  return pulseIn(echo, HIGH, 30000) / 58;',
+      '}',
+      ''
+    )
 
   lines.push('void setup() {')
   info.outputs.forEach((pin) => lines.push(`  pinMode(${pinCode(pin)}, OUTPUT);`))
   info.pullups.forEach((pin) => lines.push(`  pinMode(${pinCode(pin)}, INPUT_PULLUP);`))
   info.inputs.forEach((pin) => !info.pullups.has(pin) && lines.push(`  pinMode(${pinCode(pin)}, INPUT);`))
+  info.sonars.forEach((echo, trig) => lines.push(`  pinMode(${pinCode(trig)}, OUTPUT);`, `  pinMode(${pinCode(echo)}, INPUT);`))
   info.servos.forEach((pin) => lines.push(`  servo${pinCode(pin)}.attach(${pinCode(pin)});`))
   if (info.usesSerial) lines.push(`  Serial.begin(${board === 'esp32' ? 115200 : 9600});`)
   if (info.usesLcd) lines.push('  lcd.init();', '  lcd.backlight();')
@@ -373,6 +390,7 @@ export type World = {
   board: BoardType
   analog: (pin: string) => number // 0 … adcMax
   volts: (pin: string) => number // the pin's voltage
+  sonar: (trig: string, echo: string) => number // an HC-SR04 on these pins: distance in cm (0 = no echo)
   phoneSwitch: (name: string) => boolean
   phoneHold: (name: string) => boolean
   phoneSlider: (name: string) => number
@@ -436,7 +454,7 @@ function evalValue(m: Machine, v: Value, w: World, now: number): number {
     case 'temp':
       return Math.round(((w.analog(v.pin) * b.logicV) / b.adcMax - 0.5) * 1000) / 10
     case 'dist':
-      return Math.round((w.analog(v.pin) * 200) / b.adcMax)
+      return Math.round(w.sonar(v.trig, v.echo))
     case 'random':
       return Math.floor(v.min + Math.random() * (v.max - v.min + 1))
     case 'phoneSlider':

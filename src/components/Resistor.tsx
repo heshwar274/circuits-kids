@@ -46,16 +46,28 @@ export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorPro
       <line x1="76" y1="20" x2="94" y2="20" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" />
 
       {/* body */}
-      <rect x="20" y="5" width="60" height="30" rx="15" fill="#fde68a" stroke="#1f2937" strokeWidth="3" />
+      <defs>
+        <linearGradient id="res-body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#d6b98a" />
+          <stop offset="0.35" stopColor="#f5e2bd" />
+          <stop offset="1" stopColor="#b8956a" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M 30 6 Q 20 6 20 20 Q 20 34 30 34 Q 36 34 38 30 H 62 Q 64 34 70 34 Q 80 34 80 20 Q 80 6 70 6 Q 64 6 62 10 H 38 Q 36 6 30 6 Z"
+        fill="url(#res-body)"
+        stroke="#1f2937"
+        strokeWidth="2.5"
+      />
 
       {/* colour bands */}
-      <rect x="32" y="6.5" width="6" height="27" fill={first} />
-      <rect x="42" y="6.5" width="6" height="27" fill={second} />
-      <rect x="52" y="6.5" width="6" height="27" fill={multiplier} />
-      <rect x="67" y="6.5" width="5" height="27" fill="#ca8a04" />
+      <rect x="27" y="7.5" width="5" height="25" fill={first} />
+      <rect x="42" y="11" width="5" height="18" fill={second} />
+      <rect x="52" y="11" width="5" height="18" fill={multiplier} />
+      <rect x="68" y="7.5" width="4" height="25" fill="#ca8a04" />
 
       {/* glossy highlight */}
-      <rect x="28" y="9" width="44" height="5" rx="2.5" fill="white" opacity="0.4" />
+      <rect x="26" y="10" width="48" height="3" rx="1.5" fill="white" opacity="0.45" />
 
       {/* value label */}
       <text

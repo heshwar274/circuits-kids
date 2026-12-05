@@ -13,24 +13,19 @@ export default function Switch({ x, y, closed = false, rotation = 0 }: SwitchPro
       <line x1="6" y1="40" x2="22" y2="40" stroke="#6b7280" strokeWidth="4" />
       <line x1="78" y1="40" x2="94" y2="40" stroke="#6b7280" strokeWidth="4" />
 
-      {/* base */}
-      <rect x="16" y="28" width="68" height="24" rx="8" fill="#e0f2fe" stroke="#1f2937" strokeWidth="3" />
+      {/* black body with a silver nut, like a real toggle switch */}
+      <rect x="16" y="28" width="68" height="24" rx="4" fill="#1f2937" stroke="#000" strokeWidth="2" />
+      <rect x="20" y="31" width="60" height="4" rx="2" fill="white" opacity="0.15" />
+      <polygon points="40,28 60,28 64,22 36,22" fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
 
-      {/* the two contacts */}
-      <circle cx="30" cy="40" r="5" fill="#94a3b8" stroke="#1f2937" strokeWidth="2" />
-      <circle cx="70" cy="40" r="5" fill="#94a3b8" stroke="#1f2937" strokeWidth="2" />
+      {/* the metal lever: tipped right = ON, tipped left = OFF (it flips smoothly) */}
+      <g style={{ transform: `rotate(${closed ? 30 : -30}deg)`, transformBox: 'view-box', transformOrigin: '50px 25px', transition: 'transform 0.18s ease-out' }}>
+        <rect x="47" y="2" width="6" height="23" rx="3" fill="#e2e8f0" stroke="#475569" strokeWidth="1.5" />
+        <circle cx="50" cy="3" r="5" fill={closed ? '#16a34a' : '#dc2626'} stroke="#1f2937" strokeWidth="1.5" />
+      </g>
 
-      {/* the lever: down = touching both contacts (ON), up = a gap (OFF) */}
-      <line
-        x1="30"
-        y1="40"
-        x2={closed ? 70 : 62}
-        y2={closed ? 40 : 12}
-        stroke={closed ? '#16a34a' : '#dc2626'}
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-      <circle cx={closed ? 70 : 62} cy={closed ? 40 : 12} r="5" fill={closed ? '#16a34a' : '#dc2626'} stroke="#1f2937" strokeWidth="2" />
+      {/* a little light inside the body shows when it connects */}
+      <circle cx="26" cy="44" r="3" fill={closed ? '#4ade80' : '#334155'} />
 
       {/* ON / OFF label */}
       <text
