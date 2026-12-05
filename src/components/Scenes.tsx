@@ -17,6 +17,37 @@ import {
 } from './InteractiveScenes'
 import type { InteractProps } from './InteractiveScenes'
 import {
+  ButtonHoldScene,
+  ButtonSpringScene,
+  BuzzerBackwardsScene,
+  BuzzerScene,
+  DoorbellScene,
+  SwitchVsButtonScene,
+} from './PartScenes'
+import {
+  MotorScene,
+  TransistorScene,
+  TransistorTapScene,
+  ArduinoScene,
+  BlocksScene,
+  LoopFlowScene,
+  AnalogDigitalScene,
+  PwmScene,
+  PwmSliderScene,
+  SerialScene,
+  VariableScene,
+  SensorNumberScene,
+  RelayScene,
+  ServoScene,
+  RgbMixScene,
+  LcdScene,
+  RobotScene,
+  SmartHomeScene,
+  Esp32Scene,
+  WifiScene,
+  CloudScene,
+} from './ChipScenes'
+import {
   AndGateScene,
   DividerScene,
   LdrScene,
@@ -316,6 +347,10 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   meterProbe: MeterProbeScene,
   divider: DividerScene,
   ldrSun: LdrSunScene,
+  buttonHold: ButtonHoldScene,
+  transistorTap: TransistorTapScene,
+  pwmSlider: PwmSliderScene,
+  rgbMix: RgbMixScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -324,6 +359,29 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   meter: MeterScene,
   potInside: PotInsideScene,
   ldr: LdrScene,
+  buttonSpring: ButtonSpringScene,
+  switchVsButton: SwitchVsButtonScene,
+  buzzer: BuzzerScene,
+  buzzerBackwards: BuzzerBackwardsScene,
+  doorbell: DoorbellScene,
+  motor: MotorScene,
+  transistor: TransistorScene,
+  arduino: ArduinoScene,
+  blocks: BlocksScene,
+  loopFlow: LoopFlowScene,
+  analogDigital: AnalogDigitalScene,
+  pwm: PwmScene,
+  serial: SerialScene,
+  variable: VariableScene,
+  sensorNumber: SensorNumberScene,
+  relay: RelayScene,
+  servo: ServoScene,
+  lcd: LcdScene,
+  robot: RobotScene,
+  smartHome: SmartHomeScene,
+  esp32: Esp32Scene,
+  wifi: WifiScene,
+  cloud: CloudScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }

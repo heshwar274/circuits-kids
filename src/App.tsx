@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import Menu from './components/Menu'
+import Home from './components/Home'
 import Lesson from './components/Lesson'
 import Playground from './Playground'
 import { useCircuit } from './store'
@@ -12,6 +13,8 @@ function App() {
   const startStep = useCircuit((s) => s.startStep)
   const completeStep = useCircuit((s) => s.completeStep)
   const exitToMenu = useCircuit((s) => s.exitToMenu)
+  const goHome = useCircuit((s) => s.goHome)
+  const openClasses = useCircuit((s) => s.openClasses)
 
   const item = PATH[step]
   const finishLesson = useCallback(() => {
@@ -19,10 +22,11 @@ function App() {
   }, [item, completeStep])
 
   if (screen === 'play') return <Playground key={step} />
+  if (screen === 'home') return <Home completed={completed} onClasses={openClasses} onFreeBuild={() => startStep(-1)} />
 
   return (
     <>
-      <Menu completed={completed} onPick={startStep} onFreeBuild={() => startStep(-1)} />
+      <Menu completed={completed} onPick={startStep} onHome={goHome} />
 
       {/* a reading lesson opens on top of the menu */}
       {screen === 'lesson' && item?.kind === 'lesson' && (

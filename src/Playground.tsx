@@ -5,6 +5,17 @@ import Resistor from './components/Resistor'
 import Switch from './components/Switch'
 import Potentiometer from './components/Potentiometer'
 import LDR from './components/LDR'
+import PushButton from './components/PushButton'
+import Buzzer from './components/Buzzer'
+import { useBuzzSound, useMuted } from './sound'
+import { Board, Display, Motor, Pump, Relay, RgbLed, RobotCar, SensorModule, Servo, Transistor } from './components/MoreParts'
+import CodePanel from './components/CodePanel'
+import { CarArena, Phone } from './components/Gadgets'
+import { useRuntime, carDistance } from './runtime'
+import { BOARDS, isBoard } from './board'
+import type { BoardType } from './board'
+import { scanProgram } from './program'
+import { computeFacts } from './facts'
 import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
 import {
@@ -31,14 +42,35 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string }[
   { type: 'switch', name: 'Switch', emoji: '🔘', color: 'bg-sky-300 hover:bg-sky-200' },
   { type: 'pot', name: 'Knob', emoji: '🎛️', color: 'bg-violet-300 hover:bg-violet-200' },
   { type: 'ldr', name: 'Light sensor', emoji: '🌞', color: 'bg-orange-300 hover:bg-orange-200' },
+  { type: 'button', name: 'Button', emoji: '🔴', color: 'bg-red-300 hover:bg-red-200' },
+  { type: 'buzzer', name: 'Buzzer', emoji: '🔔', color: 'bg-slate-300 hover:bg-slate-200' },
+  { type: 'motor', name: 'Motor', emoji: '🌀', color: 'bg-cyan-300 hover:bg-cyan-200' },
+  { type: 'transistor', name: 'Transistor', emoji: '🔺', color: 'bg-purple-300 hover:bg-purple-200' },
+  { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200' },
+  { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300' },
+  { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100' },
+  { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100' },
+  { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100' },
+  { type: 'sound', name: 'Sound sensor', emoji: '👂', color: 'bg-purple-200 hover:bg-purple-100' },
+  { type: 'soil', name: 'Soil sensor', emoji: '🌱', color: 'bg-yellow-200 hover:bg-yellow-100' },
+  { type: 'servo', name: 'Servo', emoji: '🦾', color: 'bg-blue-300 hover:bg-blue-200' },
+  { type: 'rgb', name: 'RGB LED', emoji: '🌈', color: 'bg-fuchsia-300 hover:bg-fuchsia-200' },
+  { type: 'display', name: 'Screen', emoji: '📺', color: 'bg-green-300 hover:bg-green-200' },
+  { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200' },
+  { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200' },
+  { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200' },
 ]
 
-// A short "fingerprint" of what every LED is doing, to tell whether a change makes a difference.
+// A short "fingerprint" of what every LED and buzzer is doing, to tell whether a change makes a difference.
 const ledOutcome = (parts: Part[], wires: Wire[], requireResistor: boolean, env: Environment) => {
   const r = simulate(parts, wires, requireResistor, env)
   return parts
-    .filter((p) => p.type === 'led')
-    .map((p) => (r.burnt.has(p.id) ? 'B' : (r.lit.get(p.id) ?? 0).toFixed(1)))
+    .filter((p) => p.type === 'led' || p.type === 'buzzer')
+    .map((p) =>
+      p.type === 'buzzer'
+        ? r.sounding.has(p.id) ? 'Z' : '-'
+        : r.burnt.has(p.id) ? 'B' : (r.lit.get(p.id) ?? 0).toFixed(1)
+    )
     .join(',')
 }
 const anyLitWith = (parts: Part[], wires: Wire[], requireResistor: boolean, env: Environment) =>
@@ -51,6 +83,11 @@ const MEASURE_ENDS: Partial<Record<PartType, [TerminalRef['term'], TerminalRef['
   resistor: ['a', 'b'],
   ldr: ['a', 'b'],
   switch: ['a', 'b'],
+  button: ['a', 'b'],
+  buzzer: ['pos', 'neg'],
+  motor: ['a', 'b'],
+  pump: ['a', 'b'],
+  transistor: ['c', 'e'],
 }
 const PART_NAMES: Record<PartType, string> = {
   battery: 'battery',
@@ -59,12 +96,51 @@ const PART_NAMES: Record<PartType, string> = {
   switch: 'switch',
   pot: 'knob',
   ldr: 'light sensor',
+  button: 'button',
+  buzzer: 'buzzer',
+  motor: 'motor',
+  transistor: 'transistor',
+  arduino: 'Arduino',
+  esp32: 'ESP32',
+  temp: 'temperature sensor',
+  distance: 'distance sensor',
+  pir: 'motion sensor',
+  sound: 'sound sensor',
+  soil: 'soil sensor',
+  servo: 'servo',
+  rgb: 'RGB LED',
+  display: 'screen',
+  relay: 'relay',
+  pump: 'pump',
+  car: 'robot car',
 }
 
 // size of the grab box (and selection outline) for each part
 const SIZES = PART_SIZES
 
 const LED_COLOR_LIST = Object.keys(LED_COLORS) as LedColor[]
+// what the inspector says about each newer part
+const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
+  motor: { title: '🌀 Motor', text: 'Turns electricity into spinning. It needs lots of current (more than a board pin can give), so use a battery, a transistor or a relay. Swap its wires to spin the other way.' },
+  transistor: { title: '🔺 Transistor (NPN)', text: 'A tiny current into B (through a resistor!) lets a big current flow from C to E. Put the motor or LED between + and C, and connect E to −.' },
+  arduino: { title: '🟦 Arduino Uno', text: 'A tiny computer. Pins with ~ can dim. 5V and GND give power to sensors. Pin 13 also has a little built-in light, L.' },
+  esp32: { title: '⬛ ESP32', text: 'Like an Arduino, but with WiFi and Bluetooth. Its pins give 3.3 V, not 5 V. Use the 3V3 pin to power sensors. Analog pins: 32 to 35.' },
+  temp: { title: '🌡️ Temperature sensor (TMP36)', text: 'VCC to {power}, GND to GND, OUT to an analog pin. The "temperature °C" value block turns its voltage into degrees. Change the room temperature in the corner.' },
+  distance: { title: '📏 Distance sensor', text: 'VCC to {power}, GND to GND, OUT to an analog pin. Use the "distance cm" value block. Move your hand with the slider in the corner.' },
+  pir: { title: '🚶 Motion sensor (PIR)', text: 'VCC to {power}, GND to GND, OUT to a digital pin. OUT goes HIGH when someone moves. Use "Walk past" in the corner.' },
+  sound: { title: '👂 Sound sensor', text: 'VCC to {power}, GND to GND, OUT to a pin. OUT goes HIGH on a loud sound. Press 👏 Clap in the corner.' },
+  soil: { title: '🌱 Soil moisture sensor', text: 'VCC to {power}, GND to GND, OUT to an analog pin. Wet soil gives a big number, dry soil a small one.' },
+  servo: { title: '🦾 Servo motor', text: 'A motor that turns to an exact angle (0° to 180°). VCC to {power}, GND to GND, SIG to a pin. Use the "turn servo" block.' },
+  rgb: { title: '🌈 RGB LED', text: 'Three LEDs in one: red, green and blue. The long leg (−) goes to GND. Each colour leg needs its own resistor and pin. Mix them to make any colour!' },
+  display: { title: '📺 Screen (16×2 LCD)', text: 'VCC to {power}, GND to GND. SDA and SCL must go to the board’s SDA and SCL pins (Uno: A4 and A5, ESP32: 21 and 22).' },
+  relay: { title: '🧲 Relay', text: 'A switch worked by a tiny magnet. VCC to {power}, GND to GND, IN to a pin. When IN is HIGH, COM and NO join up, and a separate battery can run a pump or motor.' },
+  pump: { title: '💧 Water pump', text: 'A motor that pushes water. It needs lots of current: run it from a battery through a relay.' },
+  car: { title: '🚗 Robot car kit', text: 'Has its own batteries for the wheels. VCC to {power}, GND to GND. LEFT and RIGHT set each wheel’s speed (use dimming pins). DIST tells how far the wall is: read it with "distance cm".' },
+}
+
+// parts that need power from VCC and GND to work
+const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
+const MODULE_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car']
 const SNAP_DISTANCE = 24
 
 // a curvy hanging wire between two points
@@ -173,6 +249,33 @@ function Sparkles({ x, y }: { x: number; y: number }) {
   )
 }
 
+// a labelled slider box for the tools corner
+function RoomSlider(props: {
+  label: string
+  min: number
+  max: number
+  step: number
+  value: number
+  onChange: (v: number) => void
+  accent: string
+  border: string
+}) {
+  return (
+    <div className={`rounded-2xl border-4 p-3 shadow-lg ${props.border}`}>
+      <p className="text-sm font-extrabold text-slate-700">{props.label}</p>
+      <input
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+        className={`mt-1 w-full cursor-pointer ${props.accent}`}
+      />
+    </div>
+  )
+}
+
 // a round icon button for the top bar
 const roundButton =
   'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-lg shadow hover:bg-slate-100'
@@ -241,19 +344,76 @@ export default function Playground() {
   }, [showLesson, removeSelected, select])
 
   // ---------- run the simulator (Ohm's law lives in sim.ts) ----------
-  const env: Environment = { light }
-  const sim = simulate(parts, wires, requireResistor, env)
+  const room = useCircuit((s) => s.room)
+  const setRoom = useCircuit((s) => s.setRoom)
+  const program = useCircuit((s) => s.program)
+  const setProgram = useCircuit((s) => s.setProgram)
+  const runtime = useRuntime({ running, program, requireResistor, env: { light, room } })
+  const env: Environment = { light, room, carDistance: carDistance(runtime.car) }
+  const sim = simulate(parts, wires, requireResistor, env, runtime.drive)
+  const boardPart = parts.find((p) => isBoard(p.type))
+  const boardType = boardPart?.type as BoardType | undefined
+  const phoneLink = current?.phone ?? 'wifi'
+  const programInfo = scanProgram(program)
+  // which board pin (if any) a terminal is wired to
+  const pinAt = (ref: TerminalRef) => {
+    if (!boardPart) return undefined
+    const node = sim.nodeOf(ref)
+    return TERMINALS[boardPart.type].find((t) => sim.nodeOf({ partId: boardPart.id, term: t.name }) === node)?.name
+  }
+  // what a servo shows: the angle its SIG pin was told (if powered)
+  const servoAngles = new Map<number, number>()
+  parts.forEach((p) => {
+    if (p.type !== 'servo' || !sim.powered.has(p.id)) return
+    const pin = pinAt({ partId: p.id, term: 'sig' })
+    servoAngles.set(p.id, pin ? runtime.out.servos.get(pin) ?? 90 : 90)
+  })
+  // a screen shows text when powered and its SDA/SCL go to the board's SDA/SCL pins
+  const displayStatus = (p: Part): 'off' | 'nodata' | 'on' => {
+    if (!running || !sim.powered.has(p.id)) return 'off'
+    if (!boardType) return 'nodata'
+    const ok = pinAt({ partId: p.id, term: 'sda' }) === BOARDS[boardType].sda && pinAt({ partId: p.id, term: 'scl' }) === BOARDS[boardType].scl
+    return ok ? 'on' : 'nodata'
+  }
+  const displayOn = parts.some((p) => p.type === 'display' && displayStatus(p) === 'on' && runtime.out.lcd.some((l) => l.trim()))
+  // what a sensor module "feels" right now, shown on it while powered
+  const sensorReading = (type: PartType) =>
+    ({
+      temp: `${Math.round(room.temp)} °C`,
+      distance: `${Math.round(room.distance)} cm`,
+      pir: room.motion ? 'someone!' : 'nobody',
+      sound: room.sound >= 0.5 ? 'LOUD!' : 'quiet',
+      soil: `${Math.round(room.moisture * 100)}% wet`,
+    })[type as string]
+  const pinHigh = (pin: string) => {
+    const d = runtime.drive.get(pin)
+    return running && d?.mode === 'out' ? d.duty : 0
+  }
   const brightnessOf = (id: number) => (running ? sim.lit.get(id) ?? 0 : 0)
   const isBurnt = (id: number) => running && sim.burnt.has(id)
   const anyLit = running && sim.lit.size > 0
   const anyBurnt = running && sim.burnt.size > 0
   const anyDim = running && sim.dim.size > 0
   const maxBrightness = running ? Math.max(0, ...sim.lit.values()) : 0
+  const loudnessOf = (id: number) => (running ? sim.sounding.get(id) ?? 0 : 0)
+  const anySounding = running && sim.sounding.size > 0
+  const anyQuiet = running && sim.quiet.size > 0
+  const flowing = anyLit || anySounding || (running && (sim.motors.size > 0 || sim.rgb.size > 0)) // electricity is visibly doing something
+  const [muted, toggleMute] = useMuted()
+  useBuzzSound(running ? Math.max(0, ...sim.sounding.values()) : 0, muted, runtime.out.tones.size ? [...runtime.out.tones.values()][0] : 880)
 
   const leds = parts.filter((p) => p.type === 'led')
   const switches = parts.filter((p) => p.type === 'switch')
   const pots = parts.filter((p) => p.type === 'pot')
   const hasLdr = parts.some((p) => p.type === 'ldr')
+  const buttons = parts.filter((p) => p.type === 'button')
+  const hasBuzzer = parts.some((p) => p.type === 'buzzer')
+  const allButtons = (pressed: boolean) => parts.map((p) => (p.type === 'button' ? { ...p, pressed } : p))
+  // with every button held down, would a buzzer be in a complete loop? (the doorbell is wired)
+  const bellReady = hasBuzzer && buttons.length > 0 && simulate(allButtons(true), wires, requireResistor, env).sounding.size > 0
+  // a buzzer sounds now, and letting go of the buttons would stop it
+  const buttonRings =
+    anySounding && buttons.some((b) => b.pressed) && simulate(allButtons(false), wires, requireResistor, env).sounding.size === 0
 
   // "what if" checks: flip a switch, turn a knob or change the light, and see if the LEDs change
   const nowOutcome = running ? ledOutcome(parts, wires, requireResistor, env) : ''
@@ -335,12 +495,25 @@ export default function Playground() {
     if (ldrControls && anyLit && light >= 0.7) newFlags.push('ldrBright')
     if (ldrControls && light <= 0.35 && (!anyLit || maxNow <= 0.5) && flags.includes('ldrBright')) newFlags.push('ldrDark')
     if (allColorSet.size >= 3) newFlags.push('threeColours')
+    if (buttonRings) newFlags.push('rang')
     if (reading !== null && measuredPart) newFlags.push(`meas:${measuredPart.type}`)
   }
-  const flagKey = newFlags.join(',')
-  useEffect(() => {
-    if (flagKey) addFlags(flagKey.split(','))
-  }, [flagKey, addFlags])
+  const facts = computeFacts({
+    parts,
+    wires,
+    sim,
+    running,
+    requireResistor,
+    env,
+    room,
+    light,
+    program,
+    out: runtime.out,
+    car: runtime.car,
+    phone: runtime.phone,
+    servoAngles,
+    displayOn,
+  })
 
   const status: Status = {
     hasBattery: parts.some((p) => p.type === 'battery'),
@@ -349,8 +522,6 @@ export default function Playground() {
     wired: sim.wired,
     lit: anyLit,
     softGlow: anyLit && maxBrightness <= 0.5,
-    nonRedLed: leds.some((p) => (p.color ?? 'red') !== 'red'),
-    litNonRed: leds.some((p) => running && sim.lit.has(p.id) && (p.color ?? 'red') !== 'red'),
     resistorCount: parts.filter((p) => p.type === 'resistor').length,
     totalOhms: sim.info?.ohms ?? 0,
     series: sim.info?.layout === 'series',
@@ -368,8 +539,32 @@ export default function Playground() {
     ledCount: leds.length,
     litColors: litColorSet.size,
     allLitBright: leds.length > 0 && leds.every((p) => brightnessOf(p.id) >= 0.5) && !anyBurnt,
+    running,
+    buttonCount: buttons.length,
+    hasBuzzer,
+    buzzing: anySounding,
+    bellReady,
     flags,
+    facts,
   }
+
+  // remember every fact seen during a mission, and the mission's own special moments
+  if (current) {
+    newFlags.push(...facts)
+    Object.entries(current.watch ?? {}).forEach(([name, when]) => when(status) && newFlags.push(name))
+  }
+  const flagKey = newFlags.join(',')
+  useEffect(() => {
+    if (flagKey) addFlags(flagKey.split(','))
+  }, [flagKey, addFlags])
+
+  // count blinks: each time a board's LED turns on while running
+  const ledOnNow = running && !!boardPart && (anyLit || sim.rgb.size > 0)
+  useEffect(() => {
+    if (!ledOnNow) return
+    const st = useCircuit.getState()
+    st.addFlags([`blink:${st.flags.filter((f) => f.startsWith('blink:')).length + 1}`])
+  }, [ledOnNow])
 
   // ---------- finishing a mission ----------
   // Once every step is done the mission stays complete ("latched", kept in the store),
@@ -405,6 +600,24 @@ export default function Playground() {
   const ideas = current?.explore ?? []
   const exploring = missionDone && popup === 'closed'
 
+  // ---------- the 🧩 Code panel ----------
+  const missionHasBoard = !!current?.parts.some((t) => isBoard(t))
+  const codeAvailable = sandbox || missionHasBoard || !!boardPart
+  const [codeOpen, setCodeOpen] = useState(missionHasBoard)
+
+  // ---------- the room's sensors (sliders in the tools corner) ----------
+  const has = (t: PartType) => parts.some((p) => p.type === t)
+  const showTools =
+    meterOn ||
+    hasLdr ||
+    ['temp', 'distance', 'soil', 'pir', 'sound', 'car'].some((t) => has(t as PartType)) ||
+    (boardType === 'esp32' && (programInfo.usesPhone || !!current?.phone))
+  // a clap is loud for a moment, then quiet again
+  const clap = () => {
+    setRoom({ sound: 1 })
+    setTimeout(() => useCircuit.getState().setRoom({ sound: 0 }), 600)
+  }
+
   // ---------- Volt's messages ----------
   let message = 'Free Build! Add parts, tap them to change them, and press Start. Invent anything!'
   if (current) {
@@ -422,6 +635,10 @@ export default function Playground() {
       'Oops! Short circuit! Electricity can rush from battery + to − without going through the LED. Send it through the LED instead.'
   if (sim.backwards)
     message = 'Oops! The LED is backwards. Connect battery + to the LED long leg (+)!'
+  if (running && sim.buzzerBackwards)
+    message = 'The buzzer is backwards, so it stays quiet! Connect battery + to the buzzer + leg (the red one).'
+  if (anyQuiet && !anyDim)
+    message = 'The buzzer is too quiet: it is not getting enough push. Tap the battery and pick more volts.'
   if (anyDim) {
     const weak = sim.info && sim.info.volts <= sim.info.ledDrop
     message = weak
@@ -432,6 +649,20 @@ export default function Playground() {
     message =
       'POP! Too much electricity burnt the LED! Press Stop, then use a bigger resistor (or add one) to protect it.'
   if (sandbox && anyLit) message = 'Your circuit works! 💡 What will you invent next?'
+  if (sandbox && anySounding && !anyLit) message = 'Bzzzz! Your buzzer works! 🔔 What will you invent next?'
+  if (sandbox && facts.includes('spin') && !anyLit) message = 'Whirr! Your motor is spinning! 🌀 What will you invent next?'
+  // board and module troubles
+  const powerPin = boardType ? BOARDS[boardType].power : '5V'
+  const unpowered = running ? parts.find((p) => MODULE_PARTS.includes(p.type) && !sim.powered.has(p.id)) : undefined
+  if (running && boardPart && programInfo.count === 0)
+    message = 'Your board has no code yet! Press 🧩 Code at the bottom and add some blocks.'
+  if (unpowered)
+    message = `The ${PART_NAMES[unpowered.type]} has no power yet: wire its VCC to the board's ${powerPin} pin and its GND to GND.`
+  if (running && sim.baseTooMuch)
+    message = "Careful! Too much current into the transistor's B leg. Put a resistor (1 kΩ to 10 kΩ) before the B leg."
+  if (running && sim.overloadedPins.length)
+    message = `Too much current from pin ${sim.overloadedPins[0].replace(/^D/, '')}! A pin can only give a little (about 20 mA). LEDs need a resistor; motors need a transistor or a relay.`
+  if (running && sim.boardShorted) message = `Short circuit! The board's ${powerPin} pin is joined straight to GND. Take that wire away!`
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
 
   // ---------- Ohm's law card ----------
@@ -492,12 +723,21 @@ export default function Playground() {
     const pt = boardPoint(e)
     drag.current = { id, dx: pt.x - px, dy: pt.y - py, sx: pt.x, sy: pt.y, moved: false }
     e.currentTarget.setPointerCapture(e.pointerId)
+    // a push button is pressed for as long as it is held
+    const part = useCircuit.getState().parts.find((p) => p.id === id)
+    if (part?.type === 'button') updatePart(id, { pressed: true })
+  }
+
+  const releaseButton = (id: number | undefined) => {
+    const part = useCircuit.getState().parts.find((p) => p.id === id)
+    if (part?.type === 'button' && part.pressed) updatePart(part.id, { pressed: false })
   }
 
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current) return
     const pt = boardPoint(e)
     if (!drag.current.moved && Math.hypot(pt.x - drag.current.sx, pt.y - drag.current.sy) < 5) return
+    if (!drag.current.moved) releaseButton(drag.current.id) // moving it, not pressing it
     drag.current.moved = true
     movePart(
       drag.current.id,
@@ -513,6 +753,7 @@ export default function Playground() {
       const part = useCircuit.getState().parts.find((p) => p.id === id)
       if (part?.type === 'switch') updatePart(part.id, { closed: !part.closed })
     }
+    releaseButton(id)
     drag.current = null
     if (id !== undefined) setTimeout(() => relocate(id), 30)
   }
@@ -607,7 +848,7 @@ export default function Playground() {
   useEffect(() => {
     const timer = setTimeout(() => relocate(), 350)
     return () => clearTimeout(timer)
-  }, [message, running, voltMin, focus, meterOn, hasLdr, relocate])
+  }, [message, running, voltMin, focus, meterOn, hasLdr, showTools, codeOpen, relocate])
 
   useEffect(() => {
     const onResize = () => relocate()
@@ -722,6 +963,9 @@ export default function Playground() {
             )}
           </div>
 
+          <button onClick={toggleMute} title={muted ? 'Sound on' : 'Mute the buzzer'} className={roundButton}>
+            {muted ? '🔇' : '🔊'}
+          </button>
           <button onClick={toggleTheme} title={night ? 'Bright board' : 'Night board'} className={roundButton}>
             {night ? '☀️' : '🌙'}
           </button>
@@ -732,10 +976,11 @@ export default function Playground() {
       )}
 
       {/* the playground board */}
+      <div className={`mx-3 flex min-h-0 flex-1 gap-3 ${focus ? 'mt-3' : ''}`}>
       <main
-        className={`relative mx-3 min-h-0 flex-1 overflow-hidden rounded-3xl border-4 shadow-inner ${
+        className={`relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-3xl border-4 shadow-inner ${
           night ? 'border-indigo-400/40' : 'border-sky-300'
-        } ${focus ? 'mt-3' : ''}`}
+        }`}
       >
         <svg
           ref={svgRef}
@@ -808,6 +1053,42 @@ export default function Playground() {
               {p.type === 'switch' && <Switch x={p.x} y={p.y} closed={p.closed} rotation={p.rotation ?? 0} />}
               {p.type === 'pot' && <Potentiometer x={p.x} y={p.y} knob={p.knob} rotation={p.rotation ?? 0} />}
               {p.type === 'ldr' && <LDR x={p.x} y={p.y} light={light} rotation={p.rotation ?? 0} />}
+              {p.type === 'button' && <PushButton x={p.x} y={p.y} pressed={p.pressed} rotation={p.rotation ?? 0} />}
+              {p.type === 'buzzer' && <Buzzer x={p.x} y={p.y} loudness={loudnessOf(p.id)} />}
+              {p.type === 'motor' && <Motor x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} rotation={p.rotation ?? 0} />}
+              {p.type === 'pump' && <Pump x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} />}
+              {p.type === 'transistor' && <Transistor x={p.x} y={p.y} on={running && sim.transistorsOn.has(p.id)} rotation={p.rotation ?? 0} />}
+              {isBoard(p.type) && (
+                <Board
+                  x={p.x}
+                  y={p.y}
+                  type={p.type as BoardType}
+                  running={running}
+                  pinHigh={p.id === boardPart?.id ? pinHigh : undefined}
+                  rotation={p.rotation ?? 0}
+                />
+              )}
+              {SENSOR_PARTS.includes(p.type) && (
+                <SensorModule
+                  x={p.x}
+                  y={p.y}
+                  type={p.type}
+                  powered={running && sim.powered.has(p.id)}
+                  reading={sensorReading(p.type)}
+                  rotation={p.rotation ?? 0}
+                />
+              )}
+              {p.type === 'servo' && (
+                <Servo x={p.x} y={p.y} angle={servoAngles.get(p.id) ?? 90} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />
+              )}
+              {p.type === 'rgb' && (
+                <RgbLed x={p.x} y={p.y} levels={running ? sim.rgb.get(p.id) : undefined} burnt={running && sim.rgbBurnt.has(p.id)} rotation={p.rotation ?? 0} />
+              )}
+              {p.type === 'display' && <Display x={p.x} y={p.y} lines={runtime.out.lcd} status={displayStatus(p)} rotation={p.rotation ?? 0} />}
+              {p.type === 'relay' && (
+                <Relay x={p.x} y={p.y} on={running && sim.relaysOn.has(p.id)} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />
+              )}
+              {p.type === 'car' && <RobotCar x={p.x} y={p.y} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />}
               {p.type === 'led' && (
                 <LED
                   x={p.x}
@@ -842,7 +1123,7 @@ export default function Playground() {
                     style={{ pointerEvents: 'none' }}
                   />
                 )}
-                {anyLit && (
+                {flowing && (
                   <path
                     d={d}
                     fill="none"
@@ -870,7 +1151,7 @@ export default function Playground() {
                   strokeLinecap="round"
                   style={{ pointerEvents: 'none' }}
                 />
-                {anyLit && (
+                {flowing && (
                   <path
                     d={d}
                     fill="none"
@@ -993,9 +1274,9 @@ export default function Playground() {
           />
         )}
 
-        {/* tools (bottom-right): the meter readout and the sun slider */}
-        {(meterOn || hasLdr) && (
-          <div ref={toolsRef} className="absolute bottom-3 right-3 flex w-60 flex-col gap-2">
+        {/* tools (bottom-right): the meter, the sun slider, the room's sensors, the phone and the car arena */}
+        {showTools && (
+          <div ref={toolsRef} className="absolute bottom-3 right-3 flex max-h-[calc(100%-1.5rem)] w-60 flex-col gap-2 overflow-y-auto">
             {meterOn && (
               <div className="rounded-2xl border-4 border-yellow-400 bg-yellow-300 p-3 shadow-lg">
                 <div className="rounded-lg bg-lime-200 px-3 py-2 text-center font-mono text-3xl font-extrabold text-slate-800">
@@ -1032,6 +1313,80 @@ export default function Playground() {
                 </label>
               </div>
             )}
+            {has('temp') && (
+              <RoomSlider
+                label={`🌡️ Room temperature: ${Math.round(room.temp)} °C ${room.temp >= 30 ? '🥵' : room.temp <= 15 ? '🥶' : ''}`}
+                min={0}
+                max={45}
+                step={1}
+                value={room.temp}
+                onChange={(temp) => setRoom({ temp })}
+                accent="accent-rose-500"
+                border="border-rose-300 bg-rose-50"
+              />
+            )}
+            {has('distance') && (
+              <RoomSlider
+                label={`📏 Hand distance: ${Math.round(room.distance)} cm`}
+                min={2}
+                max={200}
+                step={1}
+                value={room.distance}
+                onChange={(distance) => setRoom({ distance })}
+                accent="accent-sky-500"
+                border="border-sky-300 bg-sky-50"
+              />
+            )}
+            {has('soil') && (
+              <RoomSlider
+                label={`🌱 Soil: ${Math.round(room.moisture * 100)}% wet ${room.moisture < 0.3 ? '(dry!)' : ''}`}
+                min={0}
+                max={1}
+                step={0.01}
+                value={room.moisture}
+                onChange={(moisture) => setRoom({ moisture })}
+                accent="accent-yellow-600"
+                border="border-yellow-300 bg-yellow-50"
+              />
+            )}
+            {(has('pir') || has('sound')) && (
+              <div className="flex gap-2">
+                {has('pir') && (
+                  <button
+                    onClick={() => setRoom({ motion: !room.motion })}
+                    className={`flex-1 rounded-2xl border-4 px-2 py-2 text-sm font-extrabold shadow ${
+                      room.motion ? 'border-lime-500 bg-lime-300' : 'border-lime-300 bg-lime-50'
+                    }`}
+                  >
+                    🚶 {room.motion ? 'Someone is there' : 'Walk past'}
+                  </button>
+                )}
+                {has('sound') && (
+                  <button
+                    onClick={clap}
+                    className={`flex-1 rounded-2xl border-4 px-2 py-2 text-sm font-extrabold shadow ${
+                      room.sound >= 0.5 ? 'border-purple-500 bg-purple-300' : 'border-purple-300 bg-purple-50'
+                    }`}
+                  >
+                    👏 Clap!
+                  </button>
+                )}
+              </div>
+            )}
+            {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
+            {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
+              <Phone
+                link={phoneLink}
+                connected={running && programInfo.usesPhone}
+                switches={programInfo.phoneSwitches}
+                holds={programInfo.phoneHolds}
+                sliders={programInfo.phoneSliders}
+                shows={runtime.out.phone}
+                notes={runtime.out.notes}
+                inputs={runtime.phone}
+                onInput={runtime.setPhoneInput}
+              />
+            )}
           </div>
         )}
 
@@ -1053,6 +1408,9 @@ export default function Playground() {
                 🎓 Lesson & next ➜
               </button>
             )}
+            <button onClick={toggleMute} title={muted ? 'Sound on' : 'Mute the buzzer'}>
+              {muted ? '🔇' : '🔊'}
+            </button>
             <button onClick={toggleFocus} title="Leave full screen" className="font-extrabold text-slate-500 hover:text-slate-800">
               ✕
             </button>
@@ -1146,6 +1504,60 @@ export default function Playground() {
               </>
             )}
 
+            {selPart?.type === 'button' && (
+              <>
+                <p className="font-extrabold text-slate-700">🔴 Push button</p>
+                <button
+                  onPointerDown={() => updatePart(selPart.id, { pressed: true })}
+                  onPointerUp={() => updatePart(selPart.id, { pressed: false })}
+                  onPointerLeave={() => updatePart(selPart.id, { pressed: false })}
+                  className={`mt-2 w-full select-none rounded-full py-2 font-extrabold text-white ${
+                    selPart.pressed ? 'bg-green-500' : 'bg-red-500 hover:bg-red-400'
+                  }`}
+                >
+                  {selPart.pressed ? 'PRESSED · connected!' : 'Hold me down'}
+                </button>
+                <p className="mt-2 text-xs font-bold text-slate-500">
+                  It only connects while you hold it. Let go and it springs back. Tip: hold the button on the board too!
+                </p>
+              </>
+            )}
+
+            {selPart?.type === 'buzzer' && (
+              <>
+                <p className="font-extrabold text-slate-700">🔔 Buzzer</p>
+                <p className="mt-2 text-sm font-bold text-slate-600">
+                  {loudnessOf(selPart.id) > 0 ? 'Bzzzz! It is buzzing.' : 'Quiet right now.'}
+                </p>
+                <p className="mt-1 text-xs font-bold text-slate-500">
+                  Like an LED it works one way only: battery + to the red + leg. It needs about 1.5 V to buzz.
+                  {muted && ' (Sound is muted: press 🔇 at the top.)'}
+                </p>
+              </>
+            )}
+
+            {selPart && PART_HELP[selPart.type] && (
+              <>
+                <p className="font-extrabold text-slate-700">{PART_HELP[selPart.type]!.title}</p>
+                <p className="mt-1 text-xs font-bold text-slate-500">
+                  {PART_HELP[selPart.type]!.text.replace('{power}', boardType ? BOARDS[boardType].power : '5V')}
+                </p>
+                {selPart.type === 'motor' && running && (
+                  <p className="mt-1 text-sm font-bold text-slate-600">
+                    {sim.motors.has(selPart.id) ? `Spinning at ${Math.round(Math.abs(sim.motors.get(selPart.id)!) * 100)}% speed` : 'Not spinning'}
+                  </p>
+                )}
+                {isBoard(selPart.type) && (
+                  <button
+                    onClick={() => setCodeOpen(true)}
+                    className="mt-2 w-full rounded-full bg-indigo-500 py-1.5 text-sm font-extrabold text-white hover:bg-indigo-400"
+                  >
+                    🧩 Open the code
+                  </button>
+                )}
+              </>
+            )}
+
             {selPart?.type === 'pot' && (
               <>
                 <p className="font-extrabold text-slate-700">🎛️ Knob: {Math.round((selPart.knob ?? 0.5) * 100)}%</p>
@@ -1227,7 +1639,7 @@ export default function Playground() {
             title={voltMin ? 'Show Volt' : 'Hide Volt (click again to bring him back)'}
             className="pointer-events-auto relative shrink-0 rounded-full transition hover:scale-105"
           >
-            <Mascot happy={anyLit} small={voltMin} />
+            <Mascot happy={flowing} small={voltMin} />
             {voltMin && (
               <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 text-xs shadow">💬</span>
             )}
@@ -1281,6 +1693,22 @@ export default function Playground() {
         )}
       </main>
 
+      {/* the 🧩 Code panel, beside the board */}
+      {codeOpen && (
+        <aside className="hidden w-[440px] shrink-0 md:block">
+          <CodePanel
+            board={boardType ?? null}
+            program={program}
+            onChange={setProgram}
+            serial={runtime.out.serial}
+            running={running}
+            phoneLink={phoneLink}
+            onClose={() => setCodeOpen(false)}
+          />
+        </aside>
+      )}
+      </div>
+
       {/* bottom toy-shelf */}
       <footer className="flex items-center justify-between gap-3 px-3 py-2">
         <div className="flex flex-wrap gap-2">
@@ -1296,6 +1724,18 @@ export default function Playground() {
               <span className="font-extrabold">{s.name}</span>
             </button>
           ))}
+          {codeAvailable && (
+            <button
+              onClick={() => setCodeOpen(!codeOpen)}
+              title="Write code for your board with blocks"
+              className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'}`}
+            >
+              <span className="text-2xl">🧩</span>
+              <span className="font-extrabold">Code</span>
+            </button>
+          )}
           {(sandbox || current?.meter) && (
             <button
               onClick={toggleMeter}

@@ -1,4 +1,6 @@
 import type { PartType } from './store'
+import type { Program } from './program'
+import { MISSIONS2 } from './missions2'
 
 // What the app knows about the board right now.
 export type Status = {
@@ -8,8 +10,6 @@ export type Status = {
   wired: boolean // a complete, correct loop
   lit: boolean // an LED is glowing
   softGlow: boolean // an LED glows softly (half brightness or less)
-  nonRedLed: boolean // an LED has been changed to another colour
-  litNonRed: boolean // a non-red LED is glowing
   resistorCount: number // resistors on the board
   totalOhms: number // total resistance the LED's current goes through
   series: boolean // 2+ resistors carrying current, one after another
@@ -27,7 +27,13 @@ export type Status = {
   ledCount: number
   litColors: number // how many different colours are glowing right now
   allLitBright: boolean // every LED on the board glows at least half brightness, none burnt
-  flags: string[] // things done during this mission (e.g. 'switchOn', 'meas:led')
+  flags: string[] // things done during this mission (e.g. 'switchOn', 'meas:led', 'rang')
+  running: boolean // the Start button is on
+  buttonCount: number // push buttons on the board
+  hasBuzzer: boolean
+  buzzing: boolean // a buzzer is sounding right now
+  bellReady: boolean // holding the buttons would make a buzzer sound (a doorbell is wired)
+  facts: string[] // what is true right now, e.g. 'lit:red', 'hot', 'ledWired' (see facts.ts)
 }
 
 // The little animated pictures at the top of each lesson slide.
@@ -72,6 +78,35 @@ export type SceneName =
   | 'meterProbe' // measure the battery, LED and resistor
   | 'divider' // slide the wiper to get half the voltage
   | 'ldrSun' // drag the sun up to light the bulb
+  // push buttons and buzzers
+  | 'switchVsButton' // a switch stays ON, a button needs a finger
+  | 'buttonSpring' // a button pressed, then springing back (animated)
+  | 'buttonHold' // hold the button to light the bulb, then let go
+  | 'buzzer' // a loop with a buzzing buzzer
+  | 'buzzerBackwards' // the same buzzer flipped round: silence
+  | 'doorbell' // battery + button + buzzer: ring!
+  // motors, transistors, microcontrollers, code, sensors and the internet
+  | 'motor' // a loop with a spinning fan motor
+  | 'transistor' // a tiny base current switches a big current
+  | 'transistorTap' // tap the small button to switch the transistor on
+  | 'arduino' // an Arduino board with its blinking light
+  | 'blocks' // a blink program, block by block
+  | 'loopFlow' // setup runs once, loop runs forever
+  | 'analogDigital' // digital = 0 or 1, analog = any amount
+  | 'pwm' // a pin flicking ON and OFF: dim vs bright
+  | 'pwmSlider' // drag the slider to dim the bulb
+  | 'serial' // numbers in the Serial Monitor
+  | 'variable' // a named box holding a number
+  | 'sensorNumber' // a sensor turns the world into a number
+  | 'relay' // a small signal clicks a big switch
+  | 'servo' // a servo sweeping 0° to 180°
+  | 'rgbMix' // mix red, green and blue
+  | 'lcd' // a 16×2 screen showing text
+  | 'robot' // a robot car driving round an obstacle
+  | 'smartHome' // a smart room full of sensors
+  | 'esp32' // an ESP32 sending radio waves
+  | 'wifi' // the ESP32 talking to a phone
+  | 'cloud' // sensor → ESP32 → internet → phone
 
 export type Slide = {
   title: string
@@ -108,6 +143,9 @@ export type Mission = {
   explore: string[] // "try this!" ideas once the mission is done
   steps: { label: string; hint: string; check: (s: Status) => boolean }[]
   lesson: LessonData
+  starter?: Program // blocks already in the 🧩 Code panel when the mission starts
+  watch?: Record<string, (s: Status) => boolean> // moments to remember: once true, the name is added to flags
+  phone?: 'wifi' | 'bluetooth' // how the ESP32 talks to the phone in this mission
 }
 
 export const MISSIONS: Mission[] = [
@@ -279,60 +317,6 @@ export const MISSIONS: Mission[] = [
           text: 'A 9 V battery, and a red LED uses 2 V. That leaves 7 V for the resistor. With 330 Ω, the current is 21 mA. Just right!',
           scene: 'resistor',
           formula: '7 V ÷ 330 Ω = 21 mA',
-        },
-      ],
-    },
-  },
-  {
-    id: 'colour',
-    title: 'Colour party!',
-    parts: ['battery', 'led', 'resistor'],
-    requireResistor: true,
-    explore: [
-      "Try a blue LED with a 3 V battery. Why does it stay dark?",
-      "Put two LEDs of different colours in the same loop!",
-      "Which colour needs the most push? Tap an LED to check.",
-    ],
-    steps: [
-      {
-        label: 'Build a safe circuit',
-        hint: 'Add a battery, an LED and a resistor, then wire them into a loop.',
-        check: (s) => s.wired,
-      },
-      {
-        label: 'Change the LED colour',
-        hint: 'Tap the LED, then pick a new colour for it!',
-        check: (s) => s.nonRedLed,
-      },
-      {
-        label: 'Press Start',
-        hint: 'Press Start and watch your colourful LED glow!',
-        check: (s) => s.litNonRed,
-      },
-    ],
-    lesson: {
-      title: 'Why do colours differ?',
-      slides: [
-        {
-          title: 'Colours need different pushes',
-          text: 'Red, yellow and green LEDs use about 2 volts. Blue and white LEDs need about 3 volts.',
-          scene: 'loop',
-        },
-        {
-          title: 'The LED takes its share',
-          text: "The LED uses up some voltage. Only what is left pushes through the resistor. That is why Ohm's law subtracts it!",
-          scene: 'resistor',
-          formula: 'V left = battery − LED',
-        },
-        {
-          title: 'Try a weak battery!',
-          text: 'In Free Build, pick a 3 V battery and a blue LED. The LED takes all the push, so it stays dark!',
-          scene: 'burnt',
-        },
-        {
-          title: 'You are an inventor!',
-          text: 'You know how to build and tune a safe circuit. Time for Free Build: make anything you like!',
-          scene: 'loop',
         },
       ],
     },
@@ -803,4 +787,65 @@ export const MISSIONS: Mission[] = [
       ],
     },
   },
+  {
+    id: 'doorbell',
+    title: 'Doorbell',
+    parts: ['battery', 'button', 'buzzer', 'led'],
+    requireResistor: true,
+    explore: [
+      'Add an LED in the loop, after the buzzer, so the doorbell flashes a light too!',
+      'Turn the buzzer around (swap its wires). Why does it go quiet?',
+      'Tap the battery and try 3 V. Is the bell quieter? Now add the LED too. What happens?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, a button and a buzzer',
+        hint: 'Ding dong! Let us build a doorbell. Add a battery 🔋, a button 🔴 and a buzzer 🔔 from the shelf.',
+        check: (s) => s.hasBattery && s.buttonCount > 0 && s.hasBuzzer,
+      },
+      {
+        label: 'Wire the loop',
+        hint: 'Make one loop: battery + → button → buzzer + leg (red). Then the buzzer − leg → battery −.',
+        check: (s) => s.bellReady,
+      },
+      {
+        label: 'Press Start',
+        hint: 'Your doorbell is wired! Press the big green Start button.',
+        check: (s) => s.bellReady && s.running,
+      },
+      {
+        label: 'Ring the bell!',
+        hint: 'Now press and HOLD the button on the board to ring the bell. Let go to stop it!',
+        check: (s) => s.flags.includes('rang'),
+      },
+    ],
+    lesson: {
+      title: 'How does a doorbell work?',
+      slides: [
+        {
+          title: 'A loop with a gap',
+          text: 'Your doorbell is one loop: battery, button and buzzer. The button keeps a gap in the loop until someone presses it.',
+          scene: 'doorbell',
+        },
+        {
+          title: 'The buzzer makes the sound',
+          text: 'When current flows through the buzzer, a tiny disc inside wobbles thousands of times a second. That wobble pushes the air, and the air carries the sound to your ears.',
+          scene: 'buzzer',
+          deeper:
+            'This kind is called an active buzzer: it has its own little circuit inside that makes the wobble. A passive buzzer needs a changing signal from outside, like the one an Arduino can make to play tunes.',
+        },
+        {
+          title: 'Buzzers have a direction',
+          text: 'Just like an LED, a buzzer has a + leg and a − leg. Put it in backwards and it stays silent.',
+          scene: 'buzzerBackwards',
+        },
+        {
+          title: 'More parts are coming!',
+          text: 'You have learned a new input (the button) and a new output (the buzzer). Inputs tell a circuit something; outputs do something. Next: a motor!',
+          scene: 'loop',
+        },
+      ],
+    },
+  },
+  ...MISSIONS2,
 ]

@@ -1,0 +1,154 @@
+import type { Part, Room, Wire } from './store'
+import { simulate } from './sim'
+import type { BoardDrive, Environment, SimResult } from './sim'
+import { BOARDS, isBoard } from './board'
+import type { BoardType } from './board'
+import { scanProgram } from './program'
+import type { Outputs, Program } from './program'
+import type { CarState, PhoneInputs } from './runtime'
+
+// ======================================================================
+// "Facts": short words for what is true on the board right now (e.g. 'lit:red', 'hot', 'ledWired').
+// Missions check them, and every fact seen during a mission is remembered as a flag.
+// ======================================================================
+
+type Input = {
+  parts: Part[]
+  wires: Wire[]
+  sim: SimResult
+  running: boolean
+  requireResistor: boolean
+  env: Environment
+  room: Room
+  light: number
+  program: Program
+  out: Outputs
+  car: CarState
+  phone: PhoneInputs
+  servoAngles: Map<number, number> // servo id → angle it is showing
+  displayOn: boolean // a screen is wired, powered and showing text
+}
+
+// every output-capable pin of the first board turned fully ON: is something wired to light up?
+export function allPinsHigh(parts: Part[]): BoardDrive {
+  const board = parts.find((p) => isBoard(p.type))
+  const drive: BoardDrive = new Map()
+  if (board) BOARDS[board.type as BoardType].digital.forEach((pin) => drive.set(pin, { mode: 'out', duty: 1 }))
+  return drive
+}
+
+export function computeFacts(i: Input): string[] {
+  const { parts, sim, running, room } = i
+  const f: string[] = []
+  const types = new Set(parts.map((p) => p.type))
+  types.forEach((t) => f.push(`has:${t}`))
+  if (running) f.push('running')
+
+  // lights
+  const leds = parts.filter((p) => p.type === 'led')
+  const litLeds = running ? leds.filter((p) => sim.lit.has(p.id)) : []
+  if (litLeds.length) f.push('lit')
+  const litColours = new Set(litLeds.map((p) => p.color ?? 'red'))
+  litColours.forEach((c) => f.push(`lit:${c}`))
+  if (litColours.size === 1) f.push(`litOnly:${[...litColours][0]}`)
+  if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) <= 0.5)) f.push('softLit')
+  if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) >= 0.8)) f.push('brightLit')
+  if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) <= 0.2)) f.push('veryDim')
+  if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) >= 0.35)) f.push('glowing')
+  if (running && sim.burnt.size) f.push('burnt')
+  if (running && sim.rgb.size) {
+    f.push('rgbLit')
+    sim.rgb.forEach(([r, g, b]) => {
+      const max = Math.max(r, g, b)
+      const bit = (x: number) => (x > max * 0.5 ? 1 : 0)
+      f.push(`rgb:${bit(r)}${bit(g)}${bit(b)}`) // which colours are mixed, e.g. rgb:110 = red + green = yellow
+    })
+  }
+
+  // movement and sound
+  if (running && parts.some((p) => p.type === 'motor' && sim.motors.has(p.id))) f.push('spin')
+  if (running && parts.some((p) => p.type === 'pump' && sim.motors.has(p.id))) f.push('pumping')
+  if (running && sim.transistorsOn.size) f.push('transistorOn')
+  if (running && sim.relaysOn.size) f.push('relayOn')
+  if (running && sim.sounding.size) f.push('sound')
+  if (running && i.out.tones.size && sim.sounding.size) i.out.tones.forEach((hz) => f.push(`tone:${hz}`))
+  if (parts.some((p) => p.type === 'button' && p.pressed)) f.push('pressed')
+
+  // the board and its code
+  const board = parts.find((p) => isBoard(p.type))
+  if (board) {
+    const info = scanProgram(i.program)
+    info.types.forEach((t) => f.push(`code:${t}`))
+    if (info.count > 0) f.push('code')
+    if (running && info.count > 0) f.push('codeRunning')
+    // "what if every pin were ON?" tells us what is wired to the pins
+    const test = simulate(parts, i.wires, i.requireResistor, i.env, allPinsHigh(parts))
+    if (test.lit.size > 0 || test.burnt.size > 0) f.push('ledOnPin')
+    if (test.lit.size > 0 && test.burnt.size === 0) f.push('ledWired')
+    if (parts.filter((p) => p.type === 'led').length >= 3 && parts.filter((p) => p.type === 'led').every((p) => test.lit.has(p.id)))
+      f.push('allLedsWired')
+    if (test.rgb.size > 0 && test.rgbBurnt.size === 0) f.push('rgbWired')
+    if (test.sounding.size > 0) f.push('buzzerWired')
+    if (parts.some((p) => (p.type === 'motor' || p.type === 'pump') && test.motors.has(p.id))) f.push('motorWired')
+    if (test.relaysOn.size > 0) f.push('relayWired')
+    if (sim.overloadedPins.length) f.push('pinOverload')
+
+    // which board pin a part's leg is wired to
+    const def = BOARDS[board.type as BoardType]
+    const node = (partId: number, term: string) => sim.nodeOf({ partId, term })
+    const pinOf = (partId: number, term: string) =>
+      [...def.top, ...def.bottom].find((pin) => node(board.id, pin) === node(partId, term))
+    const isGnd = (pin?: string) => pin === 'GND' || pin === 'GND2'
+    parts.forEach((p) => {
+      if (p.type === 'button') {
+        const [a, b] = [pinOf(p.id, 'a'), pinOf(p.id, 'b')]
+        if ((isGnd(a) && b && def.digital.includes(b)) || (isGnd(b) && a && def.digital.includes(a))) f.push('buttonToPin')
+      }
+      if (p.type === 'pot') {
+        const ends = [pinOf(p.id, 'a'), pinOf(p.id, 'b')]
+        const mid = pinOf(p.id, 'w')
+        if (mid && def.analog.includes(mid) && ends.includes(def.power) && ends.some(isGnd)) f.push('potToAnalog')
+      }
+      if (p.type === 'ldr' && [pinOf(p.id, 'a'), pinOf(p.id, 'b')].some((pin) => pin && def.analog.includes(pin))) f.push('ldrToAnalog')
+    })
+  }
+  // modules with power
+  parts.forEach((p) => sim.powered.has(p.id) && f.push(`powered:${p.type}`))
+  if (i.displayOn) f.push('screenText')
+  i.servoAngles.forEach((a) => f.push(`servo:${Math.round(a / 10) * 10}`))
+
+  // serial monitor: did the numbers change a lot? (e.g. turning a knob)
+  const nums = i.out.serial.map((l) => Number(l.split(' ').pop())).filter((n) => Number.isFinite(n))
+  if (i.out.serial.length) f.push('serialPrinted')
+  if (nums.length > 1 && Math.max(...nums) - Math.min(...nums) >= 300) f.push('serialRange')
+
+  // the room
+  if (room.temp >= 30) f.push('hot')
+  if (room.temp <= 25) f.push('cool')
+  if (room.distance <= 20) f.push('close')
+  if (room.distance >= 60) f.push('far')
+  if (room.motion) f.push('motion')
+  if (room.sound >= 0.5) f.push('clap')
+  if (room.moisture < 0.3) f.push('dry')
+  if (room.moisture > 0.6) f.push('wet')
+  if (i.light <= 0.35) f.push('dark')
+  if (i.light >= 0.7) f.push('bright')
+
+  // the phone
+  if (i.out.phone.size) f.push('phoneData')
+  if ([...i.out.phone.values()].some((v) => v.length >= 5)) f.push('phoneData5')
+  if (i.out.notes.length) f.push('notified')
+  if (Object.values(i.phone.switches).some(Boolean)) f.push('phoneSwitchOn')
+  Object.entries(i.phone.holds).forEach(([name, held]) => held && f.push(`phoneHold:${name}`))
+
+  // the robot car
+  const car = i.car
+  if (car.travelled > 60) f.push('carMoved')
+  if (car.turned > 1.2) f.push('carTurned')
+  if (car.crashed) f.push('carCrash')
+  if (car.travelled > 250 && car.turned > 1.5 && !car.crashed) f.push('carAvoided')
+  return f
+}
+
+// how many different values of a remembered kind (e.g. 'tone:') were seen
+export const countFlags = (flags: string[], prefix: string) => flags.filter((x) => x.startsWith(prefix)).length

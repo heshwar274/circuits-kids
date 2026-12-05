@@ -296,7 +296,16 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
     <div className="fixed inset-0 z-50 flex overflow-y-auto bg-sky-900/60 p-4">
       <div className="m-auto w-full max-w-2xl rounded-3xl border-4 border-yellow-300 bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-extrabold uppercase tracking-wide text-amber-600">🎓 {lesson.title}</p>
+          {/* always there, so a kid can leave the lesson at any slide */}
+          <button
+            onClick={onExit}
+            className="shrink-0 rounded-full bg-slate-200 px-4 py-1.5 text-sm font-extrabold text-slate-700 shadow hover:bg-slate-300"
+          >
+            🏠 Exit
+          </button>
+          <p className="min-w-0 flex-1 truncate text-sm font-extrabold uppercase tracking-wide text-amber-600">
+            🎓 {lesson.title}
+          </p>
           <button
             onClick={() => switchMode(video ? 'read' : 'video')}
             className="shrink-0 rounded-full bg-sky-100 px-4 py-1.5 text-sm font-extrabold text-sky-700 hover:bg-sky-200"

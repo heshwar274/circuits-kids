@@ -1,7 +1,33 @@
 import { create } from 'zustand'
 import { PATH } from './path'
+import { BOARDS, boardTerminals } from './board'
+import { EMPTY_PROGRAM } from './program'
+import type { Program } from './program'
 
-export type PartType = 'battery' | 'led' | 'resistor' | 'switch' | 'pot' | 'ldr'
+export type PartType =
+  | 'battery'
+  | 'led'
+  | 'resistor'
+  | 'switch'
+  | 'pot'
+  | 'ldr'
+  | 'button'
+  | 'buzzer'
+  | 'motor'
+  | 'transistor'
+  | 'arduino'
+  | 'esp32'
+  | 'temp' // temperature sensor module
+  | 'distance' // distance sensor module
+  | 'pir' // motion sensor module
+  | 'sound' // sound sensor module
+  | 'soil' // soil moisture sensor module
+  | 'servo'
+  | 'rgb' // RGB LED (common cathode)
+  | 'display' // 16×2 LCD screen (I2C)
+  | 'relay' // relay module
+  | 'pump' // water pump
+  | 'car' // robot car kit
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
 
 export type Part = {
@@ -15,9 +41,11 @@ export type Part = {
   rotation?: number // degrees, clockwise (0, 90, 180, 270)
   closed?: boolean // switches: true = ON (the gap is closed)
   knob?: number // potentiometers: wiper position, 0 (end a) to 1 (end b)
+  pressed?: boolean // push buttons: true only while a finger is holding it down
 }
 
-export type TerminalName = 'pos' | 'neg' | 'anode' | 'cathode' | 'a' | 'b' | 'w'
+// e.g. 'pos', 'anode', 'a', 'w', a board pin like 'D13', or a module pin like 'vcc'
+export type TerminalName = string
 export type TerminalRef = { partId: number; term: TerminalName }
 export type Wire = { id: number; from: TerminalRef; to: TerminalRef }
 
@@ -44,6 +72,13 @@ export const BATTERY_VOLTS = [3, 6, 9]
 
 export const formatOhms = (ohms: number) =>
   ohms >= 1000 ? `${Number((ohms / 1000).toFixed(2))}kΩ` : `${Math.round(ohms)}Ω`
+
+// the three pins of every sensor module: power, ground and the signal out
+const MODULE_PINS = [
+  { name: 'vcc', dx: 25, dy: 84 },
+  { name: 'gnd', dx: 55, dy: 84 },
+  { name: 'out', dx: 85, dy: 84 },
+]
 
 // Where each terminal sits, relative to the part's top-left corner.
 export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: number }[]> = {
@@ -72,6 +107,65 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'a', dx: 6, dy: 22 },
     { name: 'b', dx: 94, dy: 22 },
   ],
+  button: [
+    { name: 'a', dx: 6, dy: 40 },
+    { name: 'b', dx: 94, dy: 40 },
+  ],
+  buzzer: [
+    { name: 'pos', dx: 32, dy: 104 },
+    { name: 'neg', dx: 58, dy: 104 },
+  ],
+  motor: [
+    { name: 'a', dx: 30, dy: 94 },
+    { name: 'b', dx: 70, dy: 94 },
+  ],
+  pump: [
+    { name: 'a', dx: 30, dy: 84 },
+    { name: 'b', dx: 70, dy: 84 },
+  ],
+  transistor: [
+    { name: 'e', dx: 15, dy: 104 },
+    { name: 'base', dx: 35, dy: 104 },
+    { name: 'c', dx: 55, dy: 104 },
+  ],
+  arduino: boardTerminals('arduino'),
+  esp32: boardTerminals('esp32'),
+  temp: MODULE_PINS,
+  distance: MODULE_PINS,
+  pir: MODULE_PINS,
+  sound: MODULE_PINS,
+  soil: MODULE_PINS,
+  servo: [
+    { name: 'vcc', dx: 30, dy: 94 },
+    { name: 'gnd', dx: 60, dy: 94 },
+    { name: 'sig', dx: 90, dy: 94 },
+  ],
+  rgb: [
+    { name: 'r', dx: 20, dy: 144 },
+    { name: 'gnd', dx: 40, dy: 144 },
+    { name: 'g', dx: 60, dy: 144 },
+    { name: 'b', dx: 80, dy: 144 },
+  ],
+  display: [
+    { name: 'vcc', dx: 40, dy: 94 },
+    { name: 'gnd', dx: 80, dy: 94 },
+    { name: 'sda', dx: 120, dy: 94 },
+    { name: 'scl', dx: 160, dy: 94 },
+  ],
+  relay: [
+    { name: 'vcc', dx: 15, dy: 94 },
+    { name: 'gnd', dx: 40, dy: 94 },
+    { name: 'in', dx: 65, dy: 94 },
+    { name: 'com', dx: 95, dy: 6 },
+    { name: 'no', dx: 125, dy: 6 },
+  ],
+  car: [
+    { name: 'vcc', dx: 25, dy: 114 },
+    { name: 'gnd', dx: 55, dy: 114 },
+    { name: 'left', dx: 85, dy: 114 },
+    { name: 'right', dx: 115, dy: 114 },
+    { name: 'dist', dx: 145, dy: 114 },
+  ],
 }
 
 // Where a new part first appears on the board.
@@ -82,6 +176,23 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   switch: { x: 340, y: 300 },
   pot: { x: 560, y: 300 },
   ldr: { x: 120, y: 120 },
+  button: { x: 340, y: 300 },
+  buzzer: { x: 580, y: 100 },
+  motor: { x: 580, y: 100 },
+  pump: { x: 580, y: 100 },
+  transistor: { x: 460, y: 260 },
+  arduino: { x: 120, y: 240 },
+  esp32: { x: 120, y: 240 },
+  temp: { x: 520, y: 300 },
+  distance: { x: 520, y: 300 },
+  pir: { x: 520, y: 300 },
+  sound: { x: 520, y: 300 },
+  soil: { x: 520, y: 300 },
+  servo: { x: 560, y: 80 },
+  rgb: { x: 600, y: 60 },
+  display: { x: 480, y: 60 },
+  relay: { x: 500, y: 300 },
+  car: { x: 520, y: 260 },
 }
 
 // Size of each part's box (before rotating).
@@ -92,7 +203,34 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   switch: { w: 100, h: 66 },
   pot: { w: 100, h: 80 },
   ldr: { w: 100, h: 62 },
+  button: { w: 100, h: 70 },
+  buzzer: { w: 90, h: 110 },
+  motor: { w: 100, h: 100 },
+  pump: { w: 100, h: 90 },
+  transistor: { w: 70, h: 110 },
+  arduino: { w: BOARDS.arduino.w, h: BOARDS.arduino.h },
+  esp32: { w: BOARDS.esp32.w, h: BOARDS.esp32.h },
+  temp: { w: 110, h: 90 },
+  distance: { w: 110, h: 90 },
+  pir: { w: 110, h: 90 },
+  sound: { w: 110, h: 90 },
+  soil: { w: 110, h: 90 },
+  servo: { w: 120, h: 100 },
+  rgb: { w: 100, h: 150 },
+  display: { w: 200, h: 100 },
+  relay: { w: 140, h: 100 },
+  car: { w: 170, h: 120 },
 }
+
+// The world around the circuit, which sensors can feel. Kids change it with sliders.
+export type Room = {
+  temp: number // °C
+  distance: number // cm, from a distance sensor to the nearest thing
+  motion: boolean // someone is moving in front of a motion sensor
+  sound: number // 0 quiet … 1 a loud clap
+  moisture: number // 0 dry soil … 1 soaking wet
+}
+export const DEFAULT_ROOM: Room = { temp: 22, distance: 100, motion: false, sound: 0, moisture: 0.6 }
 
 // Where a terminal is on the board. Parts rotate around their centre,
 // so the terminal turns with them.
@@ -125,7 +263,7 @@ type CircuitState = {
   nextId: number
   selected: Selection | null
 
-  screen: 'menu' | 'play' | 'lesson'
+  screen: 'home' | 'menu' | 'play' | 'lesson' // home = Classes / Free Build, menu = the Classes path
   step: number // where we are on the learning path (PATH), or -1 for Free Build
   completed: string[] // ids of path items the kid has finished
   showLesson: boolean // the lesson after a mission is open
@@ -135,6 +273,8 @@ type CircuitState = {
   flags: string[] // things the kid has done in this mission (e.g. 'onBySwitch')
   missionLatched: boolean // this mission's steps were all done once: it stays complete while exploring
   completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
+  room: Room
+  program: Program // the blocks for the board on this mission
 
   addPart: (type: PartType) => void
   movePart: (id: number, x: number, y: number) => void
@@ -149,11 +289,15 @@ type CircuitState = {
   completeStep: (id: string) => void
   latchMission: () => void
   setLight: (light: number) => void
+  setRoom: (patch: Partial<Room>) => void
+  setProgram: (program: Program) => void
   toggleMeter: () => void
   addProbe: (ref: TerminalRef) => void
   addFlags: (names: string[]) => void
   setCompletePopup: (popup: 'waiting' | 'open' | 'closed') => void
   exitToMenu: () => void
+  goHome: () => void
+  openClasses: () => void
   openLesson: () => void
 }
 
@@ -165,7 +309,7 @@ export const useCircuit = create<CircuitState>((set) => ({
   nextId: 1,
   selected: null,
 
-  screen: 'menu',
+  screen: 'home',
   step: 0,
   completed: [],
   showLesson: false,
@@ -175,6 +319,8 @@ export const useCircuit = create<CircuitState>((set) => ({
   meterOn: false,
   probes: [],
   flags: [],
+  room: DEFAULT_ROOM,
+  program: EMPTY_PROGRAM,
 
   addPart: (type) =>
     set((state) => {
@@ -195,6 +341,7 @@ export const useCircuit = create<CircuitState>((set) => ({
       }
       if (type === 'battery') part.volts = 9
       if (type === 'switch') part.closed = false
+      if (type === 'button') part.pressed = false
       if (type === 'pot') {
         part.ohms = 10000
         part.knob = 0.5
@@ -312,6 +459,8 @@ export const useCircuit = create<CircuitState>((set) => ({
             missionLatched: false,
             completePopup: 'waiting',
             light: 0.8,
+            room: DEFAULT_ROOM,
+            program: (PATH[index]?.kind === 'mission' && PATH[index].mission.starter) || EMPTY_PROGRAM,
             meterOn: false,
             probes: [],
             flags: [],
@@ -341,6 +490,10 @@ export const useCircuit = create<CircuitState>((set) => ({
 
   setLight: (light) => set({ light }),
 
+  setRoom: (patch) => set((state) => ({ room: { ...state.room, ...patch } })),
+
+  setProgram: (program) => set({ program }),
+
   toggleMeter: () => set((state) => ({ meterOn: !state.meterOn, probes: [] })),
 
   // first tap = red probe, second = black probe, third starts again
@@ -352,7 +505,13 @@ export const useCircuit = create<CircuitState>((set) => ({
       return fresh.length ? { flags: [...state.flags, ...fresh] } : {}
     }),
 
-  exitToMenu: () => set({ screen: 'menu', showLesson: false, running: false, selected: null }),
+  // leaving Free Build goes Home; leaving a mission or lesson goes back to the Classes list
+  exitToMenu: () =>
+    set((state) => ({ screen: state.step === -1 ? 'home' : 'menu', showLesson: false, running: false, selected: null })),
+
+  goHome: () => set({ screen: 'home', showLesson: false, running: false, selected: null }),
+
+  openClasses: () => set({ screen: 'menu' }),
 
   // opens the animated lesson and records the mission as finished
   openLesson: () =>

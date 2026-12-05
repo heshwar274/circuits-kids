@@ -563,3 +563,63 @@ export const SENSORS: LessonData = {
     },
   ],
 }
+
+export const BUTTONS: LessonData = {
+  title: 'Buttons vs switches',
+  slides: [
+    {
+      title: 'A switch stays put',
+      text: 'You already know switches. Flip one ON and it stays ON, even when you walk away. Like the light switch in your room.',
+      scene: 'switchClosed',
+    },
+    {
+      title: 'A button springs back',
+      text: 'A push button is different. It is only ON while your finger holds it down. Let go, and a tiny spring pushes it back OFF.',
+      scene: 'buttonSpring',
+      deeper:
+        'Engineers call this a momentary switch: it only closes the gap for a moment. A switch that stays where you put it is called a latching switch.',
+    },
+    {
+      title: 'Your turn: hold it!',
+      text: 'Here is a loop with a push button on the bottom wire.',
+      scene: 'buttonHold',
+      action: {
+        prompt: 'Press and hold the button, then let go.',
+        hint: 'Press the red button and keep holding it. Then lift your finger.',
+        done: 'While you held it, the loop was complete and the bulb glowed. When you let go, it sprang back and the bulb went off!',
+      },
+    },
+    {
+      title: 'Which one when?',
+      text: 'Use a switch when something should stay on, like a lamp. Use a button when something should only happen while you press, like a doorbell.',
+      scene: 'switchVsButton',
+    },
+    {
+      title: 'Buttons are everywhere',
+      text: 'Doorbells, keyboards, game controllers, lift buttons and the keys on a calculator are all push buttons. Next, you will build a doorbell!',
+      scene: 'doorbell',
+      deeper:
+        'Later, when you code an Arduino, a button tells your program something happened. The program decides what to do, so one press could even keep a light on!',
+    },
+  ],
+  quiz: [
+    {
+      question: 'You press a push button, then let go. What happens?',
+      options: ['It stays ON', 'It springs back OFF', 'It breaks'],
+      answer: 1,
+      explain: 'A push button is only ON while you hold it. A spring pushes it back OFF.',
+    },
+    {
+      question: 'Which one should a doorbell use?',
+      options: ['A push button', 'A switch'],
+      answer: 0,
+      explain: 'A doorbell should only ring while someone presses it, so it uses a push button.',
+    },
+    {
+      question: 'Which one should a bedroom lamp use?',
+      options: ['A push button', 'A switch'],
+      answer: 1,
+      explain: 'You want the lamp to stay on after you take your hand away, so a switch is better.',
+    },
+  ],
+}

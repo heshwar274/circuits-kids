@@ -1,0 +1,596 @@
+import { BOARDS, pinCode } from './board'
+import type { BoardType } from './board'
+
+// ======================================================================
+// Block programs: what the kid builds in the 🧩 Code panel.
+// A program has two lists of blocks, like a real Arduino sketch:
+// "setup" runs once when the board starts, "loop" runs again and again.
+// ======================================================================
+
+// A value slot: a number, a variable, or something read from a pin or the phone.
+export type Value =
+  | { k: 'num'; n: number }
+  | { k: 'var'; name: string }
+  | { k: 'analog'; pin: string } // analogRead: 0 … 1023 (Arduino) or 0 … 4095 (ESP32)
+  | { k: 'digital'; pin: string } // digitalRead: 1 (HIGH) or 0 (LOW)
+  | { k: 'temp'; pin: string } // a TMP36 temperature sensor, in °C
+  | { k: 'dist'; pin: string } // a distance sensor, in cm
+  | { k: 'random'; min: number; max: number }
+  | { k: 'phoneSlider'; name: string } // a slider on the phone, 0 … 100
+  | { k: 'time' } // seconds since the board started
+
+export type CmpOp = '<' | '>' | '=' | '≠'
+export type Cond =
+  | { k: 'cmp'; a: Value; op: CmpOp; b: Value }
+  | { k: 'pressed'; pin: string } // a button between this pin and GND is held (INPUT_PULLUP)
+  | { k: 'high'; pin: string } // the pin reads HIGH (e.g. a motion sensor sees someone)
+  | { k: 'phoneSwitch'; name: string } // a switch on the phone is ON
+  | { k: 'phoneHold'; name: string } // a button on the phone is being held
+
+export type MathOp = '+' | '−' | '×' | '÷'
+
+export type Stmt = { id: string } & (
+  | { t: 'write'; pin: string; on: boolean }
+  | { t: 'pwm'; pin: string; value: Value }
+  | { t: 'wait'; secs: Value }
+  | { t: 'repeat'; times: Value; body: Stmt[] }
+  | { t: 'if'; cond: Cond; body: Stmt[]; else: Stmt[] | null }
+  | { t: 'set'; name: string; a: Value; op: MathOp | null; b: Value }
+  | { t: 'change'; name: string; by: Value }
+  | { t: 'print'; text: string; value: Value | null }
+  | { t: 'tone'; pin: string; freq: Value }
+  | { t: 'noTone'; pin: string }
+  | { t: 'servo'; pin: string; angle: Value }
+  | { t: 'lcd'; line: 1 | 2; text: string; value: Value | null }
+  | { t: 'lcdClear' }
+  | { t: 'phoneShow'; label: string; value: Value }
+  | { t: 'phoneNotify'; text: string }
+)
+export type StmtType = Stmt['t']
+
+export type Program = { setup: Stmt[]; loop: Stmt[] }
+export const EMPTY_PROGRAM: Program = { setup: [], loop: [] }
+
+let nextBlockId = 1
+export const newId = () => `b${Date.now().toString(36)}${(nextBlockId++).toString(36)}`
+
+// ---------- walking the tree ----------
+
+export function* allStmts(list: Stmt[]): Generator<Stmt> {
+  for (const s of list) {
+    yield s
+    if (s.t === 'repeat') yield* allStmts(s.body)
+    if (s.t === 'if') {
+      yield* allStmts(s.body)
+      if (s.else) yield* allStmts(s.else)
+    }
+  }
+}
+const programStmts = (p: Program) => [...allStmts(p.setup), ...allStmts(p.loop)]
+
+function stmtValues(s: Stmt): Value[] {
+  switch (s.t) {
+    case 'pwm':
+      return [s.value]
+    case 'wait':
+      return [s.secs]
+    case 'repeat':
+      return [s.times]
+    case 'if':
+      return condValues(s.cond)
+    case 'set':
+      return s.op ? [s.a, s.b] : [s.a]
+    case 'change':
+      return [s.by]
+    case 'print':
+    case 'lcd':
+      return s.value ? [s.value] : []
+    case 'tone':
+      return [s.freq]
+    case 'servo':
+      return [s.angle]
+    case 'phoneShow':
+      return [s.value]
+    default:
+      return []
+  }
+}
+const condValues = (c: Cond): Value[] => (c.k === 'cmp' ? [c.a, c.b] : [])
+
+// Everything the program uses, for the code view, the phone and mission checks.
+export function scanProgram(p: Program) {
+  const stmts = programStmts(p)
+  const values = stmts.flatMap(stmtValues)
+  const conds = stmts.flatMap((s) => (s.t === 'if' ? [s.cond] : []))
+  const vars = new Set<string>()
+  stmts.forEach((s) => (s.t === 'set' || s.t === 'change') && vars.add(s.name))
+  values.forEach((v) => v.k === 'var' && vars.add(v.name))
+  const outputs = new Set<string>() // pins written to
+  const pullups = new Set<string>() // pins with a button to GND
+  const inputs = new Set<string>() // pins read as digital inputs
+  stmts.forEach((s) => {
+    if (s.t === 'write' || s.t === 'pwm' || s.t === 'tone' || s.t === 'noTone') outputs.add(s.pin)
+  })
+  conds.forEach((c) => {
+    if (c.k === 'pressed') pullups.add(c.pin)
+    if (c.k === 'high') inputs.add(c.pin)
+  })
+  values.forEach((v) => v.k === 'digital' && inputs.add(v.pin))
+  const servos = new Set(stmts.flatMap((s) => (s.t === 'servo' ? [s.pin] : [])))
+  const phoneSwitches = new Set(conds.flatMap((c) => (c.k === 'phoneSwitch' ? [c.name] : [])))
+  const phoneHolds = new Set(conds.flatMap((c) => (c.k === 'phoneHold' ? [c.name] : [])))
+  const phoneSliders = new Set(values.flatMap((v) => (v.k === 'phoneSlider' ? [v.name] : [])))
+  const phoneShows = new Set(stmts.flatMap((s) => (s.t === 'phoneShow' ? [s.label] : [])))
+  const types = new Set<string>(stmts.map((s) => s.t))
+  values.forEach((v) => types.add(`v:${v.k}`))
+  conds.forEach((c) => types.add(`c:${c.k}`))
+  return {
+    types, // e.g. 'write', 'wait', 'v:analog', 'c:pressed'
+    vars: [...vars],
+    outputs,
+    pullups,
+    inputs,
+    servos,
+    usesSerial: stmts.some((s) => s.t === 'print'),
+    usesLcd: stmts.some((s) => s.t === 'lcd' || s.t === 'lcdClear'),
+    usesPhone: phoneSwitches.size + phoneHolds.size + phoneSliders.size + phoneShows.size > 0 || types.has('phoneNotify'),
+    phoneSwitches: [...phoneSwitches],
+    phoneHolds: [...phoneHolds],
+    phoneSliders: [...phoneSliders],
+    phoneShows: [...phoneShows],
+    count: stmts.length,
+  }
+}
+
+// ---------- editing the tree (always returns a new program) ----------
+
+// where a block can go: the setup or loop list, or inside a repeat/if (body or else)
+export type Slot = { parent: 'setup' | 'loop' | string; part: 'body' | 'else' }
+
+const mapLists = (list: Stmt[], fn: (list: Stmt[], owner: Slot) => Stmt[], owner: Slot): Stmt[] =>
+  fn(
+    list.map((s) => {
+      if (s.t === 'repeat') return { ...s, body: mapLists(s.body, fn, { parent: s.id, part: 'body' }) }
+      if (s.t === 'if')
+        return {
+          ...s,
+          body: mapLists(s.body, fn, { parent: s.id, part: 'body' }),
+          else: s.else ? mapLists(s.else, fn, { parent: s.id, part: 'else' }) : null,
+        }
+      return s
+    }),
+    owner
+  )
+const mapProgram = (p: Program, fn: (list: Stmt[], owner: Slot) => Stmt[]): Program => ({
+  setup: mapLists(p.setup, fn, { parent: 'setup', part: 'body' }),
+  loop: mapLists(p.loop, fn, { parent: 'loop', part: 'body' }),
+})
+const sameSlot = (a: Slot, b: Slot) => a.parent === b.parent && a.part === b.part
+
+export function findStmt(p: Program, id: string): Stmt | undefined {
+  return programStmts(p).find((s) => s.id === id)
+}
+
+// which list (and position) a block is in
+export function locate(p: Program, id: string): { slot: Slot; index: number } | null {
+  let found: { slot: Slot; index: number } | null = null
+  mapProgram(p, (list, owner) => {
+    const i = list.findIndex((s) => s.id === id)
+    if (i >= 0) found = { slot: owner, index: i }
+    return list
+  })
+  return found
+}
+
+export function insertStmt(p: Program, slot: Slot, index: number, stmt: Stmt): Program {
+  return mapProgram(p, (list, owner) => {
+    if (!sameSlot(owner, slot)) return list
+    const copy = [...list]
+    copy.splice(Math.max(0, Math.min(index, copy.length)), 0, stmt)
+    return copy
+  })
+}
+
+export function removeStmt(p: Program, id: string): Program {
+  return mapProgram(p, (list) => list.filter((s) => s.id !== id))
+}
+
+export function updateStmt(p: Program, id: string, patch: Partial<Stmt>): Program {
+  return mapProgram(p, (list) => list.map((s) => (s.id === id ? ({ ...s, ...patch } as Stmt) : s)))
+}
+
+export function moveStmt(p: Program, id: string, slot: Slot, index: number): Program {
+  const stmt = findStmt(p, id)
+  if (!stmt) return p
+  // can't drop a block inside itself
+  if (stmt.t === 'repeat' || stmt.t === 'if') {
+    const inner = new Set([...allStmts(stmt.t === 'repeat' ? stmt.body : [...stmt.body, ...(stmt.else ?? [])])].map((s) => s.id))
+    if (slot.parent === id || inner.has(slot.parent)) return p
+  }
+  const from = locate(p, id)
+  let at = index
+  if (from && sameSlot(from.slot, slot) && from.index < index) at -= 1
+  return insertStmt(removeStmt(p, id), slot, at, stmt)
+}
+
+// a fresh copy of a block with new ids (for templates)
+export function cloneStmt(s: Stmt): Stmt {
+  const id = newId()
+  if (s.t === 'repeat') return { ...s, id, body: s.body.map(cloneStmt) }
+  if (s.t === 'if') return { ...s, id, body: s.body.map(cloneStmt), else: s.else ? s.else.map(cloneStmt) : null }
+  return { ...s, id }
+}
+
+// build a program from a compact description (for missions' starter code)
+type Draft = Stmt extends infer S ? (S extends Stmt ? Omit<S, 'id' | 'body' | 'else'> & { body?: Draft[]; else?: Draft[] | null } : never) : never
+export function makeProgram(setup: Draft[], loop: Draft[]): Program {
+  const build = (d: Draft): Stmt => {
+    const s = { ...d, id: newId() } as Stmt & { body?: Stmt[]; else?: Stmt[] | null }
+    if (d.t === 'repeat' || d.t === 'if') s.body = (d.body ?? []).map(build)
+    if (d.t === 'if') s.else = d.else ? d.else.map(build) : null
+    return s as Stmt
+  }
+  return { setup: setup.map(build), loop: loop.map(build) }
+}
+
+// ======================================================================
+// Showing the blocks as real Arduino code (C++)
+// ======================================================================
+
+const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3))))
+
+function valueCode(v: Value, board: BoardType): string {
+  const b = BOARDS[board]
+  switch (v.k) {
+    case 'num':
+      return num(v.n)
+    case 'var':
+      return v.name
+    case 'analog':
+      return `analogRead(${pinCode(v.pin)})`
+    case 'digital':
+      return `digitalRead(${pinCode(v.pin)})`
+    case 'temp':
+      return `((analogRead(${pinCode(v.pin)}) * ${b.logicV} / ${b.adcMax}.0 - 0.5) * 100)`
+    case 'dist':
+      return `(analogRead(${pinCode(v.pin)}) * 200 / ${b.adcMax})`
+    case 'random':
+      return `random(${num(v.min)}, ${num(v.max + 1)})`
+    case 'phoneSlider':
+      return `phone.slider("${v.name}")`
+    case 'time':
+      return '(millis() / 1000)'
+  }
+}
+
+const OP_CODE: Record<CmpOp, string> = { '<': '<', '>': '>', '=': '==', '≠': '!=' }
+const MATH_CODE: Record<MathOp, string> = { '+': '+', '−': '-', '×': '*', '÷': '/' }
+
+function condCode(c: Cond, board: BoardType): string {
+  switch (c.k) {
+    case 'cmp':
+      return `${valueCode(c.a, board)} ${OP_CODE[c.op]} ${valueCode(c.b, board)}`
+    case 'pressed':
+      return `digitalRead(${pinCode(c.pin)}) == LOW`
+    case 'high':
+      return `digitalRead(${pinCode(c.pin)}) == HIGH`
+    case 'phoneSwitch':
+      return `phone.switchOn("${c.name}")`
+    case 'phoneHold':
+      return `phone.held("${c.name}")`
+  }
+}
+
+const quote = (t: string) => `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+
+function stmtCode(s: Stmt, board: BoardType, pad: string): string[] {
+  const v = (x: Value) => valueCode(x, board)
+  const inner = (list: Stmt[]) => list.flatMap((x) => stmtCode(x, board, pad + '  '))
+  switch (s.t) {
+    case 'write':
+      return [`${pad}digitalWrite(${pinCode(s.pin)}, ${s.on ? 'HIGH' : 'LOW'});`]
+    case 'pwm':
+      return [`${pad}analogWrite(${pinCode(s.pin)}, ${v(s.value)});`]
+    case 'wait':
+      return [`${pad}delay(${s.secs.k === 'num' ? num(s.secs.n * 1000) : `${v(s.secs)} * 1000`});`]
+    case 'repeat':
+      return [`${pad}for (int i = 0; i < ${v(s.times)}; i++) {`, ...inner(s.body), `${pad}}`]
+    case 'if': {
+      const lines = [`${pad}if (${condCode(s.cond, board)}) {`, ...inner(s.body)]
+      if (s.else) lines.push(`${pad}} else {`, ...inner(s.else))
+      lines.push(`${pad}}`)
+      return lines
+    }
+    case 'set':
+      return [`${pad}${s.name} = ${v(s.a)}${s.op ? ` ${MATH_CODE[s.op]} ${v(s.b)}` : ''};`]
+    case 'change':
+      return [`${pad}${s.name} = ${s.name} + ${v(s.by)};`]
+    case 'print':
+      if (!s.value) return [`${pad}Serial.println(${quote(s.text)});`]
+      return [
+        ...(s.text ? [`${pad}Serial.print(${quote(s.text + ' ')});`] : []),
+        `${pad}Serial.println(${v(s.value)});`,
+      ]
+    case 'tone':
+      return [`${pad}tone(${pinCode(s.pin)}, ${v(s.freq)});`]
+    case 'noTone':
+      return [`${pad}noTone(${pinCode(s.pin)});`]
+    case 'servo':
+      return [`${pad}servo${pinCode(s.pin)}.write(${v(s.angle)});`]
+    case 'lcd':
+      return [
+        `${pad}lcd.setCursor(0, ${s.line - 1});`,
+        `${pad}lcd.print(${quote(s.text + (s.value ? ' ' : ''))});`,
+        ...(s.value ? [`${pad}lcd.print(${v(s.value)});`] : []),
+      ]
+    case 'lcdClear':
+      return [`${pad}lcd.clear();`]
+    case 'phoneShow':
+      return [`${pad}phone.show(${quote(s.label)}, ${v(s.value)});`]
+    case 'phoneNotify':
+      return [`${pad}phone.notify(${quote(s.text)});`]
+  }
+}
+
+export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 'bluetooth' = 'wifi'): string {
+  const info = scanProgram(p)
+  const lines: string[] = [`// Made with Circuit Kids blocks for the ${BOARDS[board].name}`]
+  if (info.servos.size) lines.push(board === 'esp32' ? '#include <ESP32Servo.h>' : '#include <Servo.h>')
+  if (info.usesLcd) lines.push('#include <LiquidCrystal_I2C.h>')
+  if (info.usesPhone) {
+    lines.push(phoneLink === 'wifi' ? '#include <WiFi.h>' : '#include <BluetoothSerial.h>')
+    lines.push('#include "KidsPhone.h" // Circuit Kids phone app helper (simulated here)')
+  }
+  lines.push('')
+  info.vars.forEach((name) => lines.push(`float ${name} = 0;`))
+  info.servos.forEach((pin) => lines.push(`Servo servo${pinCode(pin)};`))
+  if (info.usesLcd) lines.push('LiquidCrystal_I2C lcd(0x27, 16, 2);')
+  if (info.usesPhone) lines.push('KidsPhone phone;')
+  if (info.vars.length || info.servos.size || info.usesLcd || info.usesPhone) lines.push('')
+
+  lines.push('void setup() {')
+  info.outputs.forEach((pin) => lines.push(`  pinMode(${pinCode(pin)}, OUTPUT);`))
+  info.pullups.forEach((pin) => lines.push(`  pinMode(${pinCode(pin)}, INPUT_PULLUP);`))
+  info.inputs.forEach((pin) => !info.pullups.has(pin) && lines.push(`  pinMode(${pinCode(pin)}, INPUT);`))
+  info.servos.forEach((pin) => lines.push(`  servo${pinCode(pin)}.attach(${pinCode(pin)});`))
+  if (info.usesSerial) lines.push(`  Serial.begin(${board === 'esp32' ? 115200 : 9600});`)
+  if (info.usesLcd) lines.push('  lcd.init();', '  lcd.backlight();')
+  if (info.usesPhone)
+    lines.push(phoneLink === 'wifi' ? '  WiFi.begin("MyHomeWiFi", "password");' : '  // Bluetooth name the phone will see', `  phone.begin("${phoneLink === 'wifi' ? 'my-esp32' : 'ESP32-robot'}");`)
+  p.setup.forEach((s) => lines.push(...stmtCode(s, board, '  ')))
+  lines.push('}', '', 'void loop() {')
+  p.loop.forEach((s) => lines.push(...stmtCode(s, board, '  ')))
+  lines.push('}')
+  return lines.join('\n')
+}
+
+// ======================================================================
+// Running the blocks (the pretend microcontroller)
+// ======================================================================
+
+// What the program can ask the outside world (the circuit and the phone).
+export type World = {
+  board: BoardType
+  analog: (pin: string) => number // 0 … adcMax
+  volts: (pin: string) => number // the pin's voltage
+  phoneSwitch: (name: string) => boolean
+  phoneHold: (name: string) => boolean
+  phoneSlider: (name: string) => number
+}
+
+// What the program has told the outside world.
+export type Outputs = {
+  drive: Map<string, { mode: 'out'; duty: number } | { mode: 'pullup' }> // pin → what it does
+  tones: Map<string, number> // pin → frequency (Hz)
+  servos: Map<string, number> // pin → angle (0 … 180)
+  lcd: [string, string]
+  serial: string[] // the last lines printed
+  phone: Map<string, number[]> // label → recent values sent to the phone
+  notes: string[] // notifications sent to the phone
+}
+
+type Frame = { list: Stmt[]; i: number; left?: number; repeat?: Stmt }
+
+export type Machine = {
+  program: Program
+  phase: 'setup' | 'loop'
+  stack: Frame[]
+  vars: Map<string, number>
+  waitUntil: number
+  startedAt: number
+  out: Outputs
+  noteTimes: Map<string, number> // when each phone alert was last sent
+  error: string | null
+}
+
+export function newMachine(program: Program, now: number): Machine {
+  const info = scanProgram(program)
+  const drive: Outputs['drive'] = new Map()
+  info.pullups.forEach((pin) => drive.set(pin, { mode: 'pullup' }))
+  return {
+    program,
+    phase: 'setup',
+    stack: [{ list: program.setup, i: 0 }],
+    vars: new Map(info.vars.map((v) => [v, 0])),
+    waitUntil: 0,
+    startedAt: now,
+    out: { drive, tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] },
+    noteTimes: new Map(),
+    error: null,
+  }
+}
+
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
+
+function evalValue(m: Machine, v: Value, w: World, now: number): number {
+  const b = BOARDS[w.board]
+  switch (v.k) {
+    case 'num':
+      return v.n
+    case 'var':
+      return m.vars.get(v.name) ?? 0
+    case 'analog':
+      return w.analog(v.pin)
+    case 'digital':
+      return w.volts(v.pin) > b.logicV / 2 ? 1 : 0
+    case 'temp':
+      return Math.round(((w.analog(v.pin) * b.logicV) / b.adcMax - 0.5) * 1000) / 10
+    case 'dist':
+      return Math.round((w.analog(v.pin) * 200) / b.adcMax)
+    case 'random':
+      return Math.floor(v.min + Math.random() * (v.max - v.min + 1))
+    case 'phoneSlider':
+      return w.phoneSlider(v.name)
+    case 'time':
+      return Math.floor((now - m.startedAt) / 1000)
+  }
+}
+
+function evalCond(m: Machine, c: Cond, w: World, now: number): boolean {
+  const b = BOARDS[w.board]
+  switch (c.k) {
+    case 'cmp': {
+      const a = evalValue(m, c.a, w, now)
+      const bb = evalValue(m, c.b, w, now)
+      if (c.op === '<') return a < bb
+      if (c.op === '>') return a > bb
+      if (c.op === '=') return Math.abs(a - bb) < 1e-9
+      return Math.abs(a - bb) >= 1e-9
+    }
+    case 'pressed':
+      return w.volts(c.pin) < b.logicV / 2
+    case 'high':
+      return w.volts(c.pin) > b.logicV / 2
+    case 'phoneSwitch':
+      return w.phoneSwitch(c.name)
+    case 'phoneHold':
+      return w.phoneHold(c.name)
+  }
+}
+
+const MAX_SERIAL = 40
+
+// Run the program until it has to wait (or has done a whole loop). Returns true if any output changed.
+export function stepMachine(m: Machine, w: World, now: number): boolean {
+  if (m.error) return false
+  let changed = false
+  let ops = 0
+  const b = BOARDS[w.board]
+  const val = (v: Value) => evalValue(m, v, w, now)
+
+  while (ops++ < 400) {
+    if (now < m.waitUntil) return changed
+    const frame = m.stack[m.stack.length - 1]
+    if (!frame) {
+      // finished setup → start the loop; finished a loop → start it again (next tick)
+      const wasLoop = m.phase === 'loop'
+      m.phase = 'loop'
+      m.stack = [{ list: m.program.loop, i: 0 }]
+      if (wasLoop || m.program.loop.length === 0) return changed
+      continue
+    }
+    if (frame.i >= frame.list.length) {
+      // end of a list: repeat it again, or go back out
+      if (frame.repeat && frame.left !== undefined && frame.left > 1) {
+        frame.left -= 1
+        frame.i = 0
+      } else m.stack.pop()
+      continue
+    }
+    const s = frame.list[frame.i++]
+    switch (s.t) {
+      case 'write': {
+        m.out.drive.set(s.pin, { mode: 'out', duty: s.on ? 1 : 0 })
+        m.out.tones.delete(s.pin)
+        changed = true
+        break
+      }
+      case 'pwm': {
+        const raw = Math.max(0, Math.min(255, Math.round(val(s.value))))
+        // pins without ~ can only be fully ON or OFF, like a real Uno
+        const duty = b.pwm.includes(s.pin) ? raw / 255 : raw >= 128 ? 1 : 0
+        m.out.drive.set(s.pin, { mode: 'out', duty })
+        changed = true
+        break
+      }
+      case 'wait':
+        m.waitUntil = now + Math.max(0.01, val(s.secs)) * 1000
+        return changed
+      case 'repeat': {
+        const times = Math.floor(val(s.times))
+        if (times > 0 && s.body.length) m.stack.push({ list: s.body, i: 0, left: times, repeat: s })
+        break
+      }
+      case 'if': {
+        const list = evalCond(m, s.cond, w, now) ? s.body : s.else
+        if (list && list.length) m.stack.push({ list, i: 0 })
+        break
+      }
+      case 'set': {
+        const a = val(s.a)
+        let r = a
+        if (s.op) {
+          const bb = val(s.b)
+          r = s.op === '+' ? a + bb : s.op === '−' ? a - bb : s.op === '×' ? a * bb : bb === 0 ? 0 : a / bb
+        }
+        m.vars.set(s.name, r)
+        break
+      }
+      case 'change':
+        m.vars.set(s.name, (m.vars.get(s.name) ?? 0) + val(s.by))
+        break
+      case 'print': {
+        const line = s.value ? `${s.text ? s.text + ' ' : ''}${fmt(val(s.value))}` : s.text
+        m.out.serial = [...m.out.serial.slice(-(MAX_SERIAL - 1)), line]
+        changed = true
+        break
+      }
+      case 'tone': {
+        const f = Math.max(31, Math.min(5000, Math.round(val(s.freq))))
+        m.out.tones.set(s.pin, f)
+        m.out.drive.set(s.pin, { mode: 'out', duty: 0.5 }) // a square wave: on half the time
+        changed = true
+        break
+      }
+      case 'noTone':
+        m.out.tones.delete(s.pin)
+        m.out.drive.set(s.pin, { mode: 'out', duty: 0 })
+        changed = true
+        break
+      case 'servo':
+        m.out.servos.set(s.pin, Math.max(0, Math.min(180, Math.round(val(s.angle)))))
+        changed = true
+        break
+      case 'lcd': {
+        const text = (s.text + (s.value ? ' ' + fmt(val(s.value)) : '')).slice(0, 16)
+        const lcd: [string, string] = [...m.out.lcd]
+        lcd[s.line - 1] = text
+        m.out.lcd = lcd
+        changed = true
+        break
+      }
+      case 'lcdClear':
+        m.out.lcd = ['', '']
+        changed = true
+        break
+      case 'phoneShow': {
+        const list = m.out.phone.get(s.label) ?? []
+        const next = new Map(m.out.phone)
+        next.set(s.label, [...list.slice(-29), val(s.value)])
+        m.out.phone = next
+        changed = true
+        break
+      }
+      case 'phoneNotify': {
+        // the same alert at most once every 5 seconds, so the phone isn't flooded
+        const last = m.noteTimes.get(s.text) ?? -Infinity
+        if (now - last < 5000) break
+        m.noteTimes.set(s.text, now)
+        m.out.notes = [...m.out.notes.slice(-4), s.text]
+        changed = true
+        break
+      }
+    }
+  }
+  return changed
+}
