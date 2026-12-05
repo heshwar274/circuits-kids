@@ -10,21 +10,21 @@ _Saved on 6 December 2026. Pick up from here._
 |---|---|
 | Chapters 1–7, all parts, realistic drawings, shelf tabs | ✅ Committed |
 | Chapter 3 "Arduino coding" (typed code, editor, 4 lessons, 7 practicals) | ✅ Committed (`a333b4a`), **not yet checked in a real browser** |
-| Login / register pages (local accounts, avatars, guest mode, saved stars + code) | ⚠️ **Built but NOT committed** |
+| Login / register pages (local accounts, avatars, guest mode, saved stars + code) | ✅ Committed (`f5e2b36`), **not yet checked in a real browser** |
 
-**Files of the login work (uncommitted):** `src/auth.ts`, `src/progress.ts`, `src/components/Welcome.tsx`, plus changes in `src/App.tsx`, `src/components/Home.tsx`, `src/store.ts`.
+**Files of the login work:** `src/auth.ts`, `src/progress.ts`, `src/components/Welcome.tsx`, plus changes in `src/App.tsx`, `src/components/Home.tsx`, `src/store.ts`.
 
 ### Your checklist before we continue
 - [ ] Run `npm run dev` and try everything in Chrome.
 - [ ] Chapter 3: does the cursor in the code editor line up with the letters? Do Step mode, ⬆ Upload and the 🐞 error lines look right?
 - [ ] Login: register a player, log out, log in again. Are the stars and code still there?
-- [ ] Note anything to fix, then tell Claude "commit" for the login work.
+- [ ] Note anything to fix and tell Claude.
 
 ---
 
 ## 1. The agreed order of work
 
-1. **Commit the login pages** (once you have checked them).
+1. **Fix anything you found** while checking (login pages are already committed).
 2. **Clean up the code panel (on screen):**
    - One tidy toolbar: `sketch.ino` · ✓ Check · ⬆ Upload (main) · 👣 Step + ➜ next · (later 🔌 board chip). Tabs become icons ✍️ 🖥️ 📖.
    - Errors shown **under the faulty line** instead of stacked boxes.
