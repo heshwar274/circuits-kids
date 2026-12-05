@@ -1,4 +1,4 @@
-import type { Part, Wire } from './store'
+import type { Part, TerminalRef, Wire } from './store'
 import { LED_COLORS } from './store'
 
 export const MAX_SAFE_CURRENT = 0.025 // above 25 mA the LED burns out
@@ -6,13 +6,44 @@ export const FULL_BRIGHT_CURRENT = 0.02 // 20 mA = full brightness
 const MIN_VISIBLE_CURRENT = 0.001 // below 1 mA the LED looks off
 const LED_ON_RESISTANCE = 1 // a glowing LED behaves like its voltage drop plus about 1 Ω
 const ACTIVE_CURRENT = 0.00001 // a resistor carrying more than 10 µA is "in use"
+const SWITCH_ON_RESISTANCE = 0.01 // a closed switch is (almost) a plain wire
+const SHORT_CURRENT = 1.5 // more than this from a battery, mostly not through LEDs = short circuit
+
+// The world around the circuit.
+export type Environment = { light: number } // 0 = dark, 1 = full sun
+
+// A light sensor (LDR): about 400 Ω in full sun, about 100 kΩ in the dark.
+export const ldrOhms = (light: number) => 400 * Math.pow(10, 2.4 * (1 - Math.min(1, Math.max(0, light))))
+
+// Every part that behaves like a resistor, split into simple two-ended pieces.
+type Piece = { a: string; b: string; ohms: number; partId: number; kind: 'resistor' | 'switch' }
+
+function resistivePieces(parts: Part[], find: (k: string) => string, key: (id: number, t: string) => string, env: Environment) {
+  const pieces: Piece[] = []
+  for (const p of parts) {
+    const a = find(key(p.id, 'a'))
+    const b = find(key(p.id, 'b'))
+    if (p.type === 'resistor') pieces.push({ a, b, ohms: p.ohms ?? 330, partId: p.id, kind: 'resistor' })
+    if (p.type === 'ldr') pieces.push({ a, b, ohms: ldrOhms(env.light), partId: p.id, kind: 'resistor' })
+    if (p.type === 'switch' && p.closed) pieces.push({ a, b, ohms: SWITCH_ON_RESISTANCE, partId: p.id, kind: 'switch' })
+    if (p.type === 'pot') {
+      // a potentiometer is two resistors joined at the wiper
+      const w = find(key(p.id, 'w'))
+      const total = p.ohms ?? 10000
+      const k = p.knob ?? 0.5
+      pieces.push({ a, b: w, ohms: Math.max(1, total * k), partId: p.id, kind: 'resistor' })
+      pieces.push({ a: w, b, ohms: Math.max(1, total * (1 - k)), partId: p.id, kind: 'resistor' })
+    }
+  }
+  return pieces
+}
 
 // Every resistor or LED is an "edge" the electricity can travel along.
 type Edge = {
   from: string
   to: string
   partId: number
-  kind: 'resistor' | 'led'
+  kind: 'resistor' | 'led' | 'switch'
   ohms: number // resistors only
   drop: number // volts an LED uses up
   reversed: boolean // true when going through an LED the wrong way
@@ -32,6 +63,8 @@ export type PathInfo = {
 }
 
 export type SimResult = {
+  voltageAt: (ref: TerminalRef) => number | null // for the meter (null = no battery)
+  nodeOf: (ref: TerminalRef) => string // which "spot" a terminal belongs to
   lit: Map<number, number> // LED id -> brightness (0 to 1)
   burnt: Set<number> // LEDs with too much current
   dim: Set<number> // LEDs with too little current to see
@@ -85,14 +118,12 @@ function solveLinear(A: number[][], b: number[]): number[] | null {
  * off (lets nothing through) or on (uses its voltage drop). We guess which LEDs
  * are on, solve, fix any wrong guesses, and repeat until it settles.
  */
-function solveCircuit(parts: Part[], find: (k: string) => string, key: (id: number, t: string) => string) {
+function solveCircuit(parts: Part[], find: (k: string) => string, key: (id: number, t: string) => string, env: Environment) {
   const batteries = parts
     .filter((p) => p.type === 'battery')
     .map((p) => ({ part: p, pos: find(key(p.id, 'pos')), neg: find(key(p.id, 'neg')) }))
     .filter((b) => b.pos !== b.neg) // shorted batteries are handled elsewhere
-  const resistors = parts
-    .filter((p) => p.type === 'resistor')
-    .map((p) => ({ part: p, a: find(key(p.id, 'a')), b: find(key(p.id, 'b')), ohms: p.ohms ?? 330 }))
+  const resistors = resistivePieces(parts, find, key, env)
   const leds = parts
     .filter((p) => p.type === 'led')
     .map((p) => ({
@@ -102,7 +133,12 @@ function solveCircuit(parts: Part[], find: (k: string) => string, key: (id: numb
       vf: LED_COLORS[p.color ?? 'red'].vf,
     }))
 
-  const empty = { ledCurrent: new Map<number, number>(), resistorCurrent: new Map<number, number>() }
+  const empty = {
+    ledCurrent: new Map<number, number>(),
+    resistorCurrent: new Map<number, number>(),
+    batteryCurrent: 0,
+    voltage: null as ((node: string) => number) | null,
+  }
   if (batteries.length === 0) return empty
 
   // number the spots; the first battery's − is "ground" (0 volts)
@@ -196,14 +232,24 @@ function solveCircuit(parts: Part[], find: (k: string) => string, key: (id: numb
     ledCurrent.set(l.part.id, on[k] ? Math.max(0, (v(l.a) - v(l.c) - l.vf) / LED_ON_RESISTANCE) : 0)
   })
   const resistorCurrent = new Map<number, number>()
-  resistors.forEach((r) => resistorCurrent.set(r.part.id, Math.abs(v(r.a) - v(r.b)) / r.ohms))
+  resistors.forEach((r) => {
+    if (r.kind !== 'resistor') return
+    const i = Math.abs(v(r.a) - v(r.b)) / r.ohms
+    resistorCurrent.set(r.partId, Math.max(resistorCurrent.get(r.partId) ?? 0, i))
+  })
+  const batteryCurrent = Math.max(0, ...batteries.map((_, k) => Math.abs(solved[N + k])))
 
-  return { ledCurrent, resistorCurrent }
+  return { ledCurrent, resistorCurrent, batteryCurrent, voltage: (node: string) => (index.has(node) || node === ground ? v(node) : 0) }
 }
 
 const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.5, b * 0.005)
 
-export function simulate(parts: Part[], wires: Wire[], requireResistor: boolean): SimResult {
+export function simulate(
+  parts: Part[],
+  wires: Wire[],
+  requireResistor: boolean,
+  env: Environment = { light: 0.8 }
+): SimResult {
   // 1. Group terminals that are joined by wires (they are the same "spot").
   const parent = new Map<string, string>()
   const find = (k: string): string => {
@@ -219,16 +265,13 @@ export function simulate(parts: Part[], wires: Wire[], requireResistor: boolean)
     parent.set(find(key(w.from.partId, w.from.term)), find(key(w.to.partId, w.to.term)))
   )
 
-  // 2. Turn resistors and LEDs into routes between spots.
+  // 2. Turn resistors, switches and LEDs into routes between spots.
   const edges: Edge[] = []
+  resistivePieces(parts, find, key, env).forEach((r) => {
+    edges.push({ from: r.a, to: r.b, partId: r.partId, kind: r.kind, ohms: r.ohms, drop: 0, reversed: false })
+    edges.push({ from: r.b, to: r.a, partId: r.partId, kind: r.kind, ohms: r.ohms, drop: 0, reversed: false })
+  })
   parts.forEach((p) => {
-    if (p.type === 'resistor') {
-      const a = find(key(p.id, 'a'))
-      const b = find(key(p.id, 'b'))
-      const ohms = p.ohms ?? 330
-      edges.push({ from: a, to: b, partId: p.id, kind: 'resistor', ohms, drop: 0, reversed: false })
-      edges.push({ from: b, to: a, partId: p.id, kind: 'resistor', ohms, drop: 0, reversed: false })
-    }
     if (p.type === 'led') {
       const an = find(key(p.id, 'anode'))
       const ca = find(key(p.id, 'cathode'))
@@ -269,7 +312,11 @@ export function simulate(parts: Part[], wires: Wire[], requireResistor: boolean)
   }
 
   // 4. Solve the whole circuit at once, so parallel lanes share the current properly.
-  const { ledCurrent, resistorCurrent } = solveCircuit(parts, find, key)
+  const { ledCurrent, resistorCurrent, batteryCurrent, voltage } = solveCircuit(parts, find, key, env)
+
+  // a huge battery current that mostly bypasses the LEDs is a short circuit (e.g. a closed switch across the battery)
+  const ledTotal = [...ledCurrent.values()].reduce((sum, i) => sum + i, 0)
+  if (batteryCurrent > SHORT_CURRENT && ledTotal < batteryCurrent * 0.5) shorted = true
 
   // 5. Decide what each LED does.
   const lit = new Map<number, number>()
@@ -293,8 +340,10 @@ export function simulate(parts: Part[], wires: Wire[], requireResistor: boolean)
     const current = ledCurrent.get(pathLeds[0].partId) ?? 0
     const push = Math.max(0, volts - ledDrop)
 
-    const active = parts.filter((p) => p.type === 'resistor' && (resistorCurrent.get(p.id) ?? 0) > ACTIVE_CURRENT)
-    const resistorOhms = active.map((p) => p.ohms ?? 330)
+    const active = parts.filter(
+      (p) => (p.type === 'resistor' || p.type === 'ldr') && (resistorCurrent.get(p.id) ?? 0) > ACTIVE_CURRENT
+    )
+    const resistorOhms = active.map((p) => (p.type === 'ldr' ? ldrOhms(env.light) : (p.ohms ?? 330)))
 
     // total resistance seen by the LED's current: R = V ÷ I (minus the LEDs' own bit)
     let ohms =
@@ -317,6 +366,8 @@ export function simulate(parts: Part[], wires: Wire[], requireResistor: boolean)
   }
 
   return {
+    voltageAt: (ref) => (voltage ? voltage(find(key(ref.partId, ref.term))) : null),
+    nodeOf: (ref) => find(key(ref.partId, ref.term)),
     lit,
     burnt,
     dim,

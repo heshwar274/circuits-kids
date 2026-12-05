@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { PATH } from './path'
 
-export type PartType = 'battery' | 'led' | 'resistor'
+export type PartType = 'battery' | 'led' | 'resistor' | 'switch' | 'pot' | 'ldr'
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
 
 export type Part = {
@@ -13,9 +13,11 @@ export type Part = {
   ohms?: number // resistors
   volts?: number // batteries
   rotation?: number // degrees, clockwise (0, 90, 180, 270)
+  closed?: boolean // switches: true = ON (the gap is closed)
+  knob?: number // potentiometers: wiper position, 0 (end a) to 1 (end b)
 }
 
-export type TerminalName = 'pos' | 'neg' | 'anode' | 'cathode' | 'a' | 'b'
+export type TerminalName = 'pos' | 'neg' | 'anode' | 'cathode' | 'a' | 'b' | 'w'
 export type TerminalRef = { partId: number; term: TerminalName }
 export type Wire = { id: number; from: TerminalRef; to: TerminalRef }
 
@@ -57,6 +59,19 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'a', dx: 6, dy: 20 },
     { name: 'b', dx: 94, dy: 20 },
   ],
+  switch: [
+    { name: 'a', dx: 6, dy: 40 },
+    { name: 'b', dx: 94, dy: 40 },
+  ],
+  pot: [
+    { name: 'a', dx: 6, dy: 30 },
+    { name: 'b', dx: 94, dy: 30 },
+    { name: 'w', dx: 50, dy: 74 }, // the wiper (middle leg)
+  ],
+  ldr: [
+    { name: 'a', dx: 6, dy: 22 },
+    { name: 'b', dx: 94, dy: 22 },
+  ],
 }
 
 // Where a new part first appears on the board.
@@ -64,6 +79,9 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   battery: { x: 120, y: 260 },
   led: { x: 560, y: 120 },
   resistor: { x: 340, y: 120 },
+  switch: { x: 340, y: 300 },
+  pot: { x: 560, y: 300 },
+  ldr: { x: 120, y: 120 },
 }
 
 // Size of each part's box (before rotating).
@@ -71,6 +89,9 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   battery: { w: 200, h: 60 },
   led: { w: 60, h: 145 },
   resistor: { w: 100, h: 62 },
+  switch: { w: 100, h: 66 },
+  pot: { w: 100, h: 80 },
+  ldr: { w: 100, h: 62 },
 }
 
 // Where a terminal is on the board. Parts rotate around their centre,
@@ -108,6 +129,10 @@ type CircuitState = {
   step: number // where we are on the learning path (PATH), or -1 for Free Build
   completed: string[] // ids of path items the kid has finished
   showLesson: boolean // the lesson after a mission is open
+  light: number // how bright the room is, 0 (dark) to 1 (full sun): light sensors react to it
+  meterOn: boolean // the voltmeter tool is active
+  probes: TerminalRef[] // where the meter's red (first) and black (second) probes touch
+  flags: string[] // things the kid has done in this mission (e.g. 'onBySwitch')
   missionLatched: boolean // this mission's steps were all done once: it stays complete while exploring
   completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
 
@@ -123,6 +148,10 @@ type CircuitState = {
   startStep: (index: number) => void
   completeStep: (id: string) => void
   latchMission: () => void
+  setLight: (light: number) => void
+  toggleMeter: () => void
+  addProbe: (ref: TerminalRef) => void
+  addFlags: (names: string[]) => void
   setCompletePopup: (popup: 'waiting' | 'open' | 'closed') => void
   exitToMenu: () => void
   openLesson: () => void
@@ -142,6 +171,10 @@ export const useCircuit = create<CircuitState>((set) => ({
   showLesson: false,
   missionLatched: false,
   completePopup: 'waiting',
+  light: 0.8,
+  meterOn: false,
+  probes: [],
+  flags: [],
 
   addPart: (type) =>
     set((state) => {
@@ -161,6 +194,11 @@ export const useCircuit = create<CircuitState>((set) => ({
         part.ohms = (item?.kind === 'mission' && item.mission.resistorValues?.[0]) || 330
       }
       if (type === 'battery') part.volts = 9
+      if (type === 'switch') part.closed = false
+      if (type === 'pot') {
+        part.ohms = 10000
+        part.knob = 0.5
+      }
       return {
         parts: [...state.parts, part],
         history: [...state.history, { kind: 'part', id: part.id }],
@@ -273,6 +311,10 @@ export const useCircuit = create<CircuitState>((set) => ({
             showLesson: false,
             missionLatched: false,
             completePopup: 'waiting',
+            light: 0.8,
+            meterOn: false,
+            probes: [],
+            flags: [],
             parts: [],
             wires: [],
             history: [],
@@ -296,6 +338,19 @@ export const useCircuit = create<CircuitState>((set) => ({
     }),
 
   setCompletePopup: (popup) => set({ completePopup: popup }),
+
+  setLight: (light) => set({ light }),
+
+  toggleMeter: () => set((state) => ({ meterOn: !state.meterOn, probes: [] })),
+
+  // first tap = red probe, second = black probe, third starts again
+  addProbe: (ref) => set((state) => ({ probes: state.probes.length >= 2 ? [ref] : [...state.probes, ref] })),
+
+  addFlags: (names) =>
+    set((state) => {
+      const fresh = names.filter((n) => !state.flags.includes(n))
+      return fresh.length ? { flags: [...state.flags, ...fresh] } : {}
+    }),
 
   exitToMenu: () => set({ screen: 'menu', showLesson: false, running: false, selected: null }),
 

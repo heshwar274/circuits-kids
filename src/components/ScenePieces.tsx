@@ -186,3 +186,39 @@ export function PulseBox({ x, y, w, h }: { x: number; y: number; w: number; h: n
     </rect>
   )
 }
+
+// a small toggle switch sitting on a wire at (cx, cy)
+export function SwitchPiece({ cx, cy, closed, onClick }: { cx: number; cy: number; closed: boolean; onClick?: () => void }) {
+  return (
+    <g onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined}>
+      {onClick && <rect x={cx - 36} y={cy - 32} width="72" height="50" fill="transparent" />}
+      <rect x={cx - 30} y={cy - 10} width="60" height="20" rx="7" fill="#e0f2fe" stroke={INK} strokeWidth="3" />
+      <circle cx={cx - 18} cy={cy} r="4.5" fill="#94a3b8" stroke={INK} strokeWidth="2" />
+      <circle cx={cx + 18} cy={cy} r="4.5" fill="#94a3b8" stroke={INK} strokeWidth="2" />
+      <line
+        x1={cx - 18}
+        y1={cy}
+        x2={closed ? cx + 18 : cx + 10}
+        y2={closed ? cy : cy - 24}
+        stroke={closed ? '#16a34a' : '#dc2626'}
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+    </g>
+  )
+}
+
+// a small light sensor (LDR) sitting on a wire at (cx, cy)
+export function LdrPiece({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r="16" fill="#fdba74" stroke={INK} strokeWidth="3" />
+      <path
+        d={`M ${cx - 9} ${cy - 8} H ${cx + 9} V ${cy - 3} H ${cx - 9} V ${cy + 2} H ${cx + 9} V ${cy + 7} H ${cx - 9}`}
+        fill="none"
+        stroke="#9a3412"
+        strokeWidth="2"
+      />
+    </g>
+  )
+}

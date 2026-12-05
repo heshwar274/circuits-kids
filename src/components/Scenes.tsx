@@ -16,6 +16,19 @@ import {
   VoltSliderScene,
 } from './InteractiveScenes'
 import type { InteractProps } from './InteractiveScenes'
+import {
+  AndGateScene,
+  DividerScene,
+  LdrScene,
+  LdrSunScene,
+  MeterProbeScene,
+  MeterScene,
+  OrGateScene,
+  PotInsideScene,
+  SwitchClosedScene,
+  SwitchOpenScene,
+  SwitchTapScene,
+} from './MoreScenes'
 
 // Animated pictures for lesson slides. All drawn in a 300 × 185 box.
 
@@ -297,6 +310,20 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   addParallel: AddParallelScene,
   breakSeries: BreakSeriesScene,
   breakParallel: BreakParallelScene,
+  switchTap: SwitchTapScene,
+  andGate: AndGateScene,
+  orGate: OrGateScene,
+  meterProbe: MeterProbeScene,
+  divider: DividerScene,
+  ldrSun: LdrSunScene,
+}
+
+const STATIC: Partial<Record<SceneName, ComponentType>> = {
+  switchOpen: SwitchOpenScene,
+  switchClosed: SwitchClosedScene,
+  meter: MeterScene,
+  potInside: PotInsideScene,
+  ldr: LdrScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }
@@ -304,6 +331,8 @@ const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: ()
 export default function Scene({ name, interact = NO_INTERACT }: { name: SceneName; interact?: InteractProps }) {
   const Interactive = INTERACTIVE[name]
   if (Interactive) return <Interactive {...interact} />
+  const Static = STATIC[name]
+  if (Static) return <Static />
   const loop = LOOP_SCENES[name]
   if (loop) return <LoopScene c={loop} />
   if (name === 'wire') return <WireScene />

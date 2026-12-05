@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Battery from './components/Battery'
 import LED from './components/LED'
 import Resistor from './components/Resistor'
+import Switch from './components/Switch'
+import Potentiometer from './components/Potentiometer'
+import LDR from './components/LDR'
 import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
 import {
@@ -15,8 +18,9 @@ import {
   BATTERY_VOLTS,
   formatOhms,
 } from './store'
-import type { PartType, TerminalRef, LedColor } from './store'
-import { simulate, MAX_SAFE_CURRENT } from './sim'
+import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
+import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
+import type { Environment } from './sim'
 import { PATH, nextLabel } from './path'
 import type { Mission, Status } from './missions'
 
@@ -24,7 +28,38 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string }[
   { type: 'battery', name: 'Battery', emoji: '🔋', color: 'bg-amber-300 hover:bg-amber-200' },
   { type: 'led', name: 'LED', emoji: '💡', color: 'bg-rose-300 hover:bg-rose-200' },
   { type: 'resistor', name: 'Resistor', emoji: '〰️', color: 'bg-lime-300 hover:bg-lime-200' },
+  { type: 'switch', name: 'Switch', emoji: '🔘', color: 'bg-sky-300 hover:bg-sky-200' },
+  { type: 'pot', name: 'Knob', emoji: '🎛️', color: 'bg-violet-300 hover:bg-violet-200' },
+  { type: 'ldr', name: 'Light sensor', emoji: '🌞', color: 'bg-orange-300 hover:bg-orange-200' },
 ]
+
+// A short "fingerprint" of what every LED is doing, to tell whether a change makes a difference.
+const ledOutcome = (parts: Part[], wires: Wire[], requireResistor: boolean, env: Environment) => {
+  const r = simulate(parts, wires, requireResistor, env)
+  return parts
+    .filter((p) => p.type === 'led')
+    .map((p) => (r.burnt.has(p.id) ? 'B' : (r.lit.get(p.id) ?? 0).toFixed(1)))
+    .join(',')
+}
+const anyLitWith = (parts: Part[], wires: Wire[], requireResistor: boolean, env: Environment) =>
+  simulate(parts, wires, requireResistor, env).lit.size > 0
+
+// which two terminals to measure across, to "measure" a part with the meter
+const MEASURE_ENDS: Partial<Record<PartType, [TerminalRef['term'], TerminalRef['term']]>> = {
+  battery: ['pos', 'neg'],
+  led: ['anode', 'cathode'],
+  resistor: ['a', 'b'],
+  ldr: ['a', 'b'],
+  switch: ['a', 'b'],
+}
+const PART_NAMES: Record<PartType, string> = {
+  battery: 'battery',
+  led: 'LED',
+  resistor: 'resistor',
+  switch: 'switch',
+  pot: 'knob',
+  ldr: 'light sensor',
+}
 
 // size of the grab box (and selection outline) for each part
 const SIZES = PART_SIZES
@@ -166,10 +201,18 @@ export default function Playground() {
   const setPopup = useCircuit((s) => s.setCompletePopup)
   const startStep = useCircuit((s) => s.startStep)
   const exitToMenu = useCircuit((s) => s.exitToMenu)
+  const light = useCircuit((s) => s.light)
+  const setLight = useCircuit((s) => s.setLight)
+  const meterOn = useCircuit((s) => s.meterOn)
+  const toggleMeter = useCircuit((s) => s.toggleMeter)
+  const probes = useCircuit((s) => s.probes)
+  const addProbe = useCircuit((s) => s.addProbe)
+  const flags = useCircuit((s) => s.flags)
+  const addFlags = useCircuit((s) => s.addFlags)
 
   const svgRef = useRef<SVGSVGElement>(null)
   // remembers which part is being dragged and where we grabbed it
-  const drag = useRef<{ id: number; dx: number; dy: number } | null>(null)
+  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
   // a wire the kid is currently dragging out of a terminal
   const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number } | null>(null)
 
@@ -198,7 +241,8 @@ export default function Playground() {
   }, [showLesson, removeSelected, select])
 
   // ---------- run the simulator (Ohm's law lives in sim.ts) ----------
-  const sim = simulate(parts, wires, requireResistor)
+  const env: Environment = { light }
+  const sim = simulate(parts, wires, requireResistor, env)
   const brightnessOf = (id: number) => (running ? sim.lit.get(id) ?? 0 : 0)
   const isBurnt = (id: number) => running && sim.burnt.has(id)
   const anyLit = running && sim.lit.size > 0
@@ -207,6 +251,97 @@ export default function Playground() {
   const maxBrightness = running ? Math.max(0, ...sim.lit.values()) : 0
 
   const leds = parts.filter((p) => p.type === 'led')
+  const switches = parts.filter((p) => p.type === 'switch')
+  const pots = parts.filter((p) => p.type === 'pot')
+  const hasLdr = parts.some((p) => p.type === 'ldr')
+
+  // "what if" checks: flip a switch, turn a knob or change the light, and see if the LEDs change
+  const nowOutcome = running ? ledOutcome(parts, wires, requireResistor, env) : ''
+  const withPart = (id: number, change: Partial<Part>) => parts.map((p) => (p.id === id ? { ...p, ...change } : p))
+  const switchControls =
+    running &&
+    switches.some((sw) => ledOutcome(withPart(sw.id, { closed: !sw.closed }), wires, requireResistor, env) !== nowOutcome)
+  let andLock = false
+  let orLock = false
+  if (running && switches.length >= 2) {
+    const [a, b] = switches
+    const litIf = (ca: boolean, cb: boolean) =>
+      anyLitWith(
+        parts.map((p) => (p.id === a.id ? { ...p, closed: ca } : p.id === b.id ? { ...p, closed: cb } : p)),
+        wires,
+        requireResistor,
+        env
+      )
+    const [tt, tf, ft, ff] = [litIf(true, true), litIf(true, false), litIf(false, true), litIf(false, false)]
+    andLock = tt && !tf && !ft && !ff
+    orLock = tt && tf && ft && !ff
+  }
+  const potControls =
+    running &&
+    pots.some(
+      (pot) =>
+        ledOutcome(withPart(pot.id, { knob: 0.02 }), wires, requireResistor, env) !==
+        ledOutcome(withPart(pot.id, { knob: 0.98 }), wires, requireResistor, env)
+    )
+  const potSafe =
+    pots.length > 0 &&
+    [0, 1].every(
+      (k) =>
+        simulate(
+          parts.map((p) => (p.type === 'pot' ? { ...p, knob: k } : p)),
+          wires,
+          requireResistor,
+          env
+        ).burnt.size === 0
+    )
+  const ldrControls =
+    running &&
+    hasLdr &&
+    ledOutcome(parts, wires, requireResistor, { light: 1 }) !== ledOutcome(parts, wires, requireResistor, { light: 0.05 })
+  const litColorSet = new Set(leds.filter((p) => brightnessOf(p.id) > 0).map((p) => p.color ?? 'red'))
+  const allColorSet = new Set(leds.map((p) => p.color ?? 'red'))
+
+  // ---------- the meter ----------
+  const reading =
+    running && probes.length === 2
+      ? (() => {
+          const v1 = sim.voltageAt(probes[0])
+          const v2 = sim.voltageAt(probes[1])
+          return v1 === null || v2 === null ? null : v1 - v2
+        })()
+      : null
+  // which part (if any) the two probes are measuring across
+  const measuredPart =
+    probes.length === 2
+      ? parts.find((p) => {
+          const ends = MEASURE_ENDS[p.type]
+          if (!ends) return false
+          const want = ends.map((t) => sim.nodeOf({ partId: p.id, term: t }))
+          const got = probes.map((r) => sim.nodeOf(r))
+          return want[0] !== want[1] && got.includes(want[0]) && got.includes(want[1])
+        })
+      : undefined
+
+  // ---------- things done during this mission (remembered in the store) ----------
+  const maxNow = running ? Math.max(0, ...sim.lit.values()) : 0
+  const newFlags: string[] = []
+  if (current) {
+    if (switchControls && anyLit) newFlags.push('switchOn')
+    if (switchControls && !anyLit && flags.includes('switchOn')) newFlags.push('switchOff')
+    if (andLock && anyLit) newFlags.push('and')
+    if (orLock && anyLit) newFlags.push('or')
+    if (potControls && anyLit && maxNow <= 0.5) newFlags.push('potDim')
+    if (potControls && anyLit && maxNow > 0.8 && flags.includes('potDim')) newFlags.push('potBright')
+    if (ldrControls && anyLit && light >= 0.7) newFlags.push('ldrBright')
+    if (ldrControls && light <= 0.35 && (!anyLit || maxNow <= 0.5) && flags.includes('ldrBright')) newFlags.push('ldrDark')
+    if (allColorSet.size >= 3) newFlags.push('threeColours')
+    if (reading !== null && measuredPart) newFlags.push(`meas:${measuredPart.type}`)
+  }
+  const flagKey = newFlags.join(',')
+  useEffect(() => {
+    if (flagKey) addFlags(flagKey.split(','))
+  }, [flagKey, addFlags])
+
   const status: Status = {
     hasBattery: parts.some((p) => p.type === 'battery'),
     hasLed: leds.length > 0,
@@ -220,6 +355,20 @@ export default function Playground() {
     totalOhms: sim.info?.ohms ?? 0,
     series: sim.info?.layout === 'series',
     parallel: sim.info?.layout === 'parallel',
+    switchCount: switches.length,
+    hasPot: pots.length > 0,
+    hasLdr,
+    switchControls,
+    andLock,
+    orLock,
+    potControls,
+    potSafe,
+    ldrControls,
+    light,
+    ledCount: leds.length,
+    litColors: litColorSet.size,
+    allLitBright: leds.length > 0 && leds.every((p) => brightnessOf(p.id) >= 0.5) && !anyBurnt,
+    flags,
   }
 
   // ---------- finishing a mission ----------
@@ -270,7 +419,7 @@ export default function Playground() {
   }
   if (sim.shorted)
     message =
-      'Oops! A wire joins battery + and − directly. That is a short circuit! Send the electricity through the LED instead.'
+      'Oops! Short circuit! Electricity can rush from battery + to − without going through the LED. Send it through the LED instead.'
   if (sim.backwards)
     message = 'Oops! The LED is backwards. Connect battery + to the LED long leg (+)!'
   if (anyDim) {
@@ -341,13 +490,15 @@ export default function Playground() {
     e.stopPropagation()
     select({ kind: 'part', id })
     const pt = boardPoint(e)
-    drag.current = { id, dx: pt.x - px, dy: pt.y - py }
+    drag.current = { id, dx: pt.x - px, dy: pt.y - py, sx: pt.x, sy: pt.y, moved: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current) return
     const pt = boardPoint(e)
+    if (!drag.current.moved && Math.hypot(pt.x - drag.current.sx, pt.y - drag.current.sy) < 5) return
+    drag.current.moved = true
     movePart(
       drag.current.id,
       Math.max(0, pt.x - drag.current.dx),
@@ -357,6 +508,11 @@ export default function Playground() {
 
   const stopDrag = () => {
     const id = drag.current?.id
+    // a quick tap on a switch flips it
+    if (drag.current && !drag.current.moved) {
+      const part = useCircuit.getState().parts.find((p) => p.id === id)
+      if (part?.type === 'switch') updatePart(part.id, { closed: !part.closed })
+    }
     drag.current = null
     if (id !== undefined) setTimeout(() => relocate(id), 30)
   }
@@ -419,13 +575,14 @@ export default function Playground() {
   const ohmRef = useRef<HTMLDivElement>(null)
   const inspectorRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
+  const toolsRef = useRef<HTMLDivElement>(null)
 
   const relocate = useCallback((onlyId?: number) => {
     const svg = svgRef.current
     if (!svg) return
     const board = svg.getBoundingClientRect()
     const zones: Rect[] = []
-    for (const ref of [voltRef, ohmRef, inspectorRef, pillRef]) {
+    for (const ref of [voltRef, ohmRef, inspectorRef, pillRef, toolsRef]) {
       if (!ref.current) continue
       const b = ref.current.getBoundingClientRect()
       zones.push(grow({ x: b.left - board.left, y: b.top - board.top, w: b.width, h: b.height }, 8))
@@ -450,7 +607,7 @@ export default function Playground() {
   useEffect(() => {
     const timer = setTimeout(() => relocate(), 350)
     return () => clearTimeout(timer)
-  }, [message, running, voltMin, focus, relocate])
+  }, [message, running, voltMin, focus, meterOn, hasLdr, relocate])
 
   useEffect(() => {
     const onResize = () => relocate()
@@ -648,6 +805,9 @@ export default function Playground() {
               />
               {p.type === 'battery' && <Battery x={p.x} y={p.y} volts={p.volts} rotation={p.rotation ?? 0} />}
               {p.type === 'resistor' && <Resistor x={p.x} y={p.y} ohms={p.ohms} rotation={p.rotation ?? 0} />}
+              {p.type === 'switch' && <Switch x={p.x} y={p.y} closed={p.closed} rotation={p.rotation ?? 0} />}
+              {p.type === 'pot' && <Potentiometer x={p.x} y={p.y} knob={p.knob} rotation={p.rotation ?? 0} />}
+              {p.type === 'ldr' && <LDR x={p.x} y={p.y} light={light} rotation={p.rotation ?? 0} />}
               {p.type === 'led' && (
                 <LED
                   x={p.x}
@@ -796,8 +956,12 @@ export default function Playground() {
                   stroke={isTarget ? '#22c55e' : 'none'}
                   strokeWidth="3"
                   className="hover:fill-green-300/50"
-                  style={{ cursor: 'crosshair' }}
-                  onPointerDown={(e) => startWire(e, r)}
+                  style={{ cursor: meterOn ? 'cell' : 'crosshair' }}
+                  onPointerDown={(e) => {
+                    if (!meterOn) return startWire(e, r)
+                    e.stopPropagation()
+                    addProbe(r)
+                  }}
                   onPointerMove={moveWire}
                   onPointerUp={endWire}
                   onPointerCancel={() => setPending(null)}
@@ -805,7 +969,71 @@ export default function Playground() {
               )
             })
           )}
+
+          {/* meter probes */}
+          {meterOn &&
+            probes.map((r, i) => {
+              const pt = pointOf(r)
+              return (
+                <g key={i} pointerEvents="none">
+                  <circle cx={pt.x} cy={pt.y} r="12" fill={i === 0 ? '#dc2626' : '#111827'} stroke="white" strokeWidth="3" />
+                  <text x={pt.x} y={pt.y + 5} fontSize="14" fontWeight="bold" textAnchor="middle" fill="white">
+                    {i === 0 ? '+' : '−'}
+                  </text>
+                </g>
+              )
+            })}
         </svg>
+
+        {/* darkness when the room light is turned down (only matters for light sensors) */}
+        {hasLdr && (
+          <div
+            className="pointer-events-none absolute inset-0 bg-slate-950 transition-opacity"
+            style={{ opacity: (1 - light) * 0.45 }}
+          />
+        )}
+
+        {/* tools (bottom-right): the meter readout and the sun slider */}
+        {(meterOn || hasLdr) && (
+          <div ref={toolsRef} className="absolute bottom-3 right-3 flex w-60 flex-col gap-2">
+            {meterOn && (
+              <div className="rounded-2xl border-4 border-yellow-400 bg-yellow-300 p-3 shadow-lg">
+                <div className="rounded-lg bg-lime-200 px-3 py-2 text-center font-mono text-3xl font-extrabold text-slate-800">
+                  {reading === null ? '--.-- V' : `${reading.toFixed(2)} V`}
+                </div>
+                <p className="mt-2 text-sm font-bold text-slate-800">
+                  {probes.length === 0 && 'Tap a terminal for the 🔴 red probe.'}
+                  {probes.length === 1 && 'Now tap another terminal for the ⚫ black probe.'}
+                  {probes.length === 2 && !running && 'Press ▶ Start to measure!'}
+                  {probes.length === 2 && running && reading !== null &&
+                    (measuredPart ? `Across the ${PART_NAMES[measuredPart.type]}.` : 'Tap again to measure somewhere else.')}
+                  {probes.length === 2 && running && reading === null && 'No battery to measure here.'}
+                </p>
+              </div>
+            )}
+            {hasLdr && (
+              <div className="rounded-2xl border-4 border-orange-300 bg-orange-50 p-3 shadow-lg">
+                <p className="text-sm font-extrabold text-orange-700">
+                  {light >= 0.7 ? '☀️ Sunny' : light >= 0.35 ? '⛅ Cloudy' : '🌙 Dark'} · sensor{' '}
+                  {formatOhms(ldrOhms(light))}
+                </p>
+                <label className="mt-1 flex items-center gap-2 text-lg">
+                  🌑
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={light}
+                    onChange={(e) => setLight(Number(e.target.value))}
+                    className="w-full cursor-pointer accent-orange-500"
+                  />
+                  ☀️
+                </label>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Ohm's law card (top-left while the circuit runs) */}
         {/* full screen: a small mission pill instead of the top bar */}
@@ -899,6 +1127,50 @@ export default function Playground() {
                   {resistorChoices.length === 1
                     ? `Only ${formatOhms(resistorChoices[0])} resistors in this mission!`
                     : 'Bigger resistance = less current = softer glow.'}
+                </p>
+              </>
+            )}
+
+            {selPart?.type === 'switch' && (
+              <>
+                <p className="font-extrabold text-slate-700">🔘 Switch</p>
+                <button
+                  onClick={() => updatePart(selPart.id, { closed: !selPart.closed })}
+                  className={`mt-2 w-full rounded-full py-2 font-extrabold text-white ${
+                    selPart.closed ? 'bg-green-500 hover:bg-green-400' : 'bg-rose-500 hover:bg-rose-400'
+                  }`}
+                >
+                  {selPart.closed ? 'ON (closed) · tap to turn OFF' : 'OFF (open) · tap to turn ON'}
+                </button>
+                <p className="mt-2 text-xs font-bold text-slate-500">Tip: you can also just tap the switch on the board.</p>
+              </>
+            )}
+
+            {selPart?.type === 'pot' && (
+              <>
+                <p className="font-extrabold text-slate-700">🎛️ Knob: {Math.round((selPart.knob ?? 0.5) * 100)}%</p>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={selPart.knob ?? 0.5}
+                  onChange={(e) => updatePart(selPart.id, { knob: Number(e.target.value) })}
+                  className="mt-2 w-full cursor-pointer accent-violet-500"
+                />
+                <p className="mt-1 text-xs font-bold text-slate-500">
+                  Left leg to middle leg: {formatOhms((selPart.ohms ?? 10000) * (selPart.knob ?? 0.5))}
+                  <br />
+                  Middle leg to right leg: {formatOhms((selPart.ohms ?? 10000) * (1 - (selPart.knob ?? 0.5)))}
+                </p>
+              </>
+            )}
+
+            {selPart?.type === 'ldr' && (
+              <>
+                <p className="font-extrabold text-slate-700">🌞 Light sensor: {formatOhms(ldrOhms(light))}</p>
+                <p className="mt-2 text-xs font-bold text-slate-500">
+                  More light = less resistance. Use the sun slider in the corner to change the light.
                 </p>
               </>
             )}
@@ -1011,17 +1283,31 @@ export default function Playground() {
 
       {/* bottom toy-shelf */}
       <footer className="flex items-center justify-between gap-3 px-3 py-2">
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2">
           {shelf.map((s) => (
             <button
               key={s.type}
               onClick={() => add(s.type)}
-              className={`flex h-14 items-center gap-2 rounded-2xl border-4 border-white px-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${s.color}`}
+              className={`flex items-center gap-2 rounded-2xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              } ${s.color}`}
             >
               <span className="text-2xl">{s.emoji}</span>
               <span className="font-extrabold">{s.name}</span>
             </button>
           ))}
+          {(sandbox || current?.meter) && (
+            <button
+              onClick={toggleMeter}
+              title="Measure voltage: tap two terminals"
+              className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              } ${meterOn ? 'border-yellow-500 bg-yellow-300' : 'border-white bg-yellow-100 hover:bg-yellow-200'}`}
+            >
+              <span className="text-2xl">📟</span>
+              <span className="font-extrabold">{meterOn ? 'Meter ON' : 'Meter'}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3">

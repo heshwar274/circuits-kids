@@ -1,6 +1,6 @@
 import { MISSIONS } from './missions'
 import type { LessonData, Mission } from './missions'
-import { RESISTORS, SERIES_PARALLEL, VOLTAGE_CURRENT } from './lessons'
+import { MULTIMETER, POTENTIOMETERS, RESISTORS, SENSORS, SERIES_PARALLEL, SWITCHES, VOLTAGE_CURRENT } from './lessons'
 
 // The learning path shown on the menu: building missions and reading lessons, in order.
 export type PathItem =
@@ -30,6 +30,16 @@ export const PATH: PathItem[] = [
   mission('parallel'),
   mission('ohm'),
   mission('colour'),
+  lesson('learn-switches', SWITCHES),
+  mission('switch'),
+  mission('lock'),
+  lesson('learn-meter', MULTIMETER),
+  mission('detective'),
+  lesson('learn-pots', POTENTIOMETERS),
+  mission('dimmer'),
+  lesson('learn-sensors', SENSORS),
+  mission('lightmeter'),
+  mission('rainbow'),
 ]
 
 // Words for a "go to the next item" button.

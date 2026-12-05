@@ -14,6 +14,20 @@ export type Status = {
   totalOhms: number // total resistance the LED's current goes through
   series: boolean // 2+ resistors carrying current, one after another
   parallel: boolean // 2+ resistors carrying current, side by side
+  switchCount: number // switches on the board
+  hasPot: boolean
+  hasLdr: boolean
+  switchControls: boolean // flipping a switch turns an LED on or off
+  andLock: boolean // two switches in a row: the LED needs BOTH on
+  orLock: boolean // two switches side by side: EITHER one lights the LED
+  potControls: boolean // turning the knob changes the LED
+  potSafe: boolean // no knob position can burn the LED
+  ldrControls: boolean // the amount of light changes the LED
+  light: number // how bright the room is (0 dark to 1 sun)
+  ledCount: number
+  litColors: number // how many different colours are glowing right now
+  allLitBright: boolean // every LED on the board glows at least half brightness, none burnt
+  flags: string[] // things done during this mission (e.g. 'switchOn', 'meas:led')
 }
 
 // The little animated pictures at the top of each lesson slide.
@@ -46,6 +60,18 @@ export type SceneName =
   | 'addParallel' // add a second resistor in parallel
   | 'breakSeries' // break a resistor in series
   | 'breakParallel' // break a resistor in parallel
+  | 'switchOpen' // a loop with an open switch: no flow
+  | 'switchClosed' // the same loop with the switch closed
+  | 'meter' // a multimeter measuring a battery
+  | 'potInside' // inside a potentiometer: track and wiper
+  | 'ldr' // a light sensor in the sunshine
+  // interactive (new)
+  | 'switchTap' // tap the switch to close the loop
+  | 'andGate' // two switches in series: turn both on
+  | 'orGate' // two switches in parallel: light it with one
+  | 'meterProbe' // measure the battery, LED and resistor
+  | 'divider' // slide the wiper to get half the voltage
+  | 'ldrSun' // drag the sun up to light the bulb
 
 export type Slide = {
   title: string
@@ -78,6 +104,7 @@ export type Mission = {
   parts: PartType[] // parts on the shelf for this mission
   requireResistor: boolean // does the LED need protecting?
   resistorValues?: number[] // limit the resistor values on offer (first = default)
+  meter?: boolean // hand out the voltmeter tool
   explore: string[] // "try this!" ideas once the mission is done
   steps: { label: string; hint: string; check: (s: Status) => boolean }[]
   lesson: LessonData
@@ -414,6 +441,363 @@ export const MISSIONS: Mission[] = [
         {
           title: 'You are a circuit designer!',
           text: "Series makes the total bigger, parallel makes it smaller. With a few resistors you can make almost any value! Next up: Ohm's law.",
+          scene: 'loop',
+        },
+      ],
+    },
+  },
+  {
+    id: 'switch',
+    title: 'Light switch',
+    parts: ['battery', 'led', 'resistor', 'switch'],
+    requireResistor: true,
+    explore: [
+      'Move the switch to a different spot in the loop. Does it still work?',
+      'Leave the switch ON and press Stop and Start. The switch remembers!',
+      'Can you add a second LED that is ALWAYS on, even when the switch is OFF?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, LED, resistor and switch',
+        hint: 'Add a battery, an LED, a resistor and a switch from the shelf below.',
+        check: (s) => s.hasBattery && s.hasLed && s.hasResistor && s.switchCount >= 1,
+      },
+      {
+        label: 'Put the switch in the loop and press Start',
+        hint: 'Make ONE loop: battery + → LED long leg, LED short leg → resistor → switch → battery −. Then press Start.',
+        check: (s) => s.switchControls,
+      },
+      {
+        label: 'Tap the switch to turn the LED ON',
+        hint: 'Now tap the switch on the board. Its lever closes the gap!',
+        check: (s) => s.flags.includes('switchOn'),
+      },
+      {
+        label: 'Tap it again to turn it OFF',
+        hint: 'Great! Tap the switch again to open the gap and turn the LED off.',
+        check: (s) => s.flags.includes('switchOff'),
+      },
+    ],
+    lesson: {
+      title: 'Why did that work?',
+      slides: [
+        {
+          title: 'You made a gap you control',
+          text: 'When the switch was ON, its lever closed the gap and the loop was complete. When it was OFF, there was a gap, and the electrons had to stop.',
+          scene: 'switchTap',
+          action: {
+            prompt: 'Tap the switch one more time to close the loop.',
+            hint: 'The switch is on the bottom wire. Tap it!',
+            done: 'Click! Loop closed, bulb on. That is exactly what a light switch on your wall does.',
+          },
+        },
+        {
+          title: 'It works anywhere in the loop',
+          text: 'It does not matter where the switch goes. One gap anywhere in a series loop stops the whole flow.',
+          scene: 'switchOpen',
+        },
+        {
+          title: 'Next: two switches!',
+          text: 'What happens with TWO switches? You can build a secret code lock. Let us try!',
+          scene: 'andGate',
+          action: {
+            prompt: 'Sneak peek: turn on BOTH switches to light the bulb.',
+            hint: 'Tap switch A and switch B.',
+            done: 'Both on, light on! That is called AND. You will build it next.',
+          },
+        },
+      ],
+    },
+  },
+  {
+    id: 'lock',
+    title: 'Secret code lock',
+    parts: ['battery', 'led', 'resistor', 'switch'],
+    requireResistor: true,
+    explore: [
+      'Try three switches in a row. How many must be ON now?',
+      'Can you build a lock where switch A AND switch B must be on, OR switch C on its own?',
+      'Turn off all the switches in your OR lock. Is the LED off now?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, LED, resistor and 2 switches',
+        hint: 'Add a battery, an LED, a resistor and TWO switches.',
+        check: (s) => s.hasBattery && s.hasLed && s.hasResistor && s.switchCount >= 2,
+      },
+      {
+        label: 'AND lock: the LED needs BOTH switches ON',
+        hint: 'Put both switches in the loop one after another (in series). Press Start and turn BOTH switches ON.',
+        check: (s) => s.flags.includes('and'),
+      },
+      {
+        label: 'OR lock: EITHER switch lights the LED',
+        hint: 'Now re-wire them side by side (in parallel): both switches join the same two spots. Then just ONE switch should light the LED!',
+        check: (s) => s.flags.includes('or'),
+      },
+    ],
+    lesson: {
+      title: 'Why did that work?',
+      slides: [
+        {
+          title: 'AND: switches in a row',
+          text: 'In series there is only one road. Both gaps must be closed, so the LED lights only when A AND B are on.',
+          scene: 'andGate',
+          action: {
+            prompt: 'Turn on both switches to open the lock.',
+            hint: 'Tap A, then tap B.',
+            done: 'Unlocked! A AND B.',
+          },
+        },
+        {
+          title: 'OR: switches side by side',
+          text: 'In parallel there are two roads. Closing either one makes a complete loop, so A OR B lights the LED.',
+          scene: 'orGate',
+          action: {
+            prompt: 'Light the bulb using only ONE switch.',
+            hint: 'Tap just one of the switches.',
+            done: 'One road is enough! A OR B.',
+          },
+        },
+        {
+          title: 'This is how computers think!',
+          text: 'Computers have billions of tiny switches called transistors, joined into AND and OR gates. Adding numbers, playing games: it is all ANDs and ORs!',
+          scene: 'switchClosed',
+          deeper:
+            'This is called Boolean logic, after George Boole. ON = 1 and OFF = 0. An AND gate gives 1 only if both inputs are 1. An OR gate gives 1 if at least one input is 1.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'detective',
+    title: 'Circuit detective',
+    parts: ['battery', 'led', 'resistor'],
+    requireResistor: true,
+    meter: true,
+    explore: [
+      'Change the resistor to 1 kΩ. Measure the LED and resistor again. Do they still add up to 9 V?',
+      'Try a blue LED. How many volts does it use?',
+      'Measure from battery + to the LED short leg. What do you get?',
+    ],
+    steps: [
+      {
+        label: 'Build a glowing LED circuit',
+        hint: 'Build the safe LED circuit: battery, LED and resistor in one loop. Press Start.',
+        check: (s) => s.lit,
+      },
+      {
+        label: 'Measure the battery',
+        hint: 'Tap 📟 Meter below. Then tap battery + (red probe) and battery − (black probe).',
+        check: (s) => s.flags.includes('meas:battery'),
+      },
+      {
+        label: 'Measure the LED',
+        hint: 'Now measure across the LED: tap its long leg, then its short leg.',
+        check: (s) => s.flags.includes('meas:led'),
+      },
+      {
+        label: 'Measure the resistor',
+        hint: 'Last clue: measure across the resistor. Tap one end, then the other.',
+        check: (s) => s.flags.includes('meas:resistor'),
+      },
+    ],
+    lesson: {
+      title: 'Case solved!',
+      slides: [
+        {
+          title: 'The clues add up',
+          text: 'The LED used about 2 volts and the resistor about 7 volts. 2 + 7 = 9: exactly the battery! The push is shared out around the loop.',
+          scene: 'meterProbe',
+          formula: 'V battery = V LED + V resistor',
+          action: {
+            prompt: 'Measure all three parts again to check the clues.',
+            hint: 'Tap the battery, the bulb and the resistor.',
+            done: '9 = 2 + 7. Case closed, detective!',
+          },
+          deeper:
+            'This is Kirchhoff\'s voltage law: going all the way round a loop, the voltages used by the parts always add up to the voltage the battery gives. Not a single volt is lost!',
+        },
+        {
+          title: 'Why measure?',
+          text: 'Real engineers use a meter to find faults. If a part shows the wrong voltage, they know where the problem is.',
+          scene: 'meter',
+        },
+      ],
+    },
+  },
+  {
+    id: 'dimmer',
+    title: 'Make a dimmer',
+    parts: ['battery', 'led', 'resistor', 'pot'],
+    requireResistor: true,
+    meter: true,
+    explore: [
+      'Take the safety resistor out and turn the knob slowly. Where does it go POP?',
+      'Use the meter to measure the voltage across the LED as you turn the knob.',
+      'Wire the LED to both END legs of the knob. Does the knob still work? Why not?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, LED, resistor and knob',
+        hint: 'Add a battery, an LED, a resistor and a knob (potentiometer).',
+        check: (s) => s.hasBattery && s.hasLed && s.hasResistor && s.hasPot,
+      },
+      {
+        label: 'Wire the knob so it changes the LED',
+        hint: 'Loop: battery + → LED long leg, LED short leg → one END leg of the knob, knob MIDDLE leg → resistor → battery −. Press Start.',
+        check: (s) => s.potControls,
+      },
+      {
+        label: 'Make it burn-proof',
+        hint: 'Is the resistor in the loop too? With it, even turning the knob all the way can never burn the LED.',
+        check: (s) => s.potControls && s.potSafe,
+      },
+      {
+        label: 'Turn the knob to dim the LED',
+        hint: 'Tap the knob and drag its slider until the LED glows softly.',
+        check: (s) => s.flags.includes('potDim'),
+      },
+      {
+        label: 'Turn it back to bright',
+        hint: 'Now turn the knob the other way to make the LED shine bright!',
+        check: (s) => s.flags.includes('potBright'),
+      },
+    ],
+    lesson: {
+      title: 'Why did that work?',
+      slides: [
+        {
+          title: 'The knob changes the road length',
+          text: 'Turning the knob slides the wiper along the track. More track in the loop means more resistance, less current and a dimmer LED.',
+          scene: 'potInside',
+        },
+        {
+          title: 'Why the safety resistor?',
+          text: 'At one end of the knob, the track inside is almost zero ohms. Without a resistor, the current would shoot up and pop the LED. The fixed resistor sets the smallest resistance possible.',
+          scene: 'burnt',
+          formula: 'R total = R knob + R safety',
+        },
+        {
+          title: 'Dimmers everywhere',
+          text: 'Volume knobs, light dimmers and game controller joysticks all use potentiometers!',
+          scene: 'knobTurn',
+          action: {
+            prompt: 'Turn the knob to dim the bulb one more time.',
+            hint: 'Drag the knob slider.',
+            done: 'Smooth! You are a dimmer expert.',
+          },
+        },
+      ],
+    },
+  },
+  {
+    id: 'lightmeter',
+    title: 'Light meter',
+    parts: ['battery', 'led', 'resistor', 'ldr'],
+    requireResistor: true,
+    meter: true,
+    explore: [
+      'Add a resistor in series with the sensor. Does the LED still light in full sun?',
+      'Use the meter to measure the sensor voltage in sun and in the dark.',
+      'Swap the LED for a blue one. Does it need more sun to glow?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, LED and light sensor',
+        hint: 'Add a battery, an LED and a light sensor (the orange disc).',
+        check: (s) => s.hasBattery && s.hasLed && s.hasLdr,
+      },
+      {
+        label: 'Wire the sensor so light changes the LED',
+        hint: 'Loop: battery + → LED long leg, LED short leg → light sensor → battery −. Press Start.',
+        check: (s) => s.ldrControls,
+      },
+      {
+        label: 'Make it sunny: the LED glows',
+        hint: 'Drag the ☀️ slider in the corner all the way to the sun!',
+        check: (s) => s.flags.includes('ldrBright'),
+      },
+      {
+        label: 'Make it dark: the LED fades',
+        hint: 'Now drag the slider towards the moon 🌑. Watch the sensor\'s resistance go up!',
+        check: (s) => s.flags.includes('ldrDark'),
+      },
+    ],
+    lesson: {
+      title: 'Why did that work?',
+      slides: [
+        {
+          title: 'Light lowers the resistance',
+          text: 'In sunshine the sensor is only a few hundred ohms, so plenty of current flows. In the dark it is about 100 thousand ohms, so almost none gets through.',
+          scene: 'ldrSun',
+          action: {
+            prompt: 'Drag the sun up once more to light the bulb.',
+            hint: 'Use the slider under the picture.',
+            done: 'Sun up, resistance down, bulb on!',
+          },
+        },
+        {
+          title: 'Sensors are everywhere',
+          text: 'Street lights, phone screens that dim at night, and automatic doors all use sensors like this.',
+          scene: 'ldr',
+          deeper:
+            'A street light needs the opposite: ON in the dark. Engineers do that with a transistor, a tiny electronic switch that the sensor controls. You will meet transistors later!',
+        },
+      ],
+    },
+  },
+  {
+    id: 'rainbow',
+    title: '🌈 Grand challenge: Rainbow board',
+    parts: ['battery', 'led', 'resistor'],
+    requireResistor: true,
+    meter: true,
+    explore: [
+      'Can you make FIVE colours glow at once?',
+      'Try sharing one resistor between all three LEDs. What goes wrong?',
+      'Make the blue LED as bright as the red one by picking a different resistor.',
+    ],
+    steps: [
+      {
+        label: 'Add 3 LEDs of different colours',
+        hint: 'Add three LEDs. Tap each one and give it a different colour.',
+        check: (s) => s.ledCount >= 3 && s.flags.includes('threeColours'),
+      },
+      {
+        label: 'Light all three at once',
+        hint: 'Give each LED its OWN resistor and its own lane: side by side (in parallel) across the battery. Press Start!',
+        check: (s) => s.litColors >= 3,
+      },
+      {
+        label: 'All bright and all safe',
+        hint: 'Every LED must glow brightly and none can burn. Check each lane has a resistor that is not too big!',
+        check: (s) => s.litColors >= 3 && s.allLitBright,
+      },
+    ],
+    lesson: {
+      title: 'You are a circuit master!',
+      slides: [
+        {
+          title: 'Each LED, its own lane',
+          text: 'In parallel, each LED gets the full battery push. Each one needs its own resistor to set its own current.',
+          scene: 'addParallel',
+          action: {
+            prompt: 'Tap the empty spot to add a second lane, side by side.',
+            hint: 'The empty spot is on the lower wire.',
+            done: 'Two lanes, each with its own resistor. That is how your rainbow board works!',
+          },
+        },
+        {
+          title: 'Why not share one resistor?',
+          text: 'LEDs of different colours use different voltages. When they share one resistor, the red one grabs all the current and the blue one stays dark!',
+          scene: 'ohm',
+          deeper:
+            'A red LED needs about 2 V but a blue one about 3 V. Sharing a resistor ties them to the same voltage, so the red LED starts conducting first and holds the voltage too low for the blue one.',
+        },
+        {
+          title: 'Everything you learned',
+          text: 'Voltage, current, resistance, series, parallel, switches, meters, knobs and sensors. You used them all. Well done, engineer!',
           scene: 'loop',
         },
       ],

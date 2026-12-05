@@ -291,3 +291,275 @@ export const SERIES_PARALLEL: LessonData = {
     },
   ],
 }
+
+export const SWITCHES: LessonData = {
+  title: 'Switches: open & closed',
+  slides: [
+    {
+      title: 'A gap you control',
+      text: 'Remember: electricity only flows round a complete loop. A switch is a part that makes a gap in the loop, and lets you close it whenever you want.',
+      scene: 'switchOpen',
+    },
+    {
+      title: 'Closed means ON',
+      text: 'When the switch is closed, its metal lever touches both sides. The loop is complete and the bulb lights. Engineers say closed for ON and open for OFF.',
+      scene: 'switchClosed',
+      deeper:
+        'It sounds backwards, but think of a drawbridge: when the bridge is closed, cars can cross. When it is open, they cannot. A closed switch is a bridge for electrons.',
+    },
+    {
+      title: 'Your turn: flip it!',
+      text: 'Here is a loop with an open switch. The electrons are waiting.',
+      scene: 'switchTap',
+      action: {
+        prompt: 'Tap the switch to close the loop.',
+        hint: 'The switch is on the bottom wire. Tap it!',
+        done: 'Click! The lever closed the gap, the loop is complete, and the bulb lights up.',
+      },
+    },
+    {
+      title: 'Two switches in a row',
+      text: 'What if there are TWO switches one after another, in series? Electrons must cross both bridges.',
+      scene: 'andGate',
+      action: {
+        prompt: 'Find a way to light the bulb.',
+        hint: 'One switch is not enough. Try turning on both!',
+        done: 'You needed switch A AND switch B. This is called an AND.',
+      },
+      deeper:
+        'A safety machine might use an AND: it only starts if the lid is closed AND the start button is pressed.',
+    },
+    {
+      title: 'Two switches side by side',
+      text: 'Now the switches are side by side, in parallel. There are two roads to the bulb.',
+      scene: 'orGate',
+      action: {
+        prompt: 'Light the bulb using only ONE switch.',
+        hint: 'Tap just one switch, either one.',
+        done: 'Either road works! Switch A OR switch B. This is called an OR.',
+      },
+      deeper:
+        'A doorbell with a button at the front door and another at the back door uses an OR: either button rings the bell.',
+    },
+    {
+      title: 'Switches everywhere',
+      text: 'Light switches, keyboard keys, game controller buttons and the power button on a computer are all switches. Next, you will build your own!',
+      scene: 'switchClosed',
+    },
+  ],
+  quiz: [
+    {
+      question: 'A switch is "closed". Is the light on or off?',
+      options: ['On', 'Off'],
+      answer: 0,
+      explain: 'Closed means the gap is closed, so the loop is complete and the light is ON.',
+    },
+    {
+      question: 'Two switches are in series. Switch A is ON, switch B is OFF. The bulb is…',
+      options: ['On', 'Off'],
+      answer: 1,
+      explain: 'In series both must be on (AND). B makes a gap, so nothing flows.',
+    },
+    {
+      question: 'Two switches are in parallel. Only switch B is ON. The bulb is…',
+      options: ['On', 'Off'],
+      answer: 0,
+      explain: 'In parallel either switch is enough (OR). B gives the electrons a road.',
+    },
+    {
+      question: 'Where in a series loop should the switch go?',
+      options: ['Only next to battery +', 'Only next to the LED', 'Anywhere in the loop'],
+      answer: 2,
+      explain: 'A gap anywhere in a series loop stops the whole flow, so the switch can go anywhere.',
+    },
+  ],
+}
+
+export const MULTIMETER: LessonData = {
+  title: 'The multimeter',
+  slides: [
+    {
+      title: 'A tool to see voltage',
+      text: 'We cannot see electricity, but we can measure it! A multimeter is the electronics detective\'s favourite tool.',
+      scene: 'meter',
+    },
+    {
+      title: 'Two probes',
+      text: 'The meter has two probes: a red one and a black one. To measure voltage, touch the red probe on one side of a part and the black probe on the other side.',
+      scene: 'meter',
+      deeper:
+        'Voltage is always measured between TWO points, because it is a difference in push, like the difference in height between the top and bottom of a slide.',
+    },
+    {
+      title: 'Red on +, black on −',
+      text: 'Touch the red probe to battery plus and the black probe to battery minus, and the meter shows 9 volts. Swap them and it shows minus 9!',
+      scene: 'meter',
+      formula: 'red on + → 9.00 V',
+    },
+    {
+      title: 'Your turn: be a detective',
+      text: 'Let us measure every part of this glowing circuit.',
+      scene: 'meterProbe',
+      action: {
+        prompt: 'Tap the battery, the bulb and the resistor to measure each one.',
+        hint: 'Tap each part. The meter shows the voltage across it.',
+        done: 'Battery 9 volts, LED 2 volts, resistor 7 volts. Did you spot it? 2 + 7 = 9!',
+      },
+    },
+    {
+      title: 'The voltages add up',
+      text: 'The battery\'s push gets shared out around the loop. The parts use up all of it, and not a single volt more.',
+      scene: 'series',
+      formula: '9 V = 2 V + 7 V',
+      deeper:
+        'Scientists call this Kirchhoff\'s voltage law, after Gustav Kirchhoff, who discovered it in 1845. It works for every loop in every circuit.',
+    },
+    {
+      title: 'Measuring current',
+      text: 'A multimeter can also measure current in milliamps, but then it must go IN the loop, so the current flows through it. For now, we will stick to volts.',
+      scene: 'loop',
+    },
+  ],
+  quiz: [
+    {
+      question: 'To measure the voltage across a resistor, where do the probes go?',
+      options: ['Both on the same end', 'One on each end', 'Anywhere on the board'],
+      answer: 1,
+      explain: 'Voltage is the difference between two points, so you need one probe on each side.',
+    },
+    {
+      question: 'A 9 V battery lights an LED that uses 2 V. How many volts does the resistor use?',
+      options: ['2 V', '7 V', '9 V'],
+      answer: 1,
+      explain: 'The voltages add up to the battery: 9 − 2 = 7 V.',
+    },
+    {
+      question: 'You put the red probe on battery − and the black on battery +. The meter shows…',
+      options: ['9 V', '0 V', '−9 V'],
+      answer: 2,
+      explain: 'Swapping the probes flips the sign: the meter shows −9 V.',
+    },
+  ],
+}
+
+export const POTENTIOMETERS: LessonData = {
+  title: 'Knobs & voltage dividers',
+  slides: [
+    {
+      title: 'A resistor with a knob',
+      text: 'A potentiometer, or pot for short, is a resistor you can change by turning a knob. It has three legs instead of two.',
+      scene: 'knob',
+    },
+    {
+      title: 'What is inside?',
+      text: 'Inside there is a curved track made of resistive material, with a leg at each end. A little metal finger called the wiper slides along the track. The wiper is the middle leg.',
+      scene: 'potInside',
+      deeper:
+        'The track is usually carbon, like a pencil line. A 10 kΩ pot has 10 kΩ between its two end legs, whatever the knob does.',
+    },
+    {
+      title: 'Using it as a dimmer',
+      text: 'Connect one end leg and the middle leg. Turning the knob changes how much track the electrons must travel through: more track, more resistance, dimmer LED.',
+      scene: 'knobTurn',
+      action: {
+        prompt: 'Turn the knob to make the bulb dim.',
+        hint: 'Drag the knob\'s slider.',
+        done: 'More track in the way means more resistance, so less current.',
+      },
+    },
+    {
+      title: 'Splitting the voltage',
+      text: 'Now connect 9 V across the two end legs. The wiper picks a voltage in between, depending on where it sits on the track. This is called a voltage divider.',
+      scene: 'divider',
+      action: {
+        prompt: 'Slide the wiper until the meter shows about 4.5 volts: half the battery.',
+        hint: 'Move it to the middle of the track.',
+        done: 'Half way along the track gives half the voltage!',
+      },
+      formula: 'V wiper = 9 V × (position)',
+      deeper:
+        'With two resistors R₁ and R₂ in series, the voltage between them is V × R₂ ÷ (R₁ + R₂). A pot is just R₁ and R₂ that you can change by turning a knob.',
+    },
+    {
+      title: 'Careful at the end!',
+      text: 'Turned all the way to one end, the pot has almost zero ohms. An LED with nothing else to protect it would burn! Always keep a safety resistor in the loop too.',
+      scene: 'burnt',
+    },
+  ],
+  quiz: [
+    {
+      question: 'How many legs does a potentiometer have?',
+      options: ['Two', 'Three', 'Four'],
+      answer: 1,
+      explain: 'Two end legs and the wiper in the middle.',
+    },
+    {
+      question: 'The wiper is exactly half way along a 9 V divider. What voltage does it give?',
+      options: ['9 V', '4.5 V', '0 V'],
+      answer: 1,
+      explain: 'Half way along the track gives half the voltage: 4.5 V.',
+    },
+    {
+      question: 'Why keep a fixed resistor in a dimmer circuit?',
+      options: ['To make it look nice', 'So the LED cannot burn at the end of the knob', 'To make the battery last forever'],
+      answer: 1,
+      explain: 'At the end of the knob the pot is nearly 0 Ω, so the fixed resistor keeps the current safe.',
+    },
+  ],
+}
+
+export const SENSORS: LessonData = {
+  title: 'Sensors: resistors that feel',
+  slides: [
+    {
+      title: 'Parts that sense the world',
+      text: 'A sensor is a part that changes when something in the world changes: light, heat, sound or touch. Many sensors are just resistors that change all by themselves!',
+      scene: 'ldr',
+    },
+    {
+      title: 'The light sensor (LDR)',
+      text: 'LDR stands for Light Dependent Resistor. In the dark it has a huge resistance. In bright light its resistance drops a lot.',
+      scene: 'ldr',
+      formula: 'more light → less resistance',
+      deeper:
+        'The wiggly track is made of a special material called cadmium sulfide. Light gives its electrons energy so they can move, which makes it conduct better.',
+    },
+    {
+      title: 'Your turn: bring the sun up',
+      text: 'Here is an LDR in a loop with a bulb. It is night time.',
+      scene: 'ldrSun',
+      action: {
+        prompt: 'Drag the slider to bring out the sun.',
+        hint: 'The slider is under the picture. Drag it towards the sun.',
+        done: 'More light, less resistance, more current. The bulb lights up!',
+      },
+    },
+    {
+      title: 'Other sensors',
+      text: 'A thermistor changes resistance with heat. A pressure sensor changes when pressed. Engineers use them in thermostats, phones, cars and robots.',
+      scene: 'heat',
+      deeper:
+        'Your phone has many sensors: light (to dim the screen), motion, a compass, and pressure. Each one is read by measuring a changing voltage, just like our meter does.',
+    },
+  ],
+  quiz: [
+    {
+      question: 'What does LDR stand for?',
+      options: ['Light Dependent Resistor', 'Long Dark Road', 'Low Danger Resistor'],
+      answer: 0,
+      explain: 'A Light Dependent Resistor: its resistance depends on light.',
+    },
+    {
+      question: 'You shine a torch on an LDR. Its resistance…',
+      options: ['Goes up', 'Goes down', 'Stays the same'],
+      answer: 1,
+      explain: 'More light makes the LDR conduct better, so its resistance goes down.',
+    },
+    {
+      question: 'An LED is in series with an LDR. It gets dark. The LED gets…',
+      options: ['Brighter', 'Dimmer'],
+      answer: 1,
+      explain: 'In the dark the LDR resistance goes up, so less current flows and the LED gets dimmer.',
+    },
+  ],
+}
