@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import Mascot from './Mascot'
-import type { LessonData } from '../missions'
+import type { LessonData, Slide } from '../missions'
 
 // the loop the electrons run around
 const LOOP_PATH = 'M 50 40 H 250 V 130 H 50 Z'
 
-const SCENES = {
+const SCENES: Record<Slide['scene'], { dots: number; dur: number; resistor: boolean; burnt: boolean }> = {
   loop: { dots: 8, dur: 4, resistor: false, burnt: false },
   resistor: { dots: 4, dur: 8, resistor: true, burnt: false },
   burnt: { dots: 16, dur: 1.5, resistor: false, burnt: true },
+  ohm: { dots: 3, dur: 9, resistor: true, burnt: false },
 }
 
-function FlowScene({ scene }: { scene: 'loop' | 'resistor' | 'burnt' }) {
+function FlowScene({ scene }: { scene: Slide['scene'] }) {
   const s = SCENES[scene]
   return (
     <svg viewBox="0 0 300 170" className="mx-auto h-48 w-full max-w-sm">
@@ -71,17 +72,18 @@ function FlowScene({ scene }: { scene: 'loop' | 'resistor' | 'burnt' }) {
 
 type LessonProps = {
   lesson: LessonData
-  doneLabel: string
-  onDone: () => void
+  onNext?: () => void // missing on the last mission
+  onFreeBuild: () => void
+  onExit: () => void
 }
 
-export default function Lesson({ lesson, doneLabel, onDone }: LessonProps) {
+export default function Lesson({ lesson, onNext, onFreeBuild, onExit }: LessonProps) {
   const [index, setIndex] = useState(0)
   const slide = lesson.slides[index]
   const isLast = index === lesson.slides.length - 1
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-900/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-sky-900/60 p-4">
       <div className="w-full max-w-2xl rounded-3xl border-4 border-yellow-300 bg-white p-6 shadow-2xl">
         <p className="text-center text-sm font-extrabold uppercase tracking-wide text-amber-600">
           🎓 {lesson.title}
@@ -90,6 +92,11 @@ export default function Lesson({ lesson, doneLabel, onDone }: LessonProps) {
         <div key={index} className="mt-3 flex flex-col items-center">
           <FlowScene scene={slide.scene} />
           <h2 className="mt-2 text-2xl font-extrabold text-sky-700">{slide.title}</h2>
+          {slide.formula && (
+            <p className="mt-2 rounded-full bg-yellow-100 px-5 py-1 text-xl font-extrabold text-amber-700">
+              {slide.formula}
+            </p>
+          )}
           <div className="mt-3 flex items-end gap-2">
             <Mascot happy />
             <p className="max-w-md rounded-2xl rounded-bl-none border-4 border-sky-300 bg-sky-50 px-4 py-3 text-lg font-bold text-slate-700">
@@ -117,12 +124,39 @@ export default function Lesson({ lesson, doneLabel, onDone }: LessonProps) {
           </div>
 
           <button
-            onClick={isLast ? onDone : () => setIndex(index + 1)}
-            className="rounded-full bg-green-500 px-6 py-3 text-lg font-extrabold text-white shadow hover:bg-green-400"
+            onClick={() => setIndex(index + 1)}
+            disabled={isLast}
+            className="rounded-full bg-green-500 px-6 py-3 text-lg font-extrabold text-white shadow hover:bg-green-400 disabled:opacity-30"
           >
-            {isLast ? doneLabel : 'Next →'}
+            Next →
           </button>
         </div>
+
+        {/* choices after the last slide */}
+        {isLast && (
+          <div className="mt-5 flex flex-wrap justify-center gap-3 border-t-4 border-dashed border-sky-100 pt-4">
+            <button
+              onClick={onExit}
+              className="rounded-full bg-slate-200 px-5 py-3 font-extrabold text-slate-700 shadow hover:bg-slate-300"
+            >
+              🏠 Exit
+            </button>
+            <button
+              onClick={onFreeBuild}
+              className="rounded-full bg-violet-500 px-5 py-3 font-extrabold text-white shadow hover:bg-violet-400"
+            >
+              🎨 Free Build
+            </button>
+            {onNext && (
+              <button
+                onClick={onNext}
+                className="rounded-full bg-green-500 px-6 py-3 font-extrabold text-white shadow hover:bg-green-400"
+              >
+                Next mission ➜
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

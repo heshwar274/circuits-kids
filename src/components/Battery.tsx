@@ -1,10 +1,11 @@
 type BatteryProps = {
   x: number
   y: number
+  volts?: number
 }
 
 // A cartoon AA-style battery. Negative terminal on the left, positive on the right.
-export default function Battery({ x, y }: BatteryProps) {
+export default function Battery({ x, y, volts = 9 }: BatteryProps) {
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* wire leads */}
@@ -23,11 +24,16 @@ export default function Battery({ x, y }: BatteryProps) {
       {/* glossy highlight */}
       <rect x="30" y="13" width="132" height="8" rx="4" fill="white" opacity="0.35" />
 
+      {/* voltage label */}
+      <text x="102" y="40" fontSize="20" fontWeight="bold" fill="#78350f" textAnchor="middle">
+        {volts}V
+      </text>
+
       {/* + and - labels */}
       <text x="150" y="38" fontSize="22" fontWeight="bold" fill="#1f2937" textAnchor="middle">+</text>
       <text x="34" y="38" fontSize="22" fontWeight="bold" fill="#f9fafb" textAnchor="middle">−</text>
 
-      {/* terminals (connection points for wires later) */}
+      {/* terminals (connection points for wires) */}
       <circle cx="6" cy="30" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
       <circle cx="194" cy="30" r="7" fill="white" stroke="#dc2626" strokeWidth="3" />
     </g>

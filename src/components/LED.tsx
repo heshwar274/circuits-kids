@@ -1,19 +1,27 @@
+import { LED_COLORS } from '../store'
+import type { LedColor } from '../store'
+
 type LEDProps = {
   x: number
   y: number
-  on?: boolean
+  color?: LedColor
+  brightness?: number // 0 = off, 1 = full
   burnt?: boolean
 }
 
-// A cartoon red LED. Long leg = anode (+), short leg = cathode (−).
-export default function LED({ x, y, on = false, burnt = false }: LEDProps) {
+// A cartoon LED. Long leg = anode (+), short leg = cathode (−).
+export default function LED({ x, y, color = 'red', brightness = 0, burnt = false }: LEDProps) {
+  const c = LED_COLORS[color]
+  const on = brightness > 0 && !burnt
+  const dome = 'M8 62 V34 A22 22 0 0 1 52 34 V62 Z'
+
   return (
     <g transform={`translate(${x}, ${y})`}>
-      {/* glow, only when the LED is on */}
-      {on && !burnt && (
+      {/* glow, stronger when brighter */}
+      {on && (
         <>
-          <circle cx="30" cy="38" r="56" fill="#fde047" opacity="0.18" />
-          <circle cx="30" cy="38" r="40" fill="#fde047" opacity="0.3" />
+          <circle cx="30" cy="38" r="56" fill={c.glow} opacity={0.08 + 0.2 * brightness} />
+          <circle cx="30" cy="38" r="40" fill={c.glow} opacity={0.12 + 0.3 * brightness} />
         </>
       )}
 
@@ -28,23 +36,26 @@ export default function LED({ x, y, on = false, burnt = false }: LEDProps) {
         width="52"
         height="8"
         rx="3"
-        fill={burnt ? '#4b5563' : on ? '#fca5a5' : '#b91c1c'}
+        fill={burnt ? '#4b5563' : on ? c.glow : c.off}
         stroke="#1f2937"
         strokeWidth="3"
       />
 
-      {/* dome body */}
+      {/* dome body (dark) */}
       <path
-        d="M8 62 V34 A22 22 0 0 1 52 34 V62 Z"
-        fill={burnt ? '#374151' : on ? '#ef4444' : '#991b1b'}
+        d={dome}
+        fill={burnt ? '#374151' : c.off}
         stroke="#1f2937"
         strokeWidth="3"
         strokeLinejoin="round"
       />
 
+      {/* bright layer on top, fades in with brightness */}
+      {on && <path d={dome} fill={c.on} opacity={brightness} />}
+
       {/* shine */}
       {!burnt && (
-        <ellipse cx="22" cy="28" rx="5" ry="9" fill="white" opacity={on ? 0.7 : 0.35} />
+        <ellipse cx="22" cy="28" rx="5" ry="9" fill="white" opacity={on ? 0.35 + 0.4 * brightness : 0.3} />
       )}
 
       {/* cartoon smoke puffs when burnt */}
