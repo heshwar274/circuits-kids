@@ -1,0 +1,690 @@
+import { BOARDS } from '../board'
+import type { BoardType } from '../board'
+import type { Outputs, World } from '../program'
+import { constantValue, pinName } from './lang'
+import type { Expr, Func, Sketch, Stmt, VarType } from './lang'
+
+// ======================================================================
+// Running typed Arduino code on the pretend board.
+// The sketch runs as a generator: it pauses before every line, so the board can run it
+// at full speed (until a delay) or one line at a time in 👣 Step mode.
+// ======================================================================
+
+type Val = { v: number; int: boolean } | { s: string }
+type Cell = { v: number; type: VarType; isConst: boolean }
+type Scope = Map<string, Cell>
+
+// what the generator tells the board: "about to run this line", "wait this long", "a loop just ended"
+type Pause = { line: number; wait?: number; endLoop?: boolean }
+
+// a "break", "continue" or "return" travelling out of nested statements
+type Flow = { flow: 'break' } | { flow: 'continue' } | { flow: 'return'; value: Val | null } | null
+
+export type Runner = {
+  board: BoardType
+  sketch: Sketch
+  out: Outputs
+  line: number // the line about to run (or running, during a delay)
+  ran: number // the line that just ran (its result is in "say")
+  say: string // what the last line did, in kid words
+  error: string | null
+  errorLine: number
+  waitUntil: number
+  waitMs: number // how long the current delay is
+  startedAt: number
+  now: number
+  world: World | null
+  modes: Map<string, 'out' | 'in' | 'pullup'> // what pinMode said for each pin
+  weakPins: Set<string> // written HIGH without pinMode(OUTPUT): only a weak glow
+  serialOn: boolean
+  serialMissed: boolean // printed before Serial.begin
+  serialOpen: boolean // the last Serial.print had no new line yet
+  globals: Scope
+  scopes: Scope[] // local variables of the running function(s)
+  lastTrig: string | null // the last pin pulsed HIGH (for pulseIn with an HC-SR04)
+  toneEnds: Map<string, number>
+  lcdCursor: [number, number]
+  objects: Map<string, { cls: 'Servo' | 'LCD'; pin?: string }>
+  gen: Generator<Pause, void, void>
+  loops: number // how many times loop() has run
+}
+
+const MAX_SERIAL = 40
+const fmtNum = (x: Val, decimals?: number) => {
+  if ('s' in x) return x.s
+  if (x.int) return String(Math.trunc(x.v))
+  return x.v.toFixed(decimals ?? 2) // Arduino prints 2 decimals for float numbers
+}
+const num = (x: Val) => ('s' in x ? 0 : x.v)
+const isTrue = (x: Val) => num(x) !== 0
+const I = (v: number): Val => ({ v: Math.trunc(v), int: true })
+const F = (v: number): Val => ({ v, int: false })
+
+// what a variable of this type can really hold
+function fit(type: VarType, v: number) {
+  switch (type) {
+    case 'float':
+      return v
+    case 'bool':
+      return v !== 0 ? 1 : 0
+    case 'byte':
+      return ((Math.trunc(v) % 256) + 256) % 256
+    default:
+      return Math.trunc(v)
+  }
+}
+
+export function newRunner(sketch: Sketch, board: BoardType, now: number): Runner {
+  const r = {
+    board,
+    sketch,
+    out: { drive: new Map(), tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] },
+    line: 0,
+    ran: 0,
+    serialOpen: false,
+    say: '',
+    error: null,
+    errorLine: 0,
+    waitUntil: 0,
+    waitMs: 0,
+    startedAt: now,
+    now,
+    world: null,
+    modes: new Map(),
+    weakPins: new Set(),
+    serialOn: false,
+    serialMissed: false,
+    globals: new Map(),
+    scopes: [],
+    lastTrig: null,
+    toneEnds: new Map(),
+    lcdCursor: [0, 0],
+    objects: new Map(),
+    loops: 0,
+  } as unknown as Runner
+  r.gen = main(r)
+  return r
+}
+
+class RunError extends Error {
+  line: number
+  constructor(line: number, msg: string) {
+    super(msg)
+    this.line = line
+  }
+}
+
+// ---------- the sketch itself ----------
+
+function* main(r: Runner): Generator<Pause, void, void> {
+  for (const g of r.sketch.globals) {
+    if (g.k === 'object') {
+      r.objects.set(g.name, { cls: g.cls })
+      continue
+    }
+    yield* stmt(r, g, [r.globals])
+  }
+  yield* call(r, r.sketch.funcs.get('setup')!, [], r.sketch.funcs.get('setup')!.line)
+  const loop = r.sketch.funcs.get('loop')!
+  for (;;) {
+    yield* call(r, loop, [], loop.line)
+    r.loops++
+    yield { line: loop.line, endLoop: true }
+  }
+}
+
+function* call(r: Runner, f: Func, args: Val[], line: number): Generator<Pause, Val | null, void> {
+  if (r.scopes.length > 60) throw new RunError(line, `${f.name} keeps calling itself and never stops. The board ran out of memory!`)
+  const scope: Scope = new Map()
+  f.params.forEach((p, i) => scope.set(p.name, { v: fit(p.type, num(args[i])), type: p.type, isConst: false }))
+  const saved = r.scopes
+  r.scopes = [scope]
+  try {
+    const res = yield* stmt(r, f.body, [r.globals, scope])
+    if (res && res.flow === 'return') {
+      if (!res.value) return null
+      const v = num(res.value)
+      return f.ret === 'float' ? F(v) : f.ret === 'void' ? null : I(fit(f.ret, v))
+    }
+    return null
+  } finally {
+    r.scopes = saved
+  }
+}
+
+function lookup(scopes: Scope[], name: string): Cell | undefined {
+  for (let i = scopes.length - 1; i >= 0; i--) {
+    const c = scopes[i].get(name)
+    if (c) return c
+  }
+}
+
+function* block(r: Runner, body: Stmt[], scopes: Scope[]): Generator<Pause, Flow, void> {
+  const inner = [...scopes, new Map()]
+  r.scopes = [...r.scopes, inner[inner.length - 1]]
+  try {
+    for (const s of body) {
+      const res = yield* stmt(r, s, inner)
+      if (res) return res
+    }
+    return null
+  } finally {
+    r.scopes = r.scopes.slice(0, -1)
+  }
+}
+
+function* stmt(r: Runner, s: Stmt, scopes: Scope[]): Generator<Pause, Flow, void> {
+  switch (s.k) {
+    case 'block':
+      return yield* block(r, s.body, scopes)
+    case 'decl': {
+      for (const d of s.decls) {
+        yield { line: d.line }
+        const v = d.init ? num(yield* expr(r, d.init, scopes)) : 0
+        scopes[scopes.length - 1].set(d.name, { v: fit(d.type, v), type: d.type, isConst: d.isConst })
+        r.say = `A box called ${d.name} now holds ${fit(d.type, v)}.`
+      }
+      return null
+    }
+    case 'object':
+      return null
+    case 'expr':
+      yield { line: s.line }
+      yield* expr(r, s.e, scopes, true)
+      return null
+    case 'if': {
+      yield { line: s.line }
+      const ok = isTrue(yield* expr(r, s.cond, scopes))
+      r.say = ok ? 'The question is TRUE, so the instructions inside { } run.' : s.else ? 'The question is FALSE, so the else part runs.' : 'The question is FALSE, so the { } part is skipped.'
+      if (ok) return yield* stmt(r, s.then, scopes)
+      if (s.else) return yield* stmt(r, s.else, scopes)
+      return null
+    }
+    case 'for': {
+      const inner = [...scopes, new Map()]
+      r.scopes = [...r.scopes, inner[inner.length - 1]]
+      try {
+        if (s.init) yield* stmt(r, s.init, inner)
+        for (;;) {
+          yield { line: s.line }
+          if (s.cond) {
+            const go = isTrue(yield* expr(r, s.cond, inner))
+            r.say = go ? 'Keep going: the loop runs again.' : 'The loop is finished.'
+            if (!go) return null
+          }
+          const res = yield* stmt(r, s.body, inner)
+          if (res?.flow === 'break') return null
+          if (res?.flow === 'return') return res
+          if (s.step) yield* expr(r, s.step, inner)
+        }
+      } finally {
+        r.scopes = r.scopes.slice(0, -1)
+      }
+    }
+    case 'while':
+    case 'do': {
+      let first = s.k === 'do'
+      for (;;) {
+        if (!first) {
+          yield { line: s.line }
+          const go = isTrue(yield* expr(r, s.cond, scopes))
+          r.say = go ? 'The question is still TRUE: go round again.' : 'The question is FALSE now: the loop stops.'
+          if (!go) return null
+        }
+        first = false
+        const res = yield* stmt(r, s.body, scopes)
+        if (res?.flow === 'break') return null
+        if (res?.flow === 'return') return res
+      }
+    }
+    case 'return': {
+      yield { line: s.line }
+      const value = s.e ? yield* expr(r, s.e, scopes) : null
+      r.say = value ? `Give back the answer: ${fmtNum(value)}.` : 'Go back to where this function was called.'
+      return { flow: 'return', value }
+    }
+    case 'break':
+      yield { line: s.line }
+      r.say = 'break: jump out of the loop.'
+      return { flow: 'break' }
+    case 'continue':
+      yield { line: s.line }
+      r.say = 'continue: skip to the next round of the loop.'
+      return { flow: 'continue' }
+  }
+}
+
+// ---------- expressions ----------
+
+function* expr(r: Runner, e: Expr, scopes: Scope[], top = false): Generator<Pause, Val, void> {
+  switch (e.k) {
+    case 'num':
+      return e.int ? I(e.v) : F(e.v)
+    case 'str':
+      return { s: e.v }
+    case 'id': {
+      const c = lookup(scopes, e.name)
+      if (c) return c.type === 'float' ? F(c.v) : I(c.v)
+      const d = r.sketch.defines.get(e.name)
+      if (d !== undefined) return Number.isInteger(d) ? I(d) : F(d)
+      return I(constantValue(e.name, r.board) ?? 0)
+    }
+    case 'un': {
+      const a = yield* expr(r, e.a, scopes)
+      if (e.op === '!') return I(isTrue(a) ? 0 : 1)
+      if (e.op === '-') return 's' in a ? I(0) : { v: -a.v, int: a.int }
+      if (e.op === '~') return I(~num(a))
+      return a
+    }
+    case 'cond':
+      return isTrue(yield* expr(r, e.c, scopes)) ? yield* expr(r, e.a, scopes) : yield* expr(r, e.b, scopes)
+    case 'bin': {
+      if (e.op === '&&') return I(isTrue(yield* expr(r, e.a, scopes)) && isTrue(yield* expr(r, e.b, scopes)) ? 1 : 0)
+      if (e.op === '||') return I(isTrue(yield* expr(r, e.a, scopes)) || isTrue(yield* expr(r, e.b, scopes)) ? 1 : 0)
+      const a = yield* expr(r, e.a, scopes)
+      const b = yield* expr(r, e.b, scopes)
+      const both = !('s' in a) && !('s' in b) && a.int && b.int
+      const x = num(a)
+      const y = num(b)
+      const out = (v: number) => (both ? I(v) : F(v))
+      switch (e.op) {
+        case '+':
+          return out(x + y)
+        case '-':
+          return out(x - y)
+        case '*':
+          return out(x * y)
+        case '/':
+          if (y === 0) throw new RunError(e.line, 'Oops: dividing by 0! Nobody can share things into 0 groups.')
+          return both ? I(Math.trunc(x / y)) : F(x / y) // whole numbers divide without the leftover, like 7 / 2 = 3
+        case '%':
+          if (y === 0) throw new RunError(e.line, 'Oops: % 0 means dividing by 0!')
+          return out(x % y)
+        case '==':
+          return I(x === y ? 1 : 0)
+        case '!=':
+          return I(x !== y ? 1 : 0)
+        case '<':
+          return I(x < y ? 1 : 0)
+        case '>':
+          return I(x > y ? 1 : 0)
+        case '<=':
+          return I(x <= y ? 1 : 0)
+        case '>=':
+          return I(x >= y ? 1 : 0)
+        case '&':
+          return I(x & y)
+        case '|':
+          return I(x | y)
+        case '^':
+          return I(x ^ y)
+        case '<<':
+          return I(x << y)
+        case '>>':
+          return I(x >> y)
+      }
+      return I(0)
+    }
+    case 'assign':
+    case 'step': {
+      const c = lookup(scopes, e.name)!
+      if (c.isConst) throw new RunError(e.line, `${e.name} is a const: its value can never change.`)
+      const old = c.v
+      if (e.k === 'step') c.v = fit(c.type, old + (e.op === '++' ? 1 : -1))
+      else {
+        const v = num(yield* expr(r, e.value, scopes))
+        const both = c.type !== 'float'
+        const res =
+          e.op === '='
+            ? v
+            : e.op === '+='
+              ? old + v
+              : e.op === '-='
+                ? old - v
+                : e.op === '*='
+                  ? old * v
+                  : e.op === '/='
+                    ? v === 0
+                      ? old
+                      : both
+                        ? Math.trunc(old / v)
+                        : old / v
+                    : v === 0
+                      ? old
+                      : old % v
+        c.v = fit(c.type, res)
+      }
+      if (top) r.say = `${e.name} is now ${c.type === 'float' ? c.v.toFixed(2) : c.v}.`
+      const val = c.type === 'float' ? F(c.v) : I(c.v)
+      return e.k === 'step' && !e.prefix ? (c.type === 'float' ? F(old) : I(old)) : val
+    }
+    case 'call': {
+      const own = r.sketch.funcs.get(e.name)
+      const args: Val[] = []
+      for (const a of e.args) args.push(yield* expr(r, a, scopes))
+      if (own) {
+        r.say = `Jump into ${e.name}() and run its instructions.`
+        const v = yield* call(r, own, args, e.line)
+        return v ?? I(0)
+      }
+      return yield* builtin(r, e.name, args, e.line)
+    }
+    case 'method': {
+      const args: Val[] = []
+      for (const a of e.args) args.push(yield* expr(r, a, scopes))
+      return method(r, e.obj, e.name, args, e.line)
+    }
+  }
+}
+
+// ---------- the board's built-in instructions ----------
+
+function pinOf(r: Runner, v: Val, line: number, analog = false) {
+  const n = num(v)
+  const name = pinName(n, r.board, analog)
+  if (!name) throw new RunError(line, `Pin ${n} doesn't exist on the ${BOARDS[r.board].name}. Look at the board to see which pins it has.`)
+  return name
+}
+const show = (pin: string) => pin.replace(/^D/, '')
+
+function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pause, Val, void> {
+  const w = r.world!
+  const def = BOARDS[r.board]
+  switch (name) {
+    case 'pinMode': {
+      const pin = pinOf(r, a[0], line)
+      const mode = num(a[1])
+      r.modes.set(pin, mode === 1 ? 'out' : mode === 2 ? 'pullup' : 'in')
+      r.weakPins.delete(pin)
+      if (mode === 2) r.out.drive.set(pin, { mode: 'pullup' })
+      else if (mode === 0) r.out.drive.delete(pin)
+      else if (r.out.drive.get(pin)?.mode !== 'out') r.out.drive.set(pin, { mode: 'out', duty: 0 })
+      r.say =
+        mode === 1
+          ? `Pin ${show(pin)} is now an OUTPUT: it can send power out.`
+          : mode === 2
+            ? `Pin ${show(pin)} is now an INPUT_PULLUP: it listens, and stays HIGH until a button joins it to GND.`
+            : `Pin ${show(pin)} is now an INPUT: it listens.`
+      return I(0)
+    }
+    case 'digitalWrite': {
+      const pin = pinOf(r, a[0], line)
+      const high = isTrue(a[1])
+      r.out.tones.delete(pin)
+      if (r.modes.get(pin) === 'out') {
+        r.out.drive.set(pin, { mode: 'out', duty: high ? 1 : 0 })
+        r.weakPins.delete(pin)
+        r.say = high ? `Pin ${show(pin)} turns ON: it gives ${def.logicV} volts.` : `Pin ${show(pin)} turns OFF: 0 volts.`
+      } else {
+        // a real Arduino does this too: HIGH on a pin that isn't an OUTPUT only turns on a weak pull-up
+        if (high) {
+          r.out.drive.set(pin, { mode: 'pullup' })
+          r.weakPins.add(pin)
+        } else {
+          r.out.drive.delete(pin)
+          r.weakPins.delete(pin)
+        }
+        r.say = `Pin ${show(pin)} was never made an OUTPUT, so it can only give a tiny trickle. Add pinMode(${show(pin)}, OUTPUT); in setup().`
+      }
+      if (high) r.lastTrig = pin
+      return I(0)
+    }
+    case 'digitalRead': {
+      const pin = pinOf(r, a[0], line)
+      const v = w.volts(pin) > def.logicV / 2 ? 1 : 0
+      r.say = `Pin ${show(pin)} reads ${v ? 'HIGH (1)' : 'LOW (0)'}.`
+      return I(v)
+    }
+    case 'analogRead': {
+      const pin = pinOf(r, a[0], line, true)
+      if (!def.analog.includes(pin)) throw new RunError(line, `Pin ${show(pin)} can't measure voltages. Use an analog pin: ${def.analog.map(show).join(', ')}.`)
+      const v = w.analog(pin)
+      r.say = `Pin ${show(pin)} measures ${v} (out of ${def.adcMax}).`
+      return I(v)
+    }
+    case 'analogWrite': {
+      const pin = pinOf(r, a[0], line)
+      const raw = Math.max(0, Math.min(255, Math.round(num(a[1]))))
+      const duty = def.pwm.includes(pin) ? raw / 255 : raw >= 128 ? 1 : 0
+      r.modes.set(pin, 'out') // analogWrite makes the pin an OUTPUT by itself
+      r.weakPins.delete(pin)
+      r.out.drive.set(pin, { mode: 'out', duty })
+      r.say = def.pwm.includes(pin)
+        ? `Pin ${show(pin)} flickers ON ${Math.round((raw / 255) * 100)}% of the time.`
+        : `Pin ${show(pin)} has no ~, so it can only be fully ON or OFF: it is ${duty ? 'ON' : 'OFF'}.`
+      return I(0)
+    }
+    case 'delay':
+    case 'delayMicroseconds': {
+      const ms = Math.max(0, name === 'delay' ? num(a[0]) : num(a[0]) / 1000)
+      r.say = name === 'delay' ? `Wait ${ms >= 1000 ? `${+(ms / 1000).toFixed(2)} second${ms === 1000 ? '' : 's'}` : `${Math.round(ms)} milliseconds`}. Nothing changes while the board waits.` : 'Wait a tiny moment.'
+      if (ms >= 1) yield { line, wait: ms }
+      return I(0)
+    }
+    case 'millis':
+      return I(r.now - r.startedAt)
+    case 'micros':
+      return I((r.now - r.startedAt) * 1000)
+    case 'tone': {
+      const pin = pinOf(r, a[0], line)
+      const f = Math.max(31, Math.min(5000, Math.round(num(a[1]))))
+      r.modes.set(pin, 'out')
+      r.out.tones.set(pin, f)
+      r.out.drive.set(pin, { mode: 'out', duty: 0.5 })
+      if (a[2]) r.toneEnds.set(pin, r.now + num(a[2]))
+      else r.toneEnds.delete(pin)
+      r.say = `Pin ${show(pin)} plays a note: ${f} wobbles every second.`
+      return I(0)
+    }
+    case 'noTone': {
+      const pin = pinOf(r, a[0], line)
+      r.out.tones.delete(pin)
+      r.out.drive.set(pin, { mode: 'out', duty: 0 })
+      r.toneEnds.delete(pin)
+      r.say = `Pin ${show(pin)} stops the sound.`
+      return I(0)
+    }
+    case 'random': {
+      const [lo, hi] = a.length === 2 ? [num(a[0]), num(a[1])] : [0, num(a[0])]
+      const v = hi <= lo ? lo : Math.floor(lo + Math.random() * (hi - lo))
+      r.say = `A random number: ${v}.`
+      return I(v)
+    }
+    case 'randomSeed':
+      return I(0)
+    case 'map': {
+      const [x, inLo, inHi, outLo, outHi] = a.map(num)
+      if (inHi === inLo) return I(outLo)
+      return I(Math.trunc(((x - inLo) * (outHi - outLo)) / (inHi - inLo) + outLo))
+    }
+    case 'constrain':
+      return { v: Math.min(num(a[2]), Math.max(num(a[1]), num(a[0]))), int: a.every((x) => !('s' in x) && x.int) }
+    case 'abs':
+      return 's' in a[0] ? I(0) : { v: Math.abs(a[0].v), int: a[0].int }
+    case 'min':
+      return { v: Math.min(num(a[0]), num(a[1])), int: a.every((x) => !('s' in x) && x.int) }
+    case 'max':
+      return { v: Math.max(num(a[0]), num(a[1])), int: a.every((x) => !('s' in x) && x.int) }
+    case 'sqrt':
+      return F(Math.sqrt(Math.max(0, num(a[0]))))
+    case 'pow':
+      return F(Math.pow(num(a[0]), num(a[1])))
+    case 'pulseIn': {
+      const echo = pinOf(r, a[0], line)
+      const cm = r.lastTrig ? w.sonar(r.lastTrig, echo) : 0
+      r.say = cm ? `The echo came back after ${Math.round(cm * 58)} microseconds.` : 'No echo came back (is the sensor wired and powered?).'
+      return I(Math.round(cm * 58))
+    }
+  }
+  return I(0)
+}
+
+function addSerial(r: Runner, text: string, newline: boolean) {
+  if (!r.serialOn) {
+    r.serialMissed = true
+    r.say = 'Nothing appears: the Serial Monitor needs Serial.begin(9600); in setup() first.'
+    return
+  }
+  const lines = [...r.out.serial]
+  if (r.serialOpen && lines.length) lines[lines.length - 1] += text
+  else lines.push(text)
+  r.serialOpen = !newline
+  r.out.serial = lines.slice(-MAX_SERIAL)
+  r.say = `The Serial Monitor shows: ${text || '(a new line)'}`
+}
+
+function lcdWrite(r: Runner, text: string) {
+  const [col, row] = r.lcdCursor
+  const lcd: [string, string] = [...r.out.lcd]
+  const line = lcd[row].padEnd(16, ' ')
+  lcd[row] = (line.slice(0, col) + text + line.slice(col + text.length)).slice(0, 16).trimEnd()
+  r.out.lcd = lcd
+  r.lcdCursor = [Math.min(16, col + text.length), row]
+}
+
+function method(r: Runner, obj: string, name: string, a: Val[], line: number): Val {
+  if (obj === 'Serial') {
+    if (name === 'begin') {
+      r.serialOn = true
+      r.say = `The Serial Monitor is ready, talking at ${num(a[0])} signals a second.`
+      return I(0)
+    }
+    // Serial.print(x, HEX) / Serial.print(x, BIN) for whole numbers, or Serial.print(x, 3) for 3 decimals
+    const first = a[0]
+    const extra = a[1] && !('s' in a[1]) ? num(a[1]) : undefined
+    let text = first ? fmtNum(first) : ''
+    if (first && !('s' in first) && extra !== undefined)
+      text = first.int ? Math.trunc(first.v).toString(extra === 16 || extra === 2 ? extra : 10).toUpperCase() : first.v.toFixed(extra)
+    addSerial(r, text, name === 'println')
+    return I(0)
+  }
+  const o = r.objects.get(obj)!
+  if (o.cls === 'Servo') {
+    if (name === 'attach') {
+      o.pin = pinOf(r, a[0], line)
+      r.say = `The servo listens on pin ${show(o.pin)}.`
+      return I(0)
+    }
+    if (name === 'read') return I(o.pin ? r.out.servos.get(o.pin) ?? 90 : 90)
+    if (!o.pin) throw new RunError(line, `Tell the servo its pin first: ${obj}.attach(9); in setup().`)
+    const angle = Math.max(0, Math.min(180, Math.round(num(a[0]))))
+    r.out.servos.set(o.pin, angle)
+    r.say = `The servo arm turns to ${angle}°.`
+    return I(0)
+  }
+  // the LCD screen
+  switch (name) {
+    case 'clear':
+      r.out.lcd = ['', '']
+      r.lcdCursor = [0, 0]
+      r.say = 'The screen is wiped clean.'
+      break
+    case 'setCursor':
+      r.lcdCursor = [Math.max(0, Math.min(15, num(a[0]))), num(a[1]) ? 1 : 0]
+      r.say = `The next letters go on line ${num(a[1]) ? 2 : 1}, box ${num(a[0]) + 1}.`
+      break
+    case 'print': {
+      const text = fmtNum(a[0], a[1] && !('s' in a[1]) ? num(a[1]) : undefined)
+      lcdWrite(r, text)
+      r.say = `The screen shows: ${text}`
+      break
+    }
+    default:
+      r.say = name === 'backlight' ? 'The screen light turns on.' : 'The screen is ready.'
+  }
+  return I(0)
+}
+
+// ======================================================================
+// Driving the runner from the board's clock
+// ======================================================================
+
+function stopTones(r: Runner, now: number) {
+  let changed = false
+  r.toneEnds.forEach((end, pin) => {
+    if (now >= end) {
+      r.out.tones.delete(pin)
+      r.out.drive.set(pin, { mode: 'out', duty: 0 })
+      r.toneEnds.delete(pin)
+      changed = true
+    }
+  })
+  return changed
+}
+
+// run one piece; returns the pause, or null when something went wrong
+function advance(r: Runner): Pause | null {
+  r.ran = r.line
+  try {
+    const res = r.gen.next()
+    if (res.done) return null
+    return res.value
+  } catch (e) {
+    if (e instanceof RunError) {
+      r.error = e.message
+      r.errorLine = e.line
+      r.line = e.line
+      return null
+    }
+    throw e
+  }
+}
+
+// Run at full speed until a delay (or a whole loop()). Returns true if any output changed.
+export function runRunner(r: Runner, w: World, now: number): boolean {
+  if (r.error) return false
+  r.world = w
+  r.now = now
+  let changed = stopTones(r, now)
+  if (now < r.waitUntil) return changed
+  r.waitMs = 0
+  const before = outputKey(r)
+  for (let ops = 0; ops < 2000; ops++) {
+    const p = advance(r)
+    if (!p) break
+    r.line = p.line
+    if (p.wait) {
+      r.waitUntil = now + p.wait
+      r.waitMs = p.wait
+      break
+    }
+    // (the end of loop() doesn't pause: like a real board, it starts again straight away)
+  }
+  changed = changed || before !== outputKey(r)
+  return changed || !!r.error
+}
+
+// 👣 Step mode: run exactly one line (a delay is skipped, but explained).
+export function stepRunner(r: Runner, w: World, now: number): void {
+  if (r.error) return
+  r.world = w
+  r.now = now
+  r.waitUntil = 0
+  r.waitMs = 0
+  for (let i = 0; i < 3; i++) {
+    const p = advance(r)
+    if (!p) return
+    r.line = p.line
+    if (p.endLoop) {
+      r.say = 'loop() has reached its end, so it starts again from the top!'
+      return
+    }
+    if (p.wait) continue // the delay line's message is already there: move to the next line
+    return
+  }
+}
+
+// a cheap fingerprint of the outputs, to know whether to redraw
+function outputKey(r: Runner) {
+  const drive = [...r.out.drive].map(([p, d]) => `${p}${d.mode === 'out' ? d.duty : 'u'}`).join()
+  return `${drive}|${[...r.out.tones].join()}|${[...r.out.servos].join()}|${r.out.lcd.join('/')}|${r.out.serial.length}:${r.out.serial[r.out.serial.length - 1] ?? ''}`
+}
+
+// the variables you can see in the 📦 watch, with their values
+export function watchVars(r: Runner): { name: string; value: string; local: boolean }[] {
+  const list: { name: string; value: string; local: boolean }[] = []
+  const add = (s: Scope, local: boolean) => s.forEach((c, name) => list.push({ name, value: c.type === 'float' ? c.v.toFixed(2) : String(c.v), local }))
+  add(r.globals, false)
+  r.scopes.forEach((s) => add(s, true))
+  return list
+}

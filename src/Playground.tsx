@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Battery from './components/Battery'
 import LED from './components/LED'
 import Resistor from './components/Resistor'
@@ -14,7 +14,9 @@ import { CarArena, Phone } from './components/Gadgets'
 import { useRuntime, carDistance } from './runtime'
 import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
-import { scanProgram } from './program'
+import { programToCode, scanProgram } from './program'
+import CodeEditor from './components/CodeEditor'
+import { compile } from './arduino/lang'
 import { computeFacts } from './facts'
 import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
@@ -30,35 +32,63 @@ import {
   formatOhms,
 } from './store'
 import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
+import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { PATH, nextLabel } from './path'
 import type { Mission, Status } from './missions'
 
-const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string }[] = [
-  { type: 'battery', name: 'Battery', emoji: '🔋', color: 'bg-amber-300 hover:bg-amber-200' },
-  { type: 'led', name: 'LED', emoji: '💡', color: 'bg-rose-300 hover:bg-rose-200' },
-  { type: 'resistor', name: 'Resistor', emoji: '〰️', color: 'bg-lime-300 hover:bg-lime-200' },
-  { type: 'switch', name: 'Switch', emoji: '🔘', color: 'bg-sky-300 hover:bg-sky-200' },
-  { type: 'pot', name: 'Knob', emoji: '🎛️', color: 'bg-violet-300 hover:bg-violet-200' },
-  { type: 'ldr', name: 'Light sensor', emoji: '🌞', color: 'bg-orange-300 hover:bg-orange-200' },
-  { type: 'button', name: 'Button', emoji: '🔴', color: 'bg-red-300 hover:bg-red-200' },
-  { type: 'buzzer', name: 'Buzzer', emoji: '🔔', color: 'bg-slate-300 hover:bg-slate-200' },
-  { type: 'motor', name: 'Motor', emoji: '🌀', color: 'bg-cyan-300 hover:bg-cyan-200' },
-  { type: 'transistor', name: 'Transistor', emoji: '🔺', color: 'bg-purple-300 hover:bg-purple-200' },
-  { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200' },
-  { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300' },
-  { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100' },
-  { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100' },
-  { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100' },
-  { type: 'sound', name: 'Sound sensor', emoji: '👂', color: 'bg-purple-200 hover:bg-purple-100' },
-  { type: 'soil', name: 'Soil sensor', emoji: '🌱', color: 'bg-yellow-200 hover:bg-yellow-100' },
-  { type: 'servo', name: 'Servo', emoji: '🦾', color: 'bg-blue-300 hover:bg-blue-200' },
-  { type: 'rgb', name: 'RGB LED', emoji: '🌈', color: 'bg-fuchsia-300 hover:bg-fuchsia-200' },
-  { type: 'display', name: 'Screen', emoji: '📺', color: 'bg-green-300 hover:bg-green-200' },
-  { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200' },
-  { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200' },
-  { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200' },
+type ShelfCat = 'basics' | 'light' | 'move' | 'control' | 'boards' | 'sensors'
+// the tabs of the Free Build shelf
+const SHELF_CATS: { id: ShelfCat; name: string; emoji: string }[] = [
+  { id: 'basics', name: 'Basics', emoji: '🔋' },
+  { id: 'light', name: 'Light & sound', emoji: '💡' },
+  { id: 'move', name: 'Movement', emoji: '🌀' },
+  { id: 'control', name: 'Switching', emoji: '🧲' },
+  { id: 'sensors', name: 'Sensors', emoji: '🌡️' },
+  { id: 'boards', name: 'Boards', emoji: '🟦' },
+]
+
+// the real circuit symbol of an NPN transistor: base on the left, collector up, emitter down with its arrow
+function TransistorIcon() {
+  return (
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+      <circle cx="17" cy="16" r="13" fill="white" stroke="#1f2937" strokeWidth="2" />
+      <line x1="2" y1="16" x2="12" y2="16" stroke="#1f2937" strokeWidth="2.2" />
+      <line x1="12" y1="8" x2="12" y2="24" stroke="#1f2937" strokeWidth="3" />
+      <line x1="12" y1="12" x2="22" y2="5" stroke="#1f2937" strokeWidth="2.2" />
+      <line x1="22" y1="5" x2="22" y2="1" stroke="#1f2937" strokeWidth="2.2" />
+      <line x1="12" y1="20" x2="22" y2="27" stroke="#1f2937" strokeWidth="2.2" />
+      <line x1="22" y1="27" x2="22" y2="31" stroke="#1f2937" strokeWidth="2.2" />
+      <polygon points="22,27 15.5,25.6 18.6,21.2" fill="#1f2937" />
+    </svg>
+  )
+}
+
+const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; cat: ShelfCat }[] = [
+  { type: 'battery', name: 'Battery', emoji: '🔋', color: 'bg-amber-300 hover:bg-amber-200', cat: 'basics' },
+  { type: 'led', name: 'LED', emoji: '💡', color: 'bg-rose-300 hover:bg-rose-200', cat: 'light' },
+  { type: 'resistor', name: 'Resistor', emoji: '〰️', color: 'bg-lime-300 hover:bg-lime-200', cat: 'basics' },
+  { type: 'switch', name: 'Switch', emoji: '🔘', color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' },
+  { type: 'pot', name: 'Knob', emoji: '🎛️', color: 'bg-violet-300 hover:bg-violet-200', cat: 'basics' },
+  { type: 'ldr', name: 'Light sensor', emoji: '🌞', color: 'bg-orange-300 hover:bg-orange-200', cat: 'sensors' },
+  { type: 'button', name: 'Button', emoji: '🔴', color: 'bg-red-300 hover:bg-red-200', cat: 'basics' },
+  { type: 'buzzer', name: 'Buzzer', emoji: '🔔', color: 'bg-slate-300 hover:bg-slate-200', cat: 'light' },
+  { type: 'motor', name: 'Motor', emoji: '🌀', color: 'bg-cyan-300 hover:bg-cyan-200', cat: 'move' },
+  { type: 'transistor', name: 'Transistor', emoji: '', color: 'bg-purple-300 hover:bg-purple-200', cat: 'control' },
+  { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200', cat: 'boards' },
+  { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300', cat: 'boards' },
+  { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100', cat: 'sensors' },
+  { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100', cat: 'sensors' },
+  { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100', cat: 'sensors' },
+  { type: 'sound', name: 'Sound sensor', emoji: '👂', color: 'bg-purple-200 hover:bg-purple-100', cat: 'sensors' },
+  { type: 'soil', name: 'Soil sensor', emoji: '🌱', color: 'bg-yellow-200 hover:bg-yellow-100', cat: 'sensors' },
+  { type: 'servo', name: 'Servo', emoji: '🦾', color: 'bg-blue-300 hover:bg-blue-200', cat: 'move' },
+  { type: 'rgb', name: 'RGB LED', emoji: '🌈', color: 'bg-fuchsia-300 hover:bg-fuchsia-200', cat: 'light' },
+  { type: 'display', name: 'Screen', emoji: '📺', color: 'bg-green-300 hover:bg-green-200', cat: 'light' },
+  { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200', cat: 'control' },
+  { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200', cat: 'move' },
+  { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200', cat: 'move' },
 ]
 
 // A short "fingerprint" of what every LED and buzzer is doing, to tell whether a change makes a difference.
@@ -122,7 +152,7 @@ const LED_COLOR_LIST = Object.keys(LED_COLORS) as LedColor[]
 // what the inspector says about each newer part
 const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
   motor: { title: '🌀 Motor', text: 'Turns electricity into spinning. It needs lots of current (more than a board pin can give), so use a battery, a transistor or a relay. Swap its wires to spin the other way.' },
-  transistor: { title: '🔺 Transistor (NPN)', text: 'A tiny current into B (through a resistor!) lets a big current flow from C to E. Put the motor or LED between + and C, and connect E to −.' },
+  transistor: { title: 'Transistor (NPN)', text: 'A tiny current into B (through a resistor!) lets a big current flow from C to E. Put the motor or LED between + and C, and connect E to −.' },
   arduino: { title: '🟦 Arduino Uno', text: 'A tiny computer. Pins with ~ can dim. 5V and GND give power to sensors. Pin 13 also has a little built-in light, L.' },
   esp32: { title: '⬛ ESP32', text: 'Like an Arduino, but with WiFi and Bluetooth. Its pins give 3.3 V, not 5 V. Use the 3V3 pin to power sensors. Analog pins: 32 to 35.' },
   temp: { title: '🌡️ Temperature sensor (TMP36)', text: 'VCC to {power}, GND to GND, OUT to an analog pin. The "temperature °C" value block turns its voltage into degrees. Change the room temperature in the corner.' },
@@ -324,7 +354,10 @@ export default function Playground() {
   const current: Mission | undefined = item?.kind === 'mission' ? item.mission : undefined
   const sandbox = !current
   const requireResistor = current ? current.requireResistor : true
-  const shelf = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
+  const [shelfCat, setShelfCat] = useState<ShelfCat>('basics')
+  const shelfAll = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
+  // Free Build has every part, so it shows one category at a time
+  const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const nextStepIndex = PATH.findIndex((p) => !completed.includes(p.id))
 
   // ---------- Delete key removes the selected part or wire ----------
@@ -348,13 +381,21 @@ export default function Playground() {
   const setRoom = useCircuit((s) => s.setRoom)
   const program = useCircuit((s) => s.program)
   const setProgram = useCircuit((s) => s.setProgram)
-  const runtime = useRuntime({ running, program, requireResistor, env: { light, room } })
+  const code = useCircuit((s) => s.code)
+  const setCode = useCircuit((s) => s.setCode)
+  const lang = useCircuit((s) => s.lang)
+  const setLang = useCircuit((s) => s.setLang)
+  const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room } })
+  // the code in the editor, checked as it is typed (for mission steps)
+  const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code) } : null), [lang, code])
   const env: Environment = { light, room, carDistance: carDistance(runtime.car) }
   const sim = simulate(parts, wires, requireResistor, env, runtime.drive)
   const boardPart = parts.find((p) => isBoard(p.type))
   const boardType = boardPart?.type as BoardType | undefined
   const phoneLink = current?.phone ?? 'wifi'
-  const programInfo = scanProgram(program)
+  // the block program's needs (typed code can't use the phone)
+  const blockInfo = scanProgram(program)
+  const programInfo = lang === 'blocks' ? blockInfo : { ...blockInfo, usesPhone: false, usesLcd: !!runtime.view.info?.usesLcd, count: runtime.view.info?.statements ?? 0 }
   // which board pin (if any) a terminal is wired to
   const pinAt = (ref: TerminalRef) => {
     if (!boardPart) return undefined
@@ -523,6 +564,9 @@ export default function Playground() {
     room,
     light,
     program,
+    lang,
+    code: runtime.view,
+    typed,
     out: runtime.out,
     car: runtime.car,
     phone: runtime.phone,
@@ -669,8 +713,17 @@ export default function Playground() {
   // board and module troubles
   const powerPin = boardType ? BOARDS[boardType].power : '5V'
   const unpowered = running ? parts.find((p) => MODULE_PARTS.includes(p.type) && !sim.powered.has(p.id)) : undefined
-  if (running && boardPart && programInfo.count === 0)
-    message = 'Your board has no code yet! Press 🧩 Code at the bottom and add some blocks.'
+  if (running && boardPart && programInfo.count === 0 && !runtime.view.error)
+    message =
+      lang === 'code'
+        ? 'Your board has nothing to do yet! Type some instructions inside setup() or loop(), then press ⬆ Upload.'
+        : 'Your board has no code yet! Press 🧩 Code at the bottom and add some blocks.'
+  if (running && boardPart && lang === 'code' && runtime.view.error)
+    message = `🐞 Your code has a mistake on line ${runtime.view.error.line}, so the board can't run it. Read the red note in the code panel, fix it, then press ⬆ Upload.`
+  if (running && boardPart && lang === 'code' && runtime.view.runError)
+    message = `🐞 The board stopped at line ${runtime.view.runError.line}: ${runtime.view.runError.msg}`
+  if (running && boardPart && lang === 'code' && !runtime.view.error && runtime.view.weakPins.length && !anyBurnt)
+    message = `Hmm, the light is very dim. Pin ${runtime.view.weakPins[0].replace(/^D/, '')} was never made an OUTPUT. Add pinMode(${runtime.view.weakPins[0].replace(/^D/, '')}, OUTPUT); inside setup().`
   if (unpowered)
     message = `The ${PART_NAMES[unpowered.type]} has no power yet: wire its VCC to the board's ${powerPin} pin and its GND to GND.`
   if (running && sim.baseTooMuch)
@@ -1714,31 +1767,75 @@ export default function Playground() {
       {/* the 🧩 Code panel, beside the board */}
       {codeOpen && (
         <aside className="hidden w-[440px] shrink-0 md:block">
-          <CodePanel
-            board={boardType ?? null}
-            program={program}
-            onChange={setProgram}
-            serial={runtime.out.serial}
-            running={running}
-            phoneLink={phoneLink}
-            onClose={() => setCodeOpen(false)}
-          />
+          {lang === 'code' ? (
+            <CodeEditor
+              board={boardType ?? null}
+              code={code}
+              onChange={setCode}
+              view={runtime.view}
+              running={running}
+              serial={runtime.out.serial}
+              stepping={runtime.stepping}
+              onStepping={runtime.setStepping}
+              onStep={() => {
+                runtime.step()
+                addFlags(['stepped'])
+              }}
+              onUpload={() => {
+                runtime.upload()
+                addFlags(['uploaded'])
+              }}
+              onSwitch={current?.code === undefined ? () => setLang('blocks') : undefined}
+              onClose={() => setCodeOpen(false)}
+            />
+          ) : (
+            <CodePanel
+              board={boardType ?? null}
+              program={program}
+              onChange={setProgram}
+              serial={runtime.out.serial}
+              running={running}
+              phoneLink={phoneLink}
+              onClose={() => setCodeOpen(false)}
+              onTypeCode={() => {
+                // start the typed code from the blocks, so nothing is lost
+                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
+                setLang('code')
+              }}
+            />
+          )}
         </aside>
       )}
       </div>
 
       {/* bottom toy-shelf */}
       <footer className="flex items-center justify-between gap-3 px-3 py-2">
+        <div className="flex min-w-0 flex-col gap-2">
+        {sandbox && (
+          <div className="flex flex-wrap gap-1.5">
+            {SHELF_CATS.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setShelfCat(c.id)}
+                className={`rounded-full px-3 py-1 text-sm font-extrabold shadow transition ${
+                  shelfCat === c.id ? 'bg-yellow-300 text-slate-900 ring-2 ring-white' : 'bg-white/15 text-sky-100 hover:bg-white/25'
+                }`}
+              >
+                {c.emoji} {c.name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {shelf.map((s) => (
             <button
               key={s.type}
               onClick={() => add(s.type)}
               className={`flex items-center gap-2 rounded-2xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${s.color}`}
             >
-              <span className="text-2xl">{s.emoji}</span>
+              <span className="text-2xl">{s.type === 'transistor' ? <TransistorIcon /> : s.emoji}</span>
               <span className="font-extrabold">{s.name}</span>
             </button>
           ))}
@@ -1747,7 +1844,7 @@ export default function Playground() {
               onClick={() => setCodeOpen(!codeOpen)}
               title="Write code for your board with blocks"
               className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'}`}
             >
               <span className="text-2xl">🧩</span>
@@ -1759,13 +1856,14 @@ export default function Playground() {
               onClick={toggleMeter}
               title="Measure voltage: tap two terminals"
               className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelf.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${meterOn ? 'border-yellow-500 bg-yellow-300' : 'border-white bg-yellow-100 hover:bg-yellow-200'}`}
             >
               <span className="text-2xl">📟</span>
               <span className="font-extrabold">{meterOn ? 'Meter ON' : 'Meter'}</span>
             </button>
           )}
+        </div>
         </div>
 
         <div className="flex items-center gap-3">

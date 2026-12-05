@@ -5,7 +5,8 @@ import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
 import { scanProgram } from './program'
 import type { Outputs, Program } from './program'
-import type { CarState, PhoneInputs } from './runtime'
+import type { CarState, CodeView, PhoneInputs } from './runtime'
+import type { Compiled } from './arduino/lang'
 
 // ======================================================================
 // "Facts": short words for what is true on the board right now (e.g. 'lit:red', 'hot', 'ledWired').
@@ -22,6 +23,9 @@ type Input = {
   room: Room
   light: number
   program: Program
+  lang: 'blocks' | 'code'
+  code: CodeView // the typed sketch (when lang is 'code')
+  typed: { src: string; result: Compiled } | null // the code as it is in the editor right now, checked
   out: Outputs
   car: CarState
   phone: PhoneInputs
@@ -77,10 +81,15 @@ export function computeFacts(i: Input): string[] {
   // the board and its code
   const board = parts.find((p) => isBoard(p.type))
   if (board) {
-    const info = scanProgram(i.program)
-    info.types.forEach((t) => f.push(`code:${t}`))
-    if (info.count > 0) f.push('code')
-    if (running && info.count > 0) f.push('codeRunning')
+    if (i.lang === 'blocks') {
+      const info = scanProgram(i.program)
+      info.types.forEach((t) => f.push(`code:${t}`))
+      if (info.count > 0) f.push('code')
+      if (running && info.count > 0) f.push('codeRunning')
+    } else {
+      codeFacts(i.code, running).forEach((x) => f.push(x))
+      if (i.typed) typedFacts(i.typed.src, i.typed.result).forEach((x) => f.push(x))
+    }
     // "what if every pin were ON?" tells us what is wired to the pins
     const test = simulate(parts, i.wires, i.requireResistor, i.env, allPinsHigh(parts))
     if (test.lit.size > 0 || test.burnt.size > 0) f.push('ledOnPin')
@@ -147,6 +156,66 @@ export function computeFacts(i: Input): string[] {
   if (car.turned > 1.2) f.push('carTurned')
   if (car.crashed) f.push('carCrash')
   if (car.travelled > 250 && car.turned > 1.5 && !car.crashed) f.push('carAvoided')
+  return f
+}
+
+// Facts about typed code. Each Arduino word also counts as the matching block, so block missions can be done in code too.
+const AS_BLOCK: Record<string, string[]> = {
+  digitalWrite: ['code:write'],
+  analogWrite: ['code:pwm'],
+  delay: ['code:wait'],
+  for: ['code:repeat'],
+  if: ['code:if'],
+  'Serial.println': ['code:print'],
+  'Serial.print': ['code:print'],
+  analogRead: ['code:v:analog'],
+  digitalRead: ['code:c:pressed', 'code:c:high', 'code:v:digital'],
+  pulseIn: ['code:v:dist'],
+  tone: ['code:tone'],
+  noTone: ['code:noTone'],
+  'Servo.write': ['code:servo'],
+  'LCD.print': ['code:lcd'],
+  'LCD.clear': ['code:lcdClear'],
+  random: ['code:v:random'],
+  millis: ['code:v:time'],
+}
+function codeFacts(v: CodeView, running: boolean): string[] {
+  const f: string[] = []
+  const info = v.info
+  if (!running || !info) return f
+  if (v.error) return ['codeError']
+  info.words.forEach((w) => {
+    f.push(`kw:${w}`)
+    AS_BLOCK[w]?.forEach((b) => f.push(b))
+  })
+  info.setupWords.forEach((w) => f.push(`kwSetup:${w}`))
+  info.loopWords.forEach((w) => f.push(`kwLoop:${w}`))
+  if (info.words.has('int') || info.words.has('float') || info.words.has('long')) f.push('code:set')
+  if (info.varInDelay) f.push('varInDelay')
+  if (info.comments) f.push('hasComment')
+  if (info.globals.length) f.push('globalVar')
+  if (info.statements > 0) f.push('code')
+  if (v.runError) f.push('runError')
+  else f.push('codeOk')
+  if (info.statements > 0 && !v.runError) f.push('codeRunning')
+  if (v.weakPins.length) f.push('weakPin')
+  if (v.serialMissed) f.push('serialMissed')
+  return f
+}
+
+// What has been typed so far (true even before Start), so steps can follow the typing.
+function typedFacts(src: string, c: Compiled): string[] {
+  const f: string[] = []
+  if (/void\s+setup\s*\(\s*\)\s*\{/.test(src)) f.push('typedSetup')
+  if (/void\s+loop\s*\(\s*\)\s*\{/.test(src)) f.push('typedLoop')
+  if (/\/\/\s*\S/.test(src)) f.push('typedComment')
+  if (!c.ok) return [...f, 'typedError']
+  f.push('typedOk')
+  c.info.words.forEach((w) => f.push(`typed:${w}`))
+  c.info.setupWords.forEach((w) => f.push(`typedSetup:${w}`))
+  c.info.loopWords.forEach((w) => f.push(`typedLoop:${w}`))
+  if (c.info.varInDelay) f.push('typedVarInDelay')
+  if (c.info.globals.length) f.push('typedGlobal')
   return f
 }
 

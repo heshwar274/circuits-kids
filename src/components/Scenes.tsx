@@ -1,3 +1,18 @@
+import {
+  CodeAnatomyScene,
+  CodeCaseScene,
+  CodeDelayScene,
+  CodeHighLowScene,
+  CodeIntroScene,
+  CodeMsScene,
+  CodePinModeScene,
+  CodeSemicolonScene,
+  CodeStepBlinkScene,
+  CodeStepLightScene,
+  CodeTypesScene,
+  CodeUploadScene,
+  CodeVariableScene,
+} from './CodeScenes'
 import type { ComponentType } from 'react'
 import type { SceneName } from '../missions'
 import { BRANCH, CODE, INK, LANE, LOOP, VIEW } from './sceneGeometry'
@@ -351,6 +366,14 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   transistorTap: TransistorTapScene,
   pwmSlider: PwmSliderScene,
   rgbMix: RgbMixScene,
+  codeAnatomy: CodeAnatomyScene,
+  codeSemicolon: CodeSemicolonScene,
+  codeHighLow: CodeHighLowScene,
+  codeCase: CodeCaseScene,
+  codeStepLight: CodeStepLightScene,
+  codeStepBlink: CodeStepBlinkScene,
+  codeDelay: CodeDelayScene,
+  codeVariable: CodeVariableScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -382,6 +405,11 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   esp32: Esp32Scene,
   wifi: WifiScene,
   cloud: CloudScene,
+  codeIntro: CodeIntroScene,
+  codeUpload: CodeUploadScene,
+  codePinMode: CodePinModeScene,
+  codeMs: CodeMsScene,
+  codeTypes: CodeTypesScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }

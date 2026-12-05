@@ -28,6 +28,7 @@ type Props = {
   running: boolean
   phoneLink: 'wifi' | 'bluetooth'
   onClose: () => void
+  onTypeCode?: () => void // switch to ✍️ typing real code
 }
 
 type Category = { name: string; emoji: string; color: string; types: StmtType[] }
@@ -293,7 +294,7 @@ function CondEdit({ cond, onChange, ctx }: { cond: Cond; onChange: (c: Cond) => 
 }
 
 // ---------- the editor ----------
-export default function CodePanel({ board, program, onChange, serial, running, phoneLink, onClose }: Props) {
+export default function CodePanel({ board, program, onChange, serial, running, phoneLink, onClose, onTypeCode }: Props) {
   const [tab, setTab] = useState<'blocks' | 'code' | 'serial'>('blocks')
   const [cat, setCat] = useState(0)
   const [cursor, setCursor] = useState<{ slot: Slot; index: number } | null>(null)
@@ -611,6 +612,11 @@ export default function CodePanel({ board, program, onChange, serial, running, p
             {label}
           </button>
         ))}
+        {onTypeCode && (
+          <button onClick={onTypeCode} title="Type real Arduino code instead" className="rounded-full px-2 py-1 text-xs font-extrabold text-indigo-500 hover:bg-indigo-200">
+            ✍️ Type
+          </button>
+        )}
         <span className={`ml-auto text-xs font-extrabold ${running ? 'text-green-600' : 'text-slate-500'}`}>
           {running ? '● running' : '○ stopped'}
         </span>

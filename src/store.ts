@@ -4,6 +4,9 @@ import { BOARDS, boardTerminals } from './board'
 import { EMPTY_PROGRAM } from './program'
 import type { Program } from './program'
 
+import { EMPTY_SKETCH } from './arduino/empty'
+export { EMPTY_SKETCH }
+
 export type PartType =
   | 'battery'
   | 'led'
@@ -282,6 +285,8 @@ type CircuitState = {
   completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
   room: Room
   program: Program // the blocks for the board on this mission
+  code: string // the typed Arduino code for the board on this mission
+  lang: 'blocks' | 'code' // which one the board runs
 
   addPart: (type: PartType) => void
   movePart: (id: number, x: number, y: number) => void
@@ -298,6 +303,8 @@ type CircuitState = {
   setLight: (light: number) => void
   setRoom: (patch: Partial<Room>) => void
   setProgram: (program: Program) => void
+  setCode: (code: string) => void
+  setLang: (lang: 'blocks' | 'code') => void
   toggleMeter: () => void
   addProbe: (ref: TerminalRef) => void
   addFlags: (names: string[]) => void
@@ -328,6 +335,8 @@ export const useCircuit = create<CircuitState>((set) => ({
   flags: [],
   room: DEFAULT_ROOM,
   program: EMPTY_PROGRAM,
+  code: EMPTY_SKETCH,
+  lang: 'code',
 
   addPart: (type) =>
     set((state) => {
@@ -468,6 +477,11 @@ export const useCircuit = create<CircuitState>((set) => ({
             light: 0.8,
             room: DEFAULT_ROOM,
             program: (PATH[index]?.kind === 'mission' && PATH[index].mission.starter) || EMPTY_PROGRAM,
+            // typed-code missions start with their own code; block missions start in Blocks; Free Build starts typing
+            ...(() => {
+              const m = PATH[index]?.kind === 'mission' ? PATH[index].mission : null
+              return { code: m?.code ?? EMPTY_SKETCH, lang: !m || m.code !== undefined ? ('code' as const) : ('blocks' as const) }
+            })(),
             meterOn: false,
             probes: [],
             flags: [],
@@ -500,6 +514,8 @@ export const useCircuit = create<CircuitState>((set) => ({
   setRoom: (patch) => set((state) => ({ room: { ...state.room, ...patch } })),
 
   setProgram: (program) => set({ program }),
+  setCode: (code) => set({ code }),
+  setLang: (lang) => set({ lang }),
 
   toggleMeter: () => set((state) => ({ meterOn: !state.meterOn, probes: [] })),
 

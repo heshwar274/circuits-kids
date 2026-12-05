@@ -6,7 +6,11 @@ import type { BoardDrive, Environment } from './sim'
 import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
 import { newMachine, stepMachine } from './program'
-import type { Machine, Outputs, Program } from './program'
+import type { Machine, Outputs, Program, World } from './program'
+import { compile } from './arduino/lang'
+import type { CodeError, CodeInfo } from './arduino/lang'
+import { newRunner, runRunner, stepRunner, watchVars } from './arduino/run'
+import type { Runner } from './arduino/run'
 
 // ======================================================================
 // The pretend microcontroller: while Start is on, it runs the blocks 20 times a second,
@@ -77,11 +81,43 @@ const EMPTY_OUT: Outputs = {
 type Params = {
   running: boolean
   program: Program
+  code: string
+  lang: 'blocks' | 'code'
   requireResistor: boolean
   env: Environment
 }
 
-export function useRuntime({ running, program, requireResistor, env }: Params) {
+// what the code editor shows about the typed sketch while it runs
+export type CodeView = {
+  uploaded: string | null // the code the board is running (null = nothing uploaded)
+  error: CodeError | null // a mistake found before running (the board won't start)
+  runError: CodeError | null // a mistake found while running (the board stops)
+  warnings: CodeError[]
+  info: CodeInfo | null
+  line: number // the line running now (0 = not started)
+  ran: number // the line that just ran
+  say: string // what it did, in kid words
+  waitMs: number // the board is inside a delay this long
+  vars: { name: string; value: string; local: boolean }[]
+  weakPins: string[]
+  serialMissed: boolean
+}
+const NO_VIEW: CodeView = {
+  uploaded: null,
+  error: null,
+  runError: null,
+  warnings: [],
+  info: null,
+  line: 0,
+  ran: 0,
+  say: '',
+  waitMs: 0,
+  vars: [],
+  weakPins: [],
+  serialMissed: false,
+}
+
+export function useRuntime({ running, program, code, lang, requireResistor, env }: Params) {
   const parts = useCircuit((s) => s.parts)
   const board = parts.find((p) => isBoard(p.type))
   const boardType = board?.type as BoardType | undefined
@@ -89,7 +125,18 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
   const hasPump = parts.some((p) => p.type === 'pump')
 
   const machine = useRef<Machine | null>(null)
+  const runner = useRef<Runner | null>(null)
   const [out, setOut] = useState<Outputs>(EMPTY_OUT)
+  const [view, setView] = useState<CodeView>(NO_VIEW)
+  const viewRef = useRef<CodeView>(NO_VIEW)
+  const [uploads, setUploads] = useState(0) // bumped by ⬆ Upload
+  const [stepping, setStepping] = useState(false) // 👣 Step mode: the code only moves when Step is tapped
+  const steppingRef = useRef(false)
+  const codeRef = useRef(code)
+  useEffect(() => {
+    codeRef.current = code
+    steppingRef.current = stepping
+  })
   const [car, setCar] = useState<CarState>(START_CAR)
   const carRef = useRef<CarState>(START_CAR)
   const [phone, setPhone] = useState<PhoneInputs>(NO_PHONE)
@@ -103,12 +150,84 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
 
   // start (or restart, when the blocks change) the program; clear everything on Stop
   useEffect(() => {
-    const m = running && boardType ? newMachine(program, performance.now()) : null
+    const m = running && boardType && lang === 'blocks' ? newMachine(program, performance.now()) : null
     machine.current = m
     // show the fresh (empty) outputs straight after this render
     const timer = setTimeout(() => setOut(m ? { ...m.out, drive: new Map(m.out.drive) } : EMPTY_OUT), 0)
     return () => clearTimeout(timer)
-  }, [running, program, boardType])
+  }, [running, program, boardType, lang])
+
+  // typed code: check it and send it to the board when Start (or ⬆ Upload) is pressed
+  useEffect(() => {
+    let next: CodeView = NO_VIEW
+    runner.current = null
+    if (running && boardType && lang === 'code') {
+      const src = codeRef.current
+      const c = compile(src)
+      if (c.ok) {
+        runner.current = newRunner(c.sketch, boardType, performance.now())
+        next = { ...NO_VIEW, uploaded: src, warnings: c.warnings, info: c.info }
+      } else next = { ...NO_VIEW, uploaded: src, error: c.error, info: c.info }
+    }
+    viewRef.current = next
+    const timer = setTimeout(() => {
+      setView(next)
+      setOut(runner.current ? { ...runner.current.out, drive: new Map() } : EMPTY_OUT)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [running, boardType, lang, uploads])
+
+  // tell the editor what the running sketch is doing (only when something it shows has changed)
+  const publish = useCallback((r: Runner) => {
+    const v = viewRef.current
+    const vars = watchVars(r)
+    const key = (x: CodeView) => `${x.line}|${x.ran}|${x.say}|${x.waitMs}|${x.runError?.msg}|${x.vars.map((a) => a.name + a.value).join()}|${x.weakPins.join()}|${x.serialMissed}`
+    const next: CodeView = {
+      ...v,
+      line: r.line,
+      ran: r.ran,
+      say: r.say,
+      waitMs: r.waitMs,
+      runError: r.error ? { line: r.errorLine, msg: r.error } : null,
+      vars,
+      weakPins: [...r.weakPins],
+      serialMissed: r.serialMissed,
+    }
+    if (key(next) === key(v)) return
+    viewRef.current = next
+    setView(next)
+  }, [])
+
+  // what the program can feel: the voltages on the first board's pins, its sensors and the phone
+  const makeWorld = useCallback((type: BoardType, sim: ReturnType<typeof simulate>): World => {
+    const state = useCircuit.getState()
+    const def = BOARDS[type]
+    const bp = state.parts.find((p) => isBoard(p.type)) as Part
+    const gnd = sim.voltageAt({ partId: bp.id, term: 'GND' }) ?? 0
+    const volts = (pin: string) => (sim.voltageAt({ partId: bp.id, term: pin }) ?? 0) - gnd
+    // an HC-SR04 (or the car's) answers if it is powered and its TRIG/ECHO go to these pins
+    const node = (partId: number, term: string) => sim.nodeOf({ partId, term })
+    const sonar = (trig: string, echo: string) => {
+      const s = state.parts.find(
+        (p) =>
+          (p.type === 'distance' || p.type === 'car') &&
+          sim.powered.has(p.id) &&
+          node(p.id, 'trig') === node(bp.id, trig) &&
+          node(p.id, 'echo') === node(bp.id, echo)
+      )
+      if (!s) return 0
+      return s.type === 'car' ? carDistance(carRef.current) : state.room.distance
+    }
+    return {
+      board: type,
+      volts,
+      sonar,
+      analog: (pin) => Math.max(0, Math.min(def.adcMax, Math.round((volts(pin) / def.logicV) * def.adcMax))),
+      phoneSwitch: (name) => !!phoneRef.current.switches[name],
+      phoneHold: (name) => !!phoneRef.current.holds[name],
+      phoneSlider: (name) => phoneRef.current.sliders[name] ?? 50,
+    }
+  }, [])
 
   // a fresh car each time Start is pressed
   useEffect(() => {
@@ -127,43 +246,19 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
       last = now
       const state = useCircuit.getState()
       const m = machine.current
-      const drive: BoardDrive = m ? m.out.drive : new Map()
+      const drive: BoardDrive = m ? m.out.drive : runner.current ? runner.current.out.drive : new Map()
       const envNow: Environment = { ...envRef.current, carDistance: carDistance(carRef.current) }
       const sim = simulate(state.parts, state.wires, requireResistor, envNow, drive)
 
-      // 1. run the program
+      // 1. run the program (blocks or typed code)
+      const r = runner.current
       if (m && boardType) {
-        const def = BOARDS[boardType]
-        const bp = state.parts.find((p) => isBoard(p.type)) as Part
-        const gnd = sim.voltageAt({ partId: bp.id, term: 'GND' }) ?? 0
-        const volts = (pin: string) => (sim.voltageAt({ partId: bp.id, term: pin }) ?? 0) - gnd
-        // an HC-SR04 (or the car's) answers if it is powered and its TRIG/ECHO go to these pins
-        const node = (partId: number, term: string) => sim.nodeOf({ partId, term })
-        const sonar = (trig: string, echo: string) => {
-          const s = state.parts.find(
-            (p) =>
-              (p.type === 'distance' || p.type === 'car') &&
-              sim.powered.has(p.id) &&
-              node(p.id, 'trig') === node(bp.id, trig) &&
-              node(p.id, 'echo') === node(bp.id, echo)
-          )
-          if (!s) return 0
-          return s.type === 'car' ? carDistance(carRef.current) : state.room.distance
-        }
-        const changed = stepMachine(
-          m,
-          {
-            board: boardType,
-            volts,
-            sonar,
-            analog: (pin) => Math.max(0, Math.min(def.adcMax, Math.round((volts(pin) / def.logicV) * def.adcMax))),
-            phoneSwitch: (name) => !!phoneRef.current.switches[name],
-            phoneHold: (name) => !!phoneRef.current.holds[name],
-            phoneSlider: (name) => phoneRef.current.sliders[name] ?? 50,
-          },
-          now
-        )
+        const changed = stepMachine(m, makeWorld(boardType, sim), now)
         if (changed) setOut({ ...m.out, drive: new Map(m.out.drive) })
+      } else if (r && boardType && !steppingRef.current) {
+        const changed = runRunner(r, makeWorld(boardType, sim), now)
+        if (changed) setOut({ ...r.out, drive: new Map(r.out.drive) })
+        publish(r)
       }
 
       // 2. drive the robot car
@@ -186,7 +281,21 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
       if (Math.abs(moisture - room.moisture) > 1e-4) state.setRoom({ moisture })
     }, TICK_MS)
     return () => clearInterval(timer)
-  }, [active, requireResistor, boardType])
+  }, [active, requireResistor, boardType, makeWorld, publish])
+
+  // 👣 run exactly one line of the typed code
+  const step = useCallback(() => {
+    const r = runner.current
+    if (!r || !boardType) return
+    const state = useCircuit.getState()
+    const envNow: Environment = { ...envRef.current, carDistance: carDistance(carRef.current) }
+    const sim = simulate(state.parts, state.wires, requireResistor, envNow, r.out.drive)
+    stepRunner(r, makeWorld(boardType, sim), performance.now())
+    setOut({ ...r.out, drive: new Map(r.out.drive) })
+    publish(r)
+  }, [boardType, requireResistor, makeWorld, publish])
+
+  const upload = useCallback(() => setUploads((n) => n + 1), [])
 
   // phone controls
   const setPhoneInput = useCallback((kind: keyof PhoneInputs, name: string, value: boolean | number) => {
@@ -200,5 +309,5 @@ export function useRuntime({ running, program, requireResistor, env }: Params) {
     setCar(START_CAR)
   }, [])
 
-  return { out, drive: out.drive, car, resetCar, phone, setPhoneInput, boardType }
+  return { out, drive: out.drive, car, resetCar, phone, setPhoneInput, boardType, view, upload, step, stepping, setStepping }
 }

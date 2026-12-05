@@ -1,5 +1,6 @@
 import { MISSIONS } from './missions'
 import type { LessonData, Mission } from './missions'
+import { DELAY, PINS_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
 import { ANALOG, ARDUINO, CODE, ESP32, MODULES, PROJECTS, RELAYS, TRANSISTORS, VARIABLES } from './lessons2'
 import { BUTTONS, MULTIMETER, POTENTIOMETERS, RESISTORS, SENSORS, SERIES_PARALLEL, SWITCHES, VOLTAGE_CURRENT } from './lessons'
 
@@ -46,8 +47,20 @@ export const PATH: PathItem[] = [
   mission('fan'),
   lesson('learn-transistor', TRANSISTORS),
   mission('superswitch'),
-  // Chapter 3: meet the Arduino
+  // Chapter 3: Arduino coding (typing real code)
   lesson('learn-arduino', ARDUINO),
+  lesson('learn-sketch', SKETCH),
+  mission('first-sketch'),
+  lesson('learn-pins-code', PINS_CODE),
+  mission('code-light'),
+  mission('bug-pinmode'),
+  lesson('learn-delay', DELAY),
+  mission('code-blink'),
+  mission('bug-blink'),
+  lesson('learn-vars-code', VARIABLES_CODE),
+  mission('code-variable'),
+  mission('bug-name'),
+  // Chapter 4: Arduino projects
   lesson('learn-code', CODE),
   mission('blink'),
   mission('traffic'),
@@ -87,10 +100,11 @@ export const PATH: PathItem[] = [
 export const CHAPTERS: { title: string; emoji: string; from: string }[] = [
   { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'glow' },
   { title: 'Chapter 2: More parts', emoji: '🔔', from: 'learn-buttons' },
-  { title: 'Chapter 3: Meet the Arduino', emoji: '🟦', from: 'learn-arduino' },
-  { title: 'Chapter 4: Sensors & outputs', emoji: '🌡️', from: 'learn-variables' },
-  { title: 'Chapter 5: Big projects', emoji: '🤖', from: 'learn-projects' },
-  { title: 'Chapter 6: ESP32 & the internet', emoji: '📶', from: 'learn-esp32' },
+  { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-arduino' },
+  { title: 'Chapter 4: Arduino projects', emoji: '🟦', from: 'learn-code' },
+  { title: 'Chapter 5: Sensors & outputs', emoji: '🌡️', from: 'learn-variables' },
+  { title: 'Chapter 6: Big projects', emoji: '🤖', from: 'learn-projects' },
+  { title: 'Chapter 7: ESP32 & the internet', emoji: '📶', from: 'learn-esp32' },
 ]
 
 // Words for a "go to the next item" button.

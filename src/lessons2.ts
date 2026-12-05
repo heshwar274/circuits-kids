@@ -86,8 +86,8 @@ export const ARDUINO: LessonData = {
     },
     {
       title: 'Ready to code',
-      text: 'The Arduino does whatever your code says. Next, you will learn to talk to it with code blocks!',
-      scene: 'blocks',
+      text: 'The Arduino does whatever your code says. Next, you will learn to talk to it by typing real Arduino code, just like engineers do!',
+      scene: 'codeUpload',
     },
   ],
   quiz: [
@@ -107,11 +107,11 @@ export const ARDUINO: LessonData = {
 }
 
 export const CODE: LessonData = {
-  title: 'Talking to it with code',
+  title: 'Code blocks: a quick way to build',
   slides: [
     {
-      title: 'Code is a list of instructions',
-      text: 'Code tells the board exactly what to do, one step at a time, from top to bottom. Here: turn pin 13 ON, wait, turn it OFF, wait.',
+      title: 'Every block is a line of code',
+      text: 'You can type code, or snap blocks together. Each block is one line of real Arduino code: the turn-pin-ON block is digitalWrite, the wait block is delay. In the next missions, use whichever you like: tap ✍️ Type in the code panel to switch.',
       scene: 'blocks',
     },
     {

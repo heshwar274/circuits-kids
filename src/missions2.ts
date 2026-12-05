@@ -79,7 +79,7 @@ export const MISSIONS2: Mission[] = [
     steps: [
       {
         label: 'Add battery, transistor, motor, button and resistor',
-        hint: 'A transistor lets a tiny current control a big one! Add a battery, a transistor 🔺, a motor, a button and a resistor.',
+        hint: 'A transistor lets a tiny current control a big one! Add a battery, a transistor, a motor, a button and a resistor.',
         check: (s) => now(s, 'has:battery', 'has:transistor', 'has:motor', 'has:button', 'has:resistor'),
       },
       {

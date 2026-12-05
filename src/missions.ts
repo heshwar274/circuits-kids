@@ -1,6 +1,7 @@
 import type { PartType } from './store'
 import type { Program } from './program'
 import { MISSIONS2 } from './missions2'
+import { MISSIONS3 } from './missions3'
 
 // What the app knows about the board right now.
 export type Status = {
@@ -107,6 +108,20 @@ export type SceneName =
   | 'esp32' // an ESP32 sending radio waves
   | 'wifi' // the ESP32 talking to a phone
   | 'cloud' // sensor → ESP32 → internet → phone
+  // typing Arduino code
+  | 'codeIntro' // a sketch running line by line, blinking the LED
+  | 'codeUpload' // laptop → USB → board: check, then upload
+  | 'codeAnatomy' // tap setup, loop, a comment and a }
+  | 'codeSemicolon' // tap the line that forgot its ;
+  | 'codePinMode' // OUTPUT talks, INPUT listens
+  | 'codeHighLow' // switch digitalWrite between HIGH and LOW
+  | 'codeCase' // pick the spelling the Arduino understands
+  | 'codeStepLight' // step through pinMode + digitalWrite
+  | 'codeStepBlink' // step through the blink sketch
+  | 'codeDelay' // drag the delay to change the blink speed
+  | 'codeMs' // 1000 milliseconds = 1 second
+  | 'codeVariable' // change the box, both delays change
+  | 'codeTypes' // int, float and bool boxes
 
 export type Slide = {
   title: string
@@ -144,6 +159,7 @@ export type Mission = {
   steps: { label: string; hint: string; check: (s: Status) => boolean }[]
   lesson: LessonData
   starter?: Program // blocks already in the 🧩 Code panel when the mission starts
+  code?: string // a typed-code mission: the code already in the editor when it starts ('' = empty page)
   watch?: Record<string, (s: Status) => boolean> // moments to remember: once true, the name is added to flags
   phone?: 'wifi' | 'bluetooth' // how the ESP32 talks to the phone in this mission
 }
@@ -848,4 +864,5 @@ export const MISSIONS: Mission[] = [
     },
   },
   ...MISSIONS2,
+  ...MISSIONS3,
 ]
