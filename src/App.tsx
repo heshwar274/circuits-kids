@@ -5,6 +5,8 @@ import Lesson from './components/Lesson'
 import Playground from './Playground'
 import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
+import Welcome from './components/Welcome'
+import { useAuth } from './auth'
 
 function App() {
   const screen = useCircuit((s) => s.screen)
@@ -16,13 +18,19 @@ function App() {
   const goHome = useCircuit((s) => s.goHome)
   const openClasses = useCircuit((s) => s.openClasses)
 
+  const status = useAuth((s) => s.status)
+  const player = useAuth((s) => s.player)
+  const logout = useAuth((s) => s.logout)
+
   const item = PATH[step]
   const finishLesson = useCallback(() => {
     if (item) completeStep(item.id)
   }, [item, completeStep])
 
+  if (status === 'out') return <Welcome />
   if (screen === 'play') return <Playground key={step} />
-  if (screen === 'home') return <Home completed={completed} onClasses={openClasses} onFreeBuild={() => startStep(-1)} />
+  if (screen === 'home')
+    return <Home completed={completed} player={player} onClasses={openClasses} onFreeBuild={() => startStep(-1)} onLogout={logout} />
 
   return (
     <>

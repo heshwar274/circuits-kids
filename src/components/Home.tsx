@@ -1,25 +1,49 @@
 import Mascot from './Mascot'
 import { PATH } from '../path'
+import type { Player } from '../auth'
 
 type HomeProps = {
   completed: string[]
+  player: Player | null // null = playing as a guest
   onClasses: () => void
   onFreeBuild: () => void
+  onLogout: () => void
 }
 
 // the first screen: just two big choices
-export default function Home({ completed, onClasses, onFreeBuild }: HomeProps) {
+export default function Home({ completed, player, onClasses, onFreeBuild, onLogout }: HomeProps) {
   const doneCount = PATH.filter((p) => completed.includes(p.id)).length
 
   return (
     <div className="h-screen overflow-y-auto bg-sky-100 px-6 py-8">
+      {/* who is playing */}
+      <div className="mx-auto mb-2 flex max-w-4xl items-center justify-end gap-2">
+        {player ? (
+          <>
+            <span className="flex items-center gap-2 rounded-full border-4 border-white bg-white/80 py-1 pl-1 pr-4 shadow">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-100 text-2xl">{player.avatar}</span>
+              <span className="font-extrabold text-slate-700">{player.username}</span>
+            </span>
+            <button onClick={onLogout} className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
+              🚪 Log out
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="rounded-full bg-amber-100 px-4 py-2 text-sm font-extrabold text-amber-800">🎒 Guest: your stars won't be saved</span>
+            <button onClick={onLogout} className="rounded-full bg-green-500 px-4 py-2 font-extrabold text-white shadow hover:bg-green-400">
+              💾 Log in to save
+            </button>
+          </>
+        )}
+      </div>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
         <h1 className="text-5xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
 
         <div className="mt-6 flex items-end gap-2">
           <Mascot happy={doneCount === PATH.length} />
           <p className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
-            Hi! Want to learn in Classes, or invent your own circuit in Free Build?
+            {player ? `Hi ${player.username}! ` : 'Hi! '}Want to learn in Classes, or invent your own circuit in Free Build?
           </p>
         </div>
 

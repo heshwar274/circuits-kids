@@ -5,6 +5,7 @@ import { EMPTY_PROGRAM } from './program'
 import type { Program } from './program'
 
 import { EMPTY_SKETCH } from './arduino/empty'
+import { savedCode } from './progress'
 export { EMPTY_SKETCH }
 
 export type PartType =
@@ -480,7 +481,8 @@ export const useCircuit = create<CircuitState>((set) => ({
             // typed-code missions start with their own code; block missions start in Blocks; Free Build starts typing
             ...(() => {
               const m = PATH[index]?.kind === 'mission' ? PATH[index].mission : null
-              return { code: m?.code ?? EMPTY_SKETCH, lang: !m || m.code !== undefined ? ('code' as const) : ('blocks' as const) }
+              const saved = savedCode(PATH[index]?.id ?? 'free') // the player's own code from last time
+              return { code: saved ?? m?.code ?? EMPTY_SKETCH, lang: !m || m.code !== undefined ? ('code' as const) : ('blocks' as const) }
             })(),
             meterOn: false,
             probes: [],
