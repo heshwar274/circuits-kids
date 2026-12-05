@@ -7,10 +7,11 @@ type LEDProps = {
   color?: LedColor
   brightness?: number // 0 = off, 1 = full
   burnt?: boolean
+  rotation?: number // the part's rotation, so labels can stay upright
 }
 
 // A cartoon LED. Long leg = anode (+), short leg = cathode (−).
-export default function LED({ x, y, color = 'red', brightness = 0, burnt = false }: LEDProps) {
+export default function LED({ x, y, color = 'red', brightness = 0, burnt = false, rotation = 0 }: LEDProps) {
   const c = LED_COLORS[color]
   const on = brightness > 0 && !burnt
   const dome = 'M8 62 V34 A22 22 0 0 1 52 34 V62 Z'
@@ -90,7 +91,18 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
         ))}
 
       {/* + label near the long leg */}
-      <text x="8" y="100" fontSize="16" fontWeight="bold" fill="#dc2626" textAnchor="middle">+</text>
+      <text
+        x="8"
+        y="94"
+        fontSize="16"
+        fontWeight="bold"
+        fill="#dc2626"
+        textAnchor="middle"
+        dominantBaseline="central"
+        transform={rotation ? `rotate(${-rotation} 8 94)` : undefined}
+      >
+        +
+      </text>
 
       {/* terminals */}
       <circle cx="20" cy="135" r="7" fill="white" stroke="#dc2626" strokeWidth="3" />

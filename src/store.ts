@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { PATH } from './path'
 
 export type PartType = 'battery' | 'led' | 'resistor'
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
@@ -11,6 +12,7 @@ export type Part = {
   color?: LedColor // LEDs
   ohms?: number // resistors
   volts?: number // batteries
+  rotation?: number // degrees, clockwise (0, 90, 180, 270)
 }
 
 export type TerminalName = 'pos' | 'neg' | 'anode' | 'cathode' | 'a' | 'b'
@@ -39,7 +41,7 @@ export const RESISTOR_VALUES = [100, 220, 330, 470, 1000, 2200, 4700, 10000]
 export const BATTERY_VOLTS = [3, 6, 9]
 
 export const formatOhms = (ohms: number) =>
-  ohms >= 1000 ? `${ohms / 1000}kΩ` : `${ohms}Ω`
+  ohms >= 1000 ? `${Number((ohms / 1000).toFixed(2))}kΩ` : `${Math.round(ohms)}Ω`
 
 // Where each terminal sits, relative to the part's top-left corner.
 export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: number }[]> = {
@@ -64,9 +66,34 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   resistor: { x: 340, y: 120 },
 }
 
+// Size of each part's box (before rotating).
+export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
+  battery: { w: 200, h: 60 },
+  led: { w: 60, h: 145 },
+  resistor: { w: 100, h: 62 },
+}
+
+// Where a terminal is on the board. Parts rotate around their centre,
+// so the terminal turns with them.
 export function terminalPoint(part: Part, term: TerminalName) {
   const t = TERMINALS[part.type].find((t) => t.name === term)!
-  return { x: part.x + t.dx, y: part.y + t.dy }
+  const { w, h } = PART_SIZES[part.type]
+  const a = ((part.rotation ?? 0) * Math.PI) / 180
+  const dx = t.dx - w / 2
+  const dy = t.dy - h / 2
+  return {
+    x: part.x + w / 2 + dx * Math.cos(a) - dy * Math.sin(a),
+    y: part.y + h / 2 + dx * Math.sin(a) + dy * Math.cos(a),
+  }
+}
+
+// The box a part takes up on the board after rotating (a quarter turn swaps width and height).
+export function partBox(part: Part) {
+  const { w, h } = PART_SIZES[part.type]
+  const sideways = Math.round(((part.rotation ?? 0) % 360) / 90) % 2 === 1
+  const bw = sideways ? h : w
+  const bh = sideways ? w : h
+  return { x: part.x + w / 2 - bw / 2, y: part.y + h / 2 - bh / 2, w: bw, h: bh }
 }
 
 type CircuitState = {
@@ -77,10 +104,12 @@ type CircuitState = {
   nextId: number
   selected: Selection | null
 
-  screen: 'menu' | 'play'
-  mission: number // index of the mission, or -1 for Free Build
-  completed: number[] // missions the kid has finished
-  showLesson: boolean
+  screen: 'menu' | 'play' | 'lesson'
+  step: number // where we are on the learning path (PATH), or -1 for Free Build
+  completed: string[] // ids of path items the kid has finished
+  showLesson: boolean // the lesson after a mission is open
+  missionLatched: boolean // this mission's steps were all done once: it stays complete while exploring
+  completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
 
   addPart: (type: PartType) => void
   movePart: (id: number, x: number, y: number) => void
@@ -91,7 +120,10 @@ type CircuitState = {
   select: (selection: Selection | null) => void
   setRunning: (running: boolean) => void
 
-  startMission: (index: number) => void
+  startStep: (index: number) => void
+  completeStep: (id: string) => void
+  latchMission: () => void
+  setCompletePopup: (popup: 'waiting' | 'open' | 'closed') => void
   exitToMenu: () => void
   openLesson: () => void
 }
@@ -105,9 +137,11 @@ export const useCircuit = create<CircuitState>((set) => ({
   selected: null,
 
   screen: 'menu',
-  mission: 0,
+  step: 0,
   completed: [],
   showLesson: false,
+  missionLatched: false,
+  completePopup: 'waiting',
 
   addPart: (type) =>
     set((state) => {
@@ -121,7 +155,11 @@ export const useCircuit = create<CircuitState>((set) => ({
         y: base.y + offset,
       }
       if (type === 'led') part.color = 'red'
-      if (type === 'resistor') part.ohms = 330
+      if (type === 'resistor') {
+        // some missions only hand out one resistor value
+        const item = PATH[state.step]
+        part.ohms = (item?.kind === 'mission' && item.mission.resistorValues?.[0]) || 330
+      }
       if (type === 'battery') part.volts = 9
       return {
         parts: [...state.parts, part],
@@ -224,29 +262,51 @@ export const useCircuit = create<CircuitState>((set) => ({
 
   setRunning: (running) => set({ running }),
 
-  // start a mission (or Free Build with -1) on a fresh, empty board
-  startMission: (index) =>
-    set({
-      screen: 'play',
-      mission: index,
-      showLesson: false,
-      parts: [],
-      wires: [],
-      history: [],
-      nextId: 1,
-      selected: null,
-      running: false,
+  // open a path item: a lesson to read, or a mission (or Free Build with -1) on a fresh board
+  startStep: (index) =>
+    set(
+      PATH[index]?.kind === 'lesson'
+        ? { screen: 'lesson', step: index, showLesson: false, running: false, selected: null }
+        : {
+            screen: 'play',
+            step: index,
+            showLesson: false,
+            missionLatched: false,
+            completePopup: 'waiting',
+            parts: [],
+            wires: [],
+            history: [],
+            nextId: 1,
+            selected: null,
+            running: false,
+          }
+    ),
+
+  completeStep: (id) =>
+    set((state) => (state.completed.includes(id) ? {} : { completed: [...state.completed, id] })),
+
+  // all steps done: remember it for this mission, and give it its star
+  latchMission: () =>
+    set((state) => {
+      const id = PATH[state.step]?.id
+      return {
+        missionLatched: true,
+        completed: !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
+      }
     }),
+
+  setCompletePopup: (popup) => set({ completePopup: popup }),
 
   exitToMenu: () => set({ screen: 'menu', showLesson: false, running: false, selected: null }),
 
   // opens the animated lesson and records the mission as finished
   openLesson: () =>
-    set((state) => ({
-      showLesson: true,
-      running: false,
-      completed: state.completed.includes(state.mission)
-        ? state.completed
-        : [...state.completed, state.mission],
-    })),
+    set((state) => {
+      const id = PATH[state.step]?.id
+      return {
+        showLesson: true,
+        running: false,
+        completed: !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
+      }
+    }),
 }))

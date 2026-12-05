@@ -1,11 +1,13 @@
 type MascotProps = {
   happy?: boolean
+  talking?: boolean // mouth moves while Volt is speaking
+  small?: boolean // shrunk to a little icon
 }
 
 // Volt, our little robot helper.
-export default function Mascot({ happy = false }: MascotProps) {
+export default function Mascot({ happy = false, talking = false, small = false }: MascotProps) {
   return (
-    <svg viewBox="0 0 100 120" className={`h-28 w-24 ${happy ? 'animate-bounce' : ''}`}>
+    <svg viewBox="0 0 100 120" className={`${small ? 'h-14 w-12' : 'h-28 w-24'} ${happy ? 'animate-bounce' : ''}`}>
       {/* antenna */}
       <line x1="50" y1="10" x2="50" y2="24" stroke="#1f2937" strokeWidth="4" strokeLinecap="round" />
       <circle cx="50" cy="9" r="6" fill="#fde047" stroke="#1f2937" strokeWidth="3" />
@@ -20,7 +22,11 @@ export default function Mascot({ happy = false }: MascotProps) {
       <circle cx="65" cy="46" r="4" fill="#1f2937" />
 
       {/* mouth */}
-      {happy ? (
+      {talking ? (
+        <ellipse cx="50" cy="61" rx="9" ry="4" fill="#1f2937">
+          <animate attributeName="ry" values="2;6;3;7;2" dur="0.6s" repeatCount="indefinite" />
+        </ellipse>
+      ) : happy ? (
         <path d="M36 58 Q50 72 64 58" fill="none" stroke="#1f2937" strokeWidth="4" strokeLinecap="round" />
       ) : (
         <path d="M40 60 Q50 66 60 60" fill="none" stroke="#1f2937" strokeWidth="4" strokeLinecap="round" />

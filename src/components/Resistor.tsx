@@ -4,6 +4,7 @@ type ResistorProps = {
   x: number
   y: number
   ohms?: number
+  rotation?: number // the part's rotation, so the label can stay upright
 }
 
 // the real resistor colour code: 0-9
@@ -21,11 +22,22 @@ const BAND = [
 ]
 
 // A cartoon resistor. The colour bands match its value, like a real one.
-export default function Resistor({ x, y, ohms = 330 }: ResistorProps) {
+export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorProps) {
   const s = String(ohms)
   const first = BAND[Number(s[0])]
   const second = BAND[Number(s[1])]
   const multiplier = BAND[Math.min(9, Math.max(0, s.length - 2))]
+
+  // Keep the value label just below the resistor on screen when it lies flat,
+  // and just to its right when it stands up, whichever way it is turned.
+  const quarter = ((Math.round(rotation / 90) % 4) + 4) % 4
+  const offset = quarter % 2 === 0 ? { x: 0, y: 30 } : { x: 22, y: 0 }
+  const a = (rotation * Math.PI) / 180
+  const label = {
+    x: 50 + offset.x * Math.cos(a) + offset.y * Math.sin(a),
+    y: 20 - offset.x * Math.sin(a) + offset.y * Math.cos(a),
+    anchor: (quarter % 2 === 0 ? 'middle' : 'start') as 'middle' | 'start',
+  }
 
   return (
     <g transform={`translate(${x}, ${y})`}>
@@ -46,7 +58,19 @@ export default function Resistor({ x, y, ohms = 330 }: ResistorProps) {
       <rect x="28" y="9" width="44" height="5" rx="2.5" fill="white" opacity="0.4" />
 
       {/* value label */}
-      <text x="50" y="56" fontSize="15" fontWeight="bold" fill="#365314" textAnchor="middle">
+      <text
+        x={label.x}
+        y={label.y}
+        fontSize="15"
+        fontWeight="bold"
+        fill="#365314"
+        stroke="white"
+        strokeWidth="3"
+        paintOrder="stroke"
+        textAnchor={label.anchor}
+        dominantBaseline="central"
+        transform={rotation ? `rotate(${-rotation} ${label.x} ${label.y})` : undefined}
+      >
         {formatOhms(ohms)}
       </text>
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Battery from './components/Battery'
 import LED from './components/LED'
 import Resistor from './components/Resistor'
@@ -8,6 +8,8 @@ import {
   useCircuit,
   TERMINALS,
   terminalPoint,
+  partBox,
+  PART_SIZES,
   LED_COLORS,
   RESISTOR_VALUES,
   BATTERY_VOLTS,
@@ -15,7 +17,7 @@ import {
 } from './store'
 import type { PartType, TerminalRef, LedColor } from './store'
 import { simulate, MAX_SAFE_CURRENT } from './sim'
-import { MISSIONS } from './missions'
+import { PATH, nextLabel } from './path'
 import type { Mission, Status } from './missions'
 
 const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string }[] = [
@@ -25,11 +27,7 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string }[
 ]
 
 // size of the grab box (and selection outline) for each part
-const SIZES: Record<PartType, { w: number; h: number }> = {
-  battery: { w: 200, h: 60 },
-  led: { w: 60, h: 145 },
-  resistor: { w: 100, h: 62 },
-}
+const SIZES = PART_SIZES
 
 const LED_COLOR_LIST = Object.keys(LED_COLORS) as LedColor[]
 const SNAP_DISTANCE = 24
@@ -51,12 +49,105 @@ const chipClass = (active: boolean) =>
       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
   }`
 
+// ---------- keeping parts out from under the floating boxes ----------
+type Rect = { x: number; y: number; w: number; h: number }
+
+const overlapArea = (a: Rect, b: Rect) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+
+const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 })
+
+// the free spot closest to the middle of the board (not under a box, not on another part)
+function freeSpot(size: { w: number; h: number }, W: number, H: number, zones: Rect[], others: Rect[]) {
+  const cx = W / 2 - size.w / 2
+  const cy = H / 2 - size.h / 2
+  for (const avoidParts of [true, false]) {
+    let best: { x: number; y: number } | null = null
+    let bestD = Infinity
+    for (let y = 10; y + size.h <= H - 10; y += 20) {
+      for (let x = 10; x + size.w <= W - 10; x += 20) {
+        const r = { x, y, w: size.w, h: size.h }
+        if (zones.some((z) => overlapArea(r, z) > 0)) continue
+        if (avoidParts && others.some((o) => overlapArea(grow(r, 14), o) > 0)) continue
+        const d = (x - cx) ** 2 + (y - cy) ** 2
+        if (d < bestD) {
+          bestD = d
+          best = { x, y }
+        }
+      }
+    }
+    if (best) return best
+  }
+  return { x: Math.max(10, cx), y: Math.max(10, cy) }
+}
+
+// slide a part smoothly to a new spot (its wires follow along)
+const gliding = new Set<number>()
+function glide(id: number, x0: number, y0: number, x1: number, y1: number) {
+  gliding.add(id)
+  const start = performance.now()
+  const frame = (t: number) => {
+    const k = Math.min(1, (t - start) / 450)
+    const e = 1 - (1 - k) ** 3
+    useCircuit.getState().movePart(id, x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)
+    if (k < 1) requestAnimationFrame(frame)
+    else gliding.delete(id)
+  }
+  requestAnimationFrame(frame)
+}
+
+// turn a part a quarter turn clockwise, smoothly (its wires follow the terminals)
+const spinning = new Set<number>()
+function spin(id: number, onDone?: () => void) {
+  const part = useCircuit.getState().parts.find((p) => p.id === id)
+  if (!part || spinning.has(id)) return
+  spinning.add(id)
+  const from = part.rotation ?? 0
+  const start = performance.now()
+  const frame = (t: number) => {
+    const k = Math.min(1, (t - start) / 220)
+    const e = 1 - (1 - k) ** 3
+    useCircuit.getState().updatePart(id, { rotation: k < 1 ? from + 90 * e : (from + 90) % 360 })
+    if (k < 1) requestAnimationFrame(frame)
+    else {
+      spinning.delete(id)
+      onDone?.()
+    }
+  }
+  requestAnimationFrame(frame)
+}
+
+// little twinkling stars around a glowing LED
+function Sparkles({ x, y }: { x: number; y: number }) {
+  const spots = [
+    [-36, -30],
+    [38, -22],
+    [-32, 32],
+    [36, 36],
+  ]
+  return (
+    <g pointerEvents="none">
+      {spots.map(([dx, dy], i) => (
+        <text key={i} x={x + dx} y={y + dy} fontSize="15" textAnchor="middle" fill="#fde047">
+          ✦
+          <animate attributeName="opacity" values="0;1;0" dur="1.6s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
+        </text>
+      ))}
+    </g>
+  )
+}
+
+// a round icon button for the top bar
+const roundButton =
+  'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-lg shadow hover:bg-slate-100'
+
 export default function Playground() {
   const parts = useCircuit((s) => s.parts)
   const wires = useCircuit((s) => s.wires)
   const historyCount = useCircuit((s) => s.history.length)
   const running = useCircuit((s) => s.running)
-  const mission = useCircuit((s) => s.mission)
+  const step = useCircuit((s) => s.step)
   const completed = useCircuit((s) => s.completed)
   const showLesson = useCircuit((s) => s.showLesson)
   const selected = useCircuit((s) => s.selected)
@@ -69,7 +160,11 @@ export default function Playground() {
   const select = useCircuit((s) => s.select)
   const setRunning = useCircuit((s) => s.setRunning)
   const openLesson = useCircuit((s) => s.openLesson)
-  const startMission = useCircuit((s) => s.startMission)
+  const latched = useCircuit((s) => s.missionLatched)
+  const latchMission = useCircuit((s) => s.latchMission)
+  const popup = useCircuit((s) => s.completePopup)
+  const setPopup = useCircuit((s) => s.setCompletePopup)
+  const startStep = useCircuit((s) => s.startStep)
   const exitToMenu = useCircuit((s) => s.exitToMenu)
 
   const svgRef = useRef<SVGSVGElement>(null)
@@ -79,11 +174,12 @@ export default function Playground() {
   const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number } | null>(null)
 
   // ---------- which mission are we on? (-1 = free build) ----------
-  const current: Mission | undefined = MISSIONS[mission]
+  const item = PATH[step]
+  const current: Mission | undefined = item?.kind === 'mission' ? item.mission : undefined
   const sandbox = !current
   const requireResistor = current ? current.requireResistor : true
   const shelf = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
-  const nextMissionIndex = MISSIONS.findIndex((_, i) => !completed.includes(i))
+  const nextStepIndex = PATH.findIndex((p) => !completed.includes(p.id))
 
   // ---------- Delete key removes the selected part or wire ----------
   useEffect(() => {
@@ -120,24 +216,57 @@ export default function Playground() {
     softGlow: anyLit && maxBrightness <= 0.5,
     nonRedLed: leds.some((p) => (p.color ?? 'red') !== 'red'),
     litNonRed: leds.some((p) => running && sim.lit.has(p.id) && (p.color ?? 'red') !== 'red'),
+    resistorCount: parts.filter((p) => p.type === 'resistor').length,
+    totalOhms: sim.info?.ohms ?? 0,
+    series: sim.info?.layout === 'series',
+    parallel: sim.info?.layout === 'parallel',
   }
 
-  const steps = current ? current.steps.map((s) => ({ ...s, done: s.check(status) })) : []
-  const doneCount = steps.filter((s) => s.done).length
-  const missionDone = steps.length > 0 && doneCount === steps.length
+  // ---------- finishing a mission ----------
+  // Once every step is done the mission stays complete ("latched", kept in the store),
+  // even if the kid takes the circuit apart while exploring. The lesson only opens when they ask.
+  const [ideaIndex, setIdeaIndex] = useState(0) // which "try this!" idea Volt is showing
 
-  // when a mission is finished, wait a moment, then show the animated lesson
+  const steps = current ? current.steps.map((s) => ({ ...s, done: latched || s.check(status) })) : []
+  const doneCount = steps.filter((s) => s.done).length
+  const allStepsDone = steps.length > 0 && doneCount === steps.length
+  const missionDone = latched
+
   useEffect(() => {
-    if (!missionDone || showLesson) return
-    const timer = setTimeout(openLesson, 2000)
+    if (!allStepsDone || latched) return
+    const timer = setTimeout(latchMission, 500)
     return () => clearTimeout(timer)
-  }, [missionDone, showLesson, openLesson])
+  }, [allStepsDone, latched, latchMission])
+
+  // give them a few seconds to enjoy it before asking what next
+  useEffect(() => {
+    if (!latched || popup !== 'waiting') return
+    const timer = setTimeout(() => setPopup('open'), 3000)
+    return () => clearTimeout(timer)
+  }, [latched, popup, setPopup])
+
+  const watchLesson = () => {
+    setPopup('closed')
+    openLesson()
+  }
+  const keepExploring = () => {
+    setPopup('closed')
+    setIdeaIndex(0)
+  }
+  const ideas = current?.explore ?? []
+  const exploring = missionDone && popup === 'closed'
 
   // ---------- Volt's messages ----------
   let message = 'Free Build! Add parts, tap them to change them, and press Start. Invent anything!'
   if (current) {
     const next = steps.find((s) => !s.done)
     message = next ? next.hint : 'Yay! Mission complete! 🎉'
+  }
+  if (exploring) {
+    message =
+      ideas.length === 0
+        ? 'Play as long as you like! Change things and see what happens.'
+        : `💡 Try this: ${ideas[ideaIndex % ideas.length]}`
   }
   if (sim.shorted)
     message =
@@ -154,12 +283,23 @@ export default function Playground() {
     message =
       'POP! Too much electricity burnt the LED! Press Stop, then use a bigger resistor (or add one) to protect it.'
   if (sandbox && anyLit) message = 'Your circuit works! 💡 What will you invent next?'
-  if (missionDone && !anyBurnt) message = 'Yay! Mission complete! 🎉'
+  if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
 
   // ---------- Ohm's law card ----------
   const info = sim.info
   const push = info ? Math.max(0, info.volts - info.ledDrop) : 0
   const showOhm = requireResistor && running && info !== null
+  // how the total resistance was worked out, e.g. "330Ω + 330Ω = 660Ω"
+  const resistanceLine = (() => {
+    if (!info) return ''
+    if (info.ohms === 0) return 'R = 0 Ω (no resistor!)'
+    const values = info.resistorOhms.map(formatOhms)
+    if (info.layout === 'series') return `R = ${values.join(' + ')} = ${formatOhms(info.ohms)}`
+    if (info.layout === 'parallel') return `R = ${values.join(' ∥ ')} = ${formatOhms(info.ohms)}`
+    if (info.layout === 'mixed') return `R total = ${formatOhms(info.ohms)}`
+    return `R = ${formatOhms(info.ohms)}`
+  })()
+  const resistorChoices = current?.resistorValues ?? RESISTOR_VALUES
 
   // ---------- helpers ----------
   const boardPoint = (e: React.PointerEvent) => {
@@ -216,7 +356,9 @@ export default function Playground() {
   }
 
   const stopDrag = () => {
+    const id = drag.current?.id
     drag.current = null
+    if (id !== undefined) setTimeout(() => relocate(id), 30)
   }
 
   // ---------- dragging wires ----------
@@ -244,84 +386,242 @@ export default function Playground() {
 
   const nearTarget = pending ? nearestTerminal(pending.x, pending.y, pending.from.partId) : null
 
+  // ---------- look & layout: theme, full screen, Volt, step list ----------
+  const [night, setNight] = useState(() => localStorage.getItem('board-theme') !== 'day')
+  const [focus, setFocus] = useState(false) // full screen: hide the top bar
+  const [voltMin, setVoltMin] = useState(false) // Volt shrunk to a small icon
+  const [showSteps, setShowSteps] = useState(false)
+  const nextStepLabel = steps.find((s) => !s.done)?.label
+
+  const toggleTheme = () => {
+    localStorage.setItem('board-theme', night ? 'day' : 'night')
+    setNight(!night)
+  }
+
+  const toggleFocus = () => {
+    const next = !focus
+    setFocus(next)
+    if (next) document.documentElement.requestFullscreen?.().catch(() => {})
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }
+
+  // pressing Esc leaves the browser's full screen: show the top bar again
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFocus(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  // ---------- slide parts out from under Volt and the info boxes ----------
+  const voltRef = useRef<HTMLDivElement>(null)
+  const ohmRef = useRef<HTMLDivElement>(null)
+  const inspectorRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLDivElement>(null)
+
+  const relocate = useCallback((onlyId?: number) => {
+    const svg = svgRef.current
+    if (!svg) return
+    const board = svg.getBoundingClientRect()
+    const zones: Rect[] = []
+    for (const ref of [voltRef, ohmRef, inspectorRef, pillRef]) {
+      if (!ref.current) continue
+      const b = ref.current.getBoundingClientRect()
+      zones.push(grow({ x: b.left - board.left, y: b.top - board.top, w: b.width, h: b.height }, 8))
+    }
+    const all = useCircuit.getState().parts
+    const placed = new Map<number, Rect>(all.map((p) => [p.id, partBox(p)]))
+
+    for (const p of all) {
+      if (onlyId !== undefined && p.id !== onlyId) continue
+      if (gliding.has(p.id) || spinning.has(p.id) || drag.current?.id === p.id) continue
+      const r = placed.get(p.id)!
+      // only move it if a box hides a real chunk of it
+      if (!zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h)) continue
+      const others = [...placed].filter(([id]) => id !== p.id).map(([, rect]) => rect)
+      const spot = freeSpot({ w: r.w, h: r.h }, board.width, board.height, zones, others)
+      placed.set(p.id, { ...r, x: spot.x, y: spot.y })
+      glide(p.id, p.x, p.y, p.x + spot.x - r.x, p.y + spot.y - r.y)
+    }
+  }, [])
+
+  // when Volt's message, the Ohm card or the layout changes, check again
+  useEffect(() => {
+    const timer = setTimeout(() => relocate(), 350)
+    return () => clearTimeout(timer)
+  }, [message, running, voltMin, focus, relocate])
+
+  useEffect(() => {
+    const onResize = () => relocate()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [relocate])
+
+  // rotate a part a quarter turn, then make sure no box hides it
+  const rotate = (id: number) => spin(id, () => relocate(id))
+
+  // R rotates the selected part
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'r' && e.key !== 'R') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const sel = useCircuit.getState().selected
+      if (sel?.kind === 'part' && !useCircuit.getState().showLesson) spin(sel.id, () => relocate(sel.id))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [relocate])
+
+  // add a part from the shelf, then make sure no box hides it
+  const add = (type: PartType) => {
+    addPart(type)
+    setTimeout(() => relocate(), 80)
+  }
+
   // ---------- the selected thing, for the inspector panel ----------
   const selPart = selected?.kind === 'part' ? parts.find((p) => p.id === selected.id) : undefined
 
-  return (
-    <div className="flex h-screen flex-col bg-sky-100">
-      {/* top: exit, logo, mission card */}
-      <header className="flex items-center gap-4 px-5 py-3">
-        <button
-          onClick={exitToMenu}
-          className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100"
-        >
-          🏠 Exit
-        </button>
-        <h1 className="text-2xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
+  // where the ↻ button sits: just outside the selected part's top-right corner
+  const selBox = selPart ? partBox(selPart) : null
+  const rotateAt = selBox ? { x: selBox.x + selBox.w + 10, y: selBox.y - 10 } : null
 
-        <div className="ml-auto w-full max-w-2xl rounded-3xl border-4 border-yellow-300 bg-yellow-50 px-5 py-3 shadow">
-          {current ? (
-            <>
-              <p className="text-lg font-extrabold text-amber-700">
-                ⭐ Mission {mission + 1}: {current.title}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-slate-600">
-                {steps.map((s) => (
-                  <span key={s.label}>
-                    {s.done ? '✅' : '⬜'} {s.label}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-2 h-3 overflow-hidden rounded-full bg-yellow-200">
-                <div
-                  className="h-full rounded-full bg-green-400 transition-all duration-500"
-                  style={{ width: `${(doneCount / steps.length) * 100}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-lg font-extrabold text-amber-700">
-                🎨 Free Build: make any circuit you like!
-              </p>
-              {nextMissionIndex !== -1 && (
+  // night board: a light halo so dark outlines still stand out; bright board: a soft shadow
+  const partFilter = night
+    ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.9)) drop-shadow(0 0 8px rgba(129,140,248,0.35))'
+    : 'drop-shadow(0 4px 4px rgba(15,23,42,0.18))'
+
+  return (
+    <div className={`flex h-screen flex-col ${night ? 'bg-[#0b1026]' : 'bg-gradient-to-b from-sky-100 to-indigo-100'}`}>
+      {/* top bar: exit, compact mission card, theme + full screen */}
+      {!focus && (
+        <header className="flex items-center gap-3 px-3 py-2">
+          <button
+            onClick={exitToMenu}
+            className="shrink-0 rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100"
+          >
+            🏠 Exit
+          </button>
+          <h1 className={`hidden shrink-0 text-xl font-extrabold xl:block ${night ? 'text-sky-200' : 'text-sky-700'}`}>
+            Circuit Kids ⚡
+          </h1>
+
+          <div className="relative mx-auto flex min-w-0 max-w-3xl flex-1 items-center gap-3 rounded-2xl border-4 border-yellow-300 bg-yellow-50 px-4 py-1.5 shadow">
+            {current ? (
+              <>
                 <button
-                  onClick={() => startMission(nextMissionIndex)}
-                  className="shrink-0 rounded-full bg-green-500 px-4 py-2 font-extrabold text-white shadow hover:bg-green-400"
+                  onClick={() => setShowSteps(!showSteps)}
+                  title="Show all the steps"
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
-                  Next mission ➜
+                  <span className="truncate font-extrabold text-amber-700">
+                    ⭐ {step + 1}. {current.title}
+                  </span>
+                  <span className="hidden min-w-0 truncate text-sm font-bold text-slate-500 lg:inline">
+                    {missionDone ? '🎉 Mission complete!' : nextStepLabel ? `Next: ${nextStepLabel}` : ''}
+                  </span>
+                  <span className="ml-auto h-2.5 w-20 shrink-0 overflow-hidden rounded-full bg-yellow-200">
+                    <span
+                      className="block h-full rounded-full bg-green-400 transition-all duration-500"
+                      style={{ width: `${(doneCount / steps.length) * 100}%` }}
+                    />
+                  </span>
+                  <span className="shrink-0 text-sm font-extrabold text-slate-500">
+                    {doneCount}/{steps.length} {showSteps ? '▲' : '▼'}
+                  </span>
                 </button>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
+                {missionDone && (
+                  <button
+                    onClick={watchLesson}
+                    className="shrink-0 rounded-full bg-green-500 px-4 py-1.5 font-extrabold text-white shadow hover:bg-green-400"
+                  >
+                    🎓 Lesson & next ➜
+                  </button>
+                )}
+                {showSteps && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-2 rounded-2xl border-4 border-yellow-300 bg-yellow-50 p-3 shadow-xl">
+                    {steps.map((s, i) => (
+                      <p key={s.label} className="py-0.5 font-bold text-slate-700">
+                        {s.done ? '✅' : '⬜'} {i + 1}. {s.label}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="flex-1 truncate font-extrabold text-amber-700">🎨 Free Build: make any circuit you like!</p>
+                {nextStepIndex !== -1 && (
+                  <button
+                    onClick={() => startStep(nextStepIndex)}
+                    className="shrink-0 rounded-full bg-green-500 px-4 py-1.5 font-extrabold text-white shadow hover:bg-green-400"
+                  >
+                    {nextLabel(nextStepIndex)}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <button onClick={toggleTheme} title={night ? 'Bright board' : 'Night board'} className={roundButton}>
+            {night ? '☀️' : '🌙'}
+          </button>
+          <button onClick={toggleFocus} title="Full screen: more room to build" className={roundButton}>
+            ⛶
+          </button>
+        </header>
+      )}
 
       {/* the playground board */}
-      <main className="relative mx-4 min-h-0 flex-1 overflow-hidden rounded-3xl border-4 border-sky-300 bg-white">
+      <main
+        className={`relative mx-3 min-h-0 flex-1 overflow-hidden rounded-3xl border-4 shadow-inner ${
+          night ? 'border-indigo-400/40' : 'border-sky-300'
+        } ${focus ? 'mt-3' : ''}`}
+      >
         <svg
           ref={svgRef}
           className="absolute inset-0 block h-full w-full"
           style={{ touchAction: 'none' }}
         >
           <defs>
+            <radialGradient id="board-bg" cx="50%" cy="40%" r="75%">
+              <stop offset="0%" stopColor={night ? '#1d2a5c' : '#ffffff'} />
+              <stop offset="100%" stopColor={night ? '#0b1026' : '#e0f2fe'} />
+            </radialGradient>
             <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e0f2fe" strokeWidth="1.5" />
+              <circle cx="12" cy="12" r="1.6" fill={night ? '#3a4888' : '#bae6fd'} />
             </pattern>
+            <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
           </defs>
+          <rect width="100%" height="100%" fill="url(#board-bg)" />
           {/* clicking the empty board un-selects */}
-          <rect width="100%" height="100%" fill="url(#grid)" onPointerDown={() => select(null)} />
+          <rect
+            width="100%"
+            height="100%"
+            fill="url(#grid)"
+            onPointerDown={() => {
+              select(null)
+              setShowSteps(false)
+            }}
+          />
 
           {/* parts */}
           {parts.map((p) => (
             <g
               key={p.id}
-              style={{ cursor: 'grab' }}
+              style={{ cursor: 'grab', filter: partFilter }}
               onPointerDown={(e) => startDrag(e, p.id, p.x, p.y)}
               onPointerMove={onMove}
               onPointerUp={stopDrag}
               onPointerCancel={stopDrag}
             >
+              <g
+                transform={`rotate(${p.rotation ?? 0} ${p.x + SIZES[p.type].w / 2} ${p.y + SIZES[p.type].h / 2})`}
+              >
               {/* selection outline */}
               {selected?.kind === 'part' && selected.id === p.id && (
                 <rect
@@ -346,8 +646,8 @@ export default function Playground() {
                 height={SIZES[p.type].h}
                 fill="transparent"
               />
-              {p.type === 'battery' && <Battery x={p.x} y={p.y} volts={p.volts} />}
-              {p.type === 'resistor' && <Resistor x={p.x} y={p.y} ohms={p.ohms} />}
+              {p.type === 'battery' && <Battery x={p.x} y={p.y} volts={p.volts} rotation={p.rotation ?? 0} />}
+              {p.type === 'resistor' && <Resistor x={p.x} y={p.y} ohms={p.ohms} rotation={p.rotation ?? 0} />}
               {p.type === 'led' && (
                 <LED
                   x={p.x}
@@ -355,8 +655,11 @@ export default function Playground() {
                   color={p.color}
                   brightness={brightnessOf(p.id)}
                   burnt={isBurnt(p.id)}
+                  rotation={p.rotation ?? 0}
                 />
               )}
+              {p.type === 'led' && brightnessOf(p.id) > 0 && <Sparkles x={p.x + 30} y={p.y + 38} />}
+              </g>
             </g>
           ))}
 
@@ -379,10 +682,22 @@ export default function Playground() {
                     style={{ pointerEvents: 'none' }}
                   />
                 )}
+                {anyLit && (
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="#fde047"
+                    strokeWidth="16"
+                    strokeLinecap="round"
+                    opacity={night ? 0.35 : 0.25}
+                    filter="url(#soft-glow)"
+                    style={{ pointerEvents: 'none' }}
+                  />
+                )}
                 <path
                   d={d}
                   fill="none"
-                  stroke="#1f2937"
+                  stroke={night ? '#cbd5e1' : '#1f2937'}
                   strokeWidth="9"
                   strokeLinecap="round"
                   style={{ pointerEvents: 'none' }}
@@ -448,6 +763,23 @@ export default function Playground() {
             />
           )}
 
+          {/* rotate button at the top-right corner of the selected part */}
+          {selPart && rotateAt && (
+            <g
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                rotate(selPart.id)
+              }}
+            >
+              <title>Rotate (or press R)</title>
+              <circle cx={rotateAt.x} cy={rotateAt.y} r="16" fill="white" stroke="#3b82f6" strokeWidth="3" />
+              <text x={rotateAt.x} y={rotateAt.y + 7} fontSize="20" fontWeight="bold" textAnchor="middle" fill="#2563eb">
+                ↻
+              </text>
+            </g>
+          )}
+
           {/* terminal hot-spots, on top of everything so they are easy to grab */}
           {parts.map((p) =>
             TERMINALS[p.type].map((t) => {
@@ -476,14 +808,43 @@ export default function Playground() {
         </svg>
 
         {/* Ohm's law card (top-left while the circuit runs) */}
+        {/* full screen: a small mission pill instead of the top bar */}
+        {focus && (
+          <div
+            ref={pillRef}
+            className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border-4 border-yellow-300 bg-yellow-50 px-4 py-1 shadow-lg"
+          >
+            <span className="whitespace-nowrap text-sm font-extrabold text-amber-700">
+              {current ? `⭐ ${current.title} · ${doneCount}/${steps.length}` : '🎨 Free Build'}
+            </span>
+            {missionDone && (
+              <button
+                onClick={watchLesson}
+                className="whitespace-nowrap rounded-full bg-green-500 px-3 py-1 text-sm font-extrabold text-white hover:bg-green-400"
+              >
+                🎓 Lesson & next ➜
+              </button>
+            )}
+            <button onClick={toggleFocus} title="Leave full screen" className="font-extrabold text-slate-500 hover:text-slate-800">
+              ✕
+            </button>
+          </div>
+        )}
+
         {showOhm && info && (
-          <div className="pointer-events-none absolute left-3 top-3 w-64 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-slate-700 shadow">
+          <div ref={ohmRef} className="pointer-events-none absolute left-3 top-3 w-64 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-slate-700 shadow">
             <p className="text-base font-extrabold text-amber-700">⚡ Ohm's law: I = V ÷ R</p>
             <p className="mt-1">
               Battery {info.volts} V − LED {info.ledDrop.toFixed(1)} V
             </p>
             <p>V left = {push.toFixed(1)} V</p>
-            <p>R = {info.ohms > 0 ? formatOhms(info.ohms) : '0 Ω (no resistor!)'}</p>
+            <p>{resistanceLine}</p>
+            {info.layout === 'series' && (
+              <p className="text-xs text-sky-600">➕ in a row (series): resistances add up</p>
+            )}
+            {info.layout === 'parallel' && (
+              <p className="text-xs text-sky-600">➗ side by side (parallel): total gets smaller</p>
+            )}
             <p>I = {formatMilliamps(info.current)}</p>
             <p className="mt-1 text-xs text-slate-500">
               LED safe limit: {MAX_SAFE_CURRENT * 1000} mA
@@ -496,7 +857,7 @@ export default function Playground() {
 
         {/* inspector (top-right) when something is selected */}
         {selected && (
-          <div className="absolute right-3 top-3 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
+          <div ref={inspectorRef} className="absolute right-3 top-3 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
             {selPart?.type === 'led' && (
               <>
                 <p className="font-extrabold text-slate-700">💡 LED colour</p>
@@ -524,7 +885,7 @@ export default function Playground() {
               <>
                 <p className="font-extrabold text-slate-700">〰️ Resistance</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {RESISTOR_VALUES.map((v) => (
+                  {resistorChoices.map((v) => (
                     <button
                       key={v}
                       onClick={() => updatePart(selPart.id, { ohms: v })}
@@ -535,7 +896,9 @@ export default function Playground() {
                   ))}
                 </div>
                 <p className="mt-2 text-xs font-bold text-slate-500">
-                  Bigger resistance = less current = softer glow.
+                  {resistorChoices.length === 1
+                    ? `Only ${formatOhms(resistorChoices[0])} resistors in this mission!`
+                    : 'Bigger resistance = less current = softer glow.'}
                 </p>
               </>
             )}
@@ -564,35 +927,99 @@ export default function Playground() {
               <p className="font-extrabold text-slate-700">🟢 Wire selected</p>
             )}
 
-            <button
-              onClick={removeSelected}
-              className="mt-3 w-full rounded-full bg-rose-100 py-2 font-extrabold text-rose-600 hover:bg-rose-200"
-            >
-              🗑️ Delete (or press Delete key)
-            </button>
+            <div className="mt-3 flex gap-2">
+              {selPart && (
+                <button
+                  onClick={() => rotate(selPart.id)}
+                  title="Rotate (or press R)"
+                  className="flex-1 rounded-full bg-sky-100 py-2 font-extrabold text-sky-700 hover:bg-sky-200"
+                >
+                  ↻ Rotate
+                </button>
+              )}
+              <button
+                onClick={removeSelected}
+                title="Delete (or press the Delete key)"
+                className="flex-1 rounded-full bg-rose-100 py-2 font-extrabold text-rose-600 hover:bg-rose-200"
+              >
+                🗑️ Delete
+              </button>
+            </div>
           </div>
         )}
 
         {/* Volt + speech bubble (pointer-events-none so it never blocks dragging) */}
-        <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2">
-          <Mascot happy={anyLit} />
+        <div ref={voltRef} className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2">
+          <button
+            onClick={() => setVoltMin(!voltMin)}
+            title={voltMin ? 'Show Volt' : 'Hide Volt (click again to bring him back)'}
+            className="pointer-events-auto relative shrink-0 rounded-full transition hover:scale-105"
+          >
+            <Mascot happy={anyLit} small={voltMin} />
+            {voltMin && (
+              <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 text-xs shadow">💬</span>
+            )}
+          </button>
+          {!voltMin && (
           <div className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
+            {exploring && (
+              <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-green-600">
+                🔧 Explore mode · click “Lesson & next ➜” at the top when you're ready
+              </p>
+            )}
             {message}
+            {exploring && ideas.length > 1 && (
+              <button
+                onClick={() => setIdeaIndex(ideaIndex + 1)}
+                className="pointer-events-auto mt-2 block rounded-full bg-amber-100 px-3 py-1 text-sm font-extrabold text-amber-700 hover:bg-amber-200"
+              >
+                💡 Another idea ({(ideaIndex % ideas.length) + 1}/{ideas.length})
+              </button>
+            )}
           </div>
+          )}
         </div>
+
+        {/* mission complete: keep exploring, or watch the lesson? */}
+        {missionDone && popup === 'open' && !showLesson && (
+          <div className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-4">
+            <div className="m-auto flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-6 text-center shadow-2xl">
+              <Mascot happy />
+              <h2 className="mt-2 text-3xl font-extrabold text-sky-700">🎉 Mission complete!</h2>
+              <p className="mt-2 text-lg font-bold text-slate-600">
+                You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?
+                {ideas.length > 0 && ' Volt has some fun experiments for you to try!'}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <button
+                  onClick={keepExploring}
+                  className="rounded-full bg-sky-100 px-5 py-3 font-extrabold text-sky-700 shadow hover:bg-sky-200"
+                >
+                  🔧 Keep exploring
+                </button>
+                <button
+                  onClick={watchLesson}
+                  className="rounded-full bg-green-500 px-5 py-3 font-extrabold text-white shadow hover:bg-green-400"
+                >
+                  🎓 Watch the lesson & continue ➜
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* bottom toy-shelf */}
-      <footer className="flex items-center justify-between gap-4 px-5 py-3">
-        <div className="flex gap-4">
+      <footer className="flex items-center justify-between gap-3 px-3 py-2">
+        <div className="flex gap-3">
           {shelf.map((s) => (
             <button
               key={s.type}
-              onClick={() => addPart(s.type)}
-              className={`flex h-20 w-24 flex-col items-center justify-center rounded-3xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 hover:rotate-2 active:scale-95 ${s.color}`}
+              onClick={() => add(s.type)}
+              className={`flex h-14 items-center gap-2 rounded-2xl border-4 border-white px-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${s.color}`}
             >
-              <span className="text-3xl">{s.emoji}</span>
-              <span className="text-sm font-extrabold">{s.name}</span>
+              <span className="text-2xl">{s.emoji}</span>
+              <span className="font-extrabold">{s.name}</span>
             </button>
           ))}
         </div>
@@ -601,13 +1028,13 @@ export default function Playground() {
           <button
             onClick={removeLast}
             disabled={historyCount === 0}
-            className="rounded-full bg-white px-5 py-3 font-extrabold text-slate-600 shadow hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-full bg-white px-4 py-2.5 font-extrabold text-slate-600 shadow hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             🗑️ Clear
           </button>
           <button
             onClick={() => setRunning(!running)}
-            className={`rounded-full px-8 py-4 text-xl font-extrabold text-white shadow-lg transition active:scale-95 ${
+            className={`rounded-full px-7 py-3 text-lg font-extrabold text-white shadow-lg transition active:scale-95 ${
               running ? 'bg-rose-500 hover:bg-rose-400' : 'bg-green-500 hover:bg-green-400'
             }`}
           >
@@ -619,10 +1046,11 @@ export default function Playground() {
       {/* animated lesson after each mission */}
       {showLesson && current && (
         <Lesson
-          key={mission}
+          key={step}
           lesson={current.lesson}
-          onNext={mission < MISSIONS.length - 1 ? () => startMission(mission + 1) : undefined}
-          onFreeBuild={() => startMission(-1)}
+          onNext={step < PATH.length - 1 ? () => startStep(step + 1) : undefined}
+          nextLabel={nextLabel(step + 1)}
+          onFreeBuild={() => startStep(-1)}
           onExit={exitToMenu}
         />
       )}
