@@ -48,9 +48,16 @@ export function computeFacts(i: Input): string[] {
   types.forEach((t) => f.push(`has:${t}`))
   if (running) f.push('running')
 
+  // With a board, an output only counts when the CODE turns it on. Anything that is also on
+  // with every pin silent (no code at all) is wired straight to power, so it doesn't count.
+  const hasBoard = parts.some((p) => isBoard(p.type))
+  const idle = hasBoard && running ? simulate(parts, i.wires, i.requireResistor, i.env, new Map()) : null
+  const byCode = (idleSet: { has: (id: number) => boolean }, id: number) => !idle || !idleSet.has(id)
+  if (idle && (idle.lit.size || idle.sounding.size || idle.motors.size || idle.relaysOn.size || idle.rgb.size)) f.push('alwaysOn')
+
   // lights
   const leds = parts.filter((p) => p.type === 'led')
-  const litLeds = running ? leds.filter((p) => sim.lit.has(p.id)) : []
+  const litLeds = running ? leds.filter((p) => sim.lit.has(p.id) && byCode(idle?.lit ?? new Set(), p.id)) : []
   if (litLeds.length) f.push('lit')
   const litColours = new Set(litLeds.map((p) => p.color ?? 'red'))
   litColours.forEach((c) => f.push(`lit:${c}`))
@@ -60,9 +67,10 @@ export function computeFacts(i: Input): string[] {
   if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) <= 0.2)) f.push('veryDim')
   if (running && litLeds.some((p) => (sim.lit.get(p.id) ?? 0) >= 0.35)) f.push('glowing')
   if (running && sim.burnt.size) f.push('burnt')
-  if (running && sim.rgb.size) {
+  const codeRgb = [...sim.rgb].filter(([id]) => byCode(idle?.rgb ?? new Set(), id))
+  if (running && codeRgb.length) {
     f.push('rgbLit')
-    sim.rgb.forEach(([r, g, b]) => {
+    codeRgb.forEach(([, [r, g, b]]) => {
       const max = Math.max(r, g, b)
       const bit = (x: number) => (x > max * 0.5 ? 1 : 0)
       f.push(`rgb:${bit(r)}${bit(g)}${bit(b)}`) // which colours are mixed, e.g. rgb:110 = red + green = yellow
@@ -70,12 +78,14 @@ export function computeFacts(i: Input): string[] {
   }
 
   // movement and sound
-  if (running && parts.some((p) => p.type === 'motor' && sim.motors.has(p.id))) f.push('spin')
-  if (running && parts.some((p) => p.type === 'pump' && sim.motors.has(p.id))) f.push('pumping')
+  const turning = (type: string) => parts.some((p) => p.type === type && sim.motors.has(p.id) && byCode(idle?.motors ?? new Set(), p.id))
+  const buzzing = [...sim.sounding.keys()].some((id) => byCode(idle?.sounding ?? new Set(), id))
+  if (running && turning('motor')) f.push('spin')
+  if (running && turning('pump')) f.push('pumping')
   if (running && sim.transistorsOn.size) f.push('transistorOn')
-  if (running && sim.relaysOn.size) f.push('relayOn')
-  if (running && sim.sounding.size) f.push('sound')
-  if (running && i.out.tones.size && sim.sounding.size) i.out.tones.forEach((hz) => f.push(`tone:${hz}`))
+  if (running && [...sim.relaysOn].some((id) => byCode(idle?.relaysOn ?? new Set(), id))) f.push('relayOn')
+  if (running && buzzing) f.push('sound')
+  if (running && i.out.tones.size && buzzing) i.out.tones.forEach((hz) => f.push(`tone:${hz}`))
   if (parts.some((p) => p.type === 'button' && p.pressed)) f.push('pressed')
 
   // the board and its code
@@ -124,6 +134,12 @@ export function computeFacts(i: Input): string[] {
   // modules with power
   parts.forEach((p) => sim.powered.has(p.id) && f.push(`powered:${p.type}`))
   if (i.displayOn) f.push('screenText')
+  // what the screen shows: each number and word, e.g. lcdNum:12, lcdWord:riya
+  if (i.displayOn) {
+    const shown = i.out.lcd.join(' ')
+    shown.match(/-?\d+/g)?.forEach((n) => f.push(`lcdNum:${Number(n)}`))
+    shown.match(/[a-z]+/gi)?.forEach((w) => f.push(`lcdWord:${w.toLowerCase()}`))
+  }
   i.servoAngles.forEach((a) => f.push(`servo:${Math.round(a / 10) * 10}`))
 
   // serial monitor: did the numbers change a lot? (e.g. turning a knob)
@@ -140,6 +156,26 @@ export function computeFacts(i: Input): string[] {
   if (room.sound >= 0.5) f.push('clap')
   if (room.moisture < 0.3) f.push('dry')
   if (room.moisture > 0.6) f.push('wet')
+  // the "Sensors in real life" world
+  if (room.touch) f.push('touched')
+  if (room.flame > 0.3) f.push('fire')
+  if (room.rain > 0.2) f.push('raining')
+  if (room.doorOpen) f.push('doorOpen')
+  if (room.tilted) f.push('tilted')
+  if (room.obstacle) f.push('obstacle')
+  if (room.onLine) f.push('onLine')
+  if (room.gas > 0.5) f.push('gasHigh')
+  if (room.gas < 0.2) f.push('gasLow')
+  if (room.humidity >= 70) f.push('humid')
+  if (room.joyX < -0.5) f.push('joyLeft')
+  if (room.joyX > 0.5) f.push('joyRight')
+  if (Math.abs(room.joyX) < 0.2) f.push('joyMiddle')
+  if (room.walking) f.push('walking')
+  if (room.steps >= 10) f.push('steps10')
+  f.push(`stepsNow:${room.steps}`, `humidityNow:${Math.round(room.humidity)}`)
+  if (room.irButton) f.push(`irButton:${room.irButton}`)
+  if (room.keypadCode) f.push(`keypad:${room.keypadCode}`)
+  if (room.card) f.push(`card:${room.card}`)
   if (i.light <= 0.35) f.push('dark')
   if (i.light >= 0.7) f.push('bright')
 

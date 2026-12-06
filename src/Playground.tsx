@@ -11,6 +11,16 @@ import { useBuzzSound, useMuted } from './sound'
 import { Board, Display, Motor, Pump, Relay, RgbLed, RobotCar, SensorModule, Servo, Transistor } from './components/MoreParts'
 import CodePanel from './components/CodePanel'
 import { CarArena, Phone } from './components/Gadgets'
+import { WorldBackdrop, WorldProps } from './components/Worlds'
+import CodeHelp from './components/CodeHelp'
+import { NewSensorPart } from './components/NewSensors'
+import SensorControls from './components/SensorControls'
+import { NEW_SENSORS, SENSOR_INFO, isNewSensor } from './sensors'
+import type { NewSensor } from './sensors'
+import { SOLUTIONS } from './solutions'
+import { missingBlocks } from './codeHelp'
+import { MISSION_WORLDS, WORLD_INFO, worldForParts } from './worlds'
+import type { WorldAction, WorldKind, WorldLive } from './worlds'
 import { useRuntime, carDistance } from './runtime'
 import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
@@ -89,6 +99,7 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; c
   { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200', cat: 'control' },
   { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200', cat: 'move' },
   { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200', cat: 'move' },
+  ...NEW_SENSORS.map((t) => ({ type: t, name: SENSOR_INFO[t].name, emoji: SENSOR_INFO[t].emoji, color: SENSOR_INFO[t].shelf, cat: 'sensors' as ShelfCat })),
 ]
 
 // A short "fingerprint" of what every LED and buzzer is doing, to tell whether a change makes a difference.
@@ -143,6 +154,7 @@ const PART_NAMES: Record<PartType, string> = {
   relay: 'relay',
   pump: 'pump',
   car: 'robot car',
+  ...(Object.fromEntries(NEW_SENSORS.map((t) => [t, SENSOR_INFO[t].short])) as Record<NewSensor, string>),
 }
 
 // size of the grab box (and selection outline) for each part
@@ -151,6 +163,7 @@ const SIZES = PART_SIZES
 const LED_COLOR_LIST = Object.keys(LED_COLORS) as LedColor[]
 // what the inspector says about each newer part
 const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
+  ...Object.fromEntries(NEW_SENSORS.map((t) => [t, { title: `${SENSOR_INFO[t].emoji} ${SENSOR_INFO[t].name}`, text: SENSOR_INFO[t].help }])),
   motor: { title: '🌀 Motor', text: 'Turns electricity into spinning. It needs lots of current (more than a board pin can give), so use a battery, a transistor or a relay. Swap its wires to spin the other way.' },
   transistor: { title: 'Transistor (NPN)', text: 'A tiny current into B (through a resistor!) lets a big current flow from C to E. Put the motor or LED between + and C, and connect E to −.' },
   arduino: { title: '🟦 Arduino Uno', text: 'A tiny computer. Pins with ~ can dim. 5V and GND give power to sensors. Pin 13 also has a little built-in light, L.' },
@@ -170,7 +183,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
 
 // parts that need power from VCC and GND to work
 const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
-const MODULE_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car']
+const MODULE_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS]
 const SNAP_DISTANCE = 24
 
 // a curvy hanging wire between two points
@@ -669,8 +682,95 @@ export default function Playground() {
   const showTools =
     meterOn ||
     hasLdr ||
-    ['temp', 'distance', 'soil', 'pir', 'sound', 'car'].some((t) => has(t as PartType)) ||
+    ['temp', 'distance', 'soil', 'pir', 'sound', 'car', ...NEW_SENSORS].some((t) => has(t as PartType)) ||
     (boardType === 'esp32' && (programInfo.usesPhone || !!current?.phone))
+  const [night, setNight] = useState(() => localStorage.getItem('board-theme') !== 'day')
+
+  // ---------- the real-life world behind the board ----------
+  // a mission with a soil sensor happens on a farm, one with a temperature sensor in a bedroom
+  // each mission happens in its own world; Free Build picks one from the sensors on the board
+  const missionWorld = current ? MISSION_WORLDS[current.id] : undefined
+  const world: WorldKind | undefined = current ? missionWorld?.kind : worldForParts(parts.map((p) => p.type))
+  const [worldOff, setWorldOff] = useState(false) // 🌍 world switched off by the kid
+  const [worldView, setWorldView] = useState(false) // 👀 look at the world: parts fade back
+  const [raining, setRaining] = useState(false)
+  const rainTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearInterval(rainTimer.current), [])
+  const worldAct = (a: WorldAction) => {
+    const r = useCircuit.getState().room
+    if (typeof a === 'object') {
+      if ('room' in a) setRoom(a.room)
+      else setLight(a.light)
+      return
+    }
+    if (a === 'hotter') setRoom({ temp: Math.min(45, Math.round(r.temp) + 5) })
+    if (a === 'colder') setRoom({ temp: Math.max(0, Math.round(r.temp) - 5) })
+    if (a === 'sun') setRoom({ moisture: Math.max(0, r.moisture - 0.25) })
+    if (a === 'rain' && !raining) {
+      // rain for 3 seconds, wetting the soil a little at a time
+      setRaining(true)
+      let ticks = 0
+      window.clearInterval(rainTimer.current)
+      rainTimer.current = window.setInterval(() => {
+        const m = useCircuit.getState().room.moisture
+        useCircuit.getState().setRoom({ moisture: Math.min(1, m + 0.03) })
+        if (++ticks >= 20) {
+          window.clearInterval(rainTimer.current)
+          setRaining(false)
+        }
+      }, 150)
+    }
+  }
+  // the world's main sensor: the first sensor of the mission (or on the board)
+  const worldSensor = parts.find((p) => ['soil', 'temp', 'ldr', 'distance', 'pir', 'sound', ...NEW_SENSORS].includes(p.type))
+  const ledBright = parts.filter((p) => p.type === 'led').map((p) => brightnessOf(p.id))
+  const rgbLevels = running ? [...sim.rgb.values()][0] : undefined
+  const servoPart = parts.find((p) => p.type === 'servo')
+  const worldLive: WorldLive = {
+    night: !!missionWorld?.night, // the 🌙 theme only darkens the workbench a little
+    running,
+    room,
+    light,
+    raining,
+    sensorOn: running && !!worldSensor && sim.powered.has(worldSensor.id),
+    pumping: running && parts.some((p) => p.type === 'pump' && sim.motors.has(p.id)),
+    fan: running ? Math.max(0, ...parts.filter((p) => p.type === 'motor').map((p) => Math.abs(sim.motors.get(p.id) ?? 0))) : 0,
+    sounding: anySounding,
+    toning: anySounding && runtime.out.tones.size > 0,
+    lights: parts.filter((p) => p.type === 'led' && brightnessOf(p.id) > 0.05).map((p) => LED_COLORS[p.color ?? 'red'].glow),
+    ledCount: ledBright.length,
+    lightLevel: Math.max(0, ...ledBright, rgbLevels ? Math.max(...rgbLevels) : 0),
+    rgb: rgbLevels && Math.max(...rgbLevels) > 0.05 ? `rgb(${rgbLevels.map((v) => Math.round((v / Math.max(...rgbLevels)) * 255)).join(',')})` : null,
+    servo: servoPart && sim.powered.has(servoPart.id) ? servoAngles.get(servoPart.id) ?? 90 : null,
+    lcd: displayOn ? runtime.out.lcd : null,
+  }
+  // the world only comes to life while the circuit runs: building stays calm and still
+  const showWorld = !!world && !worldOff && running
+  const [worldFading, setWorldFading] = useState(false) // still drawn for a moment after ■ Stop, while it fades out
+  useEffect(() => {
+    if (showWorld) {
+      const t = window.setTimeout(() => setWorldFading(true), 0)
+      return () => window.clearTimeout(t)
+    }
+    const t = window.setTimeout(() => setWorldFading(false), 700)
+    return () => window.clearTimeout(t)
+  }, [showWorld])
+  const drawWorld = showWorld || worldFading
+  const lookAtWorld = showWorld && worldView
+
+  // ---------- 💡 code help ----------
+  const solution = current && boardType ? SOLUTIONS[current.id] : undefined
+  const [helpOpen, setHelpOpen] = useState(false)
+  // what the code must do: the hint of the mission's coding step
+  const codeStep = current?.steps.find((s) => /code/i.test(s.label) || /🧩 Code|Code:/.test(s.hint))
+  const codeGoal = codeStep?.hint ?? current?.steps.find((s) => !s.check(status))?.hint ?? ''
+  const stillNeeds = solution && lang === 'blocks' ? missingBlocks(blockInfo.types, scanProgram(solution).types) : []
+  const applyAnswer = () => {
+    if (!solution) return
+    if (lang === 'code') setCode(programToCode(solution, boardType ?? 'arduino', phoneLink))
+    else setProgram(solution)
+  }
+
   // a clap is loud for a moment, then quiet again
   const clap = () => {
     setRoom({ sound: 1 })
@@ -689,6 +789,15 @@ export default function Playground() {
         ? 'Play as long as you like! Change things and see what happens.'
         : `💡 Try this: ${ideas[ideaIndex % ideas.length]}`
   }
+  // the coding step is next: tell them which blocks they still need
+  if (current && solution && codeStep && !missionDone) {
+    const next = steps.find((x) => !x.done)
+    if (next && next.label === codeStep.label && stillNeeds.length && blockInfo.count > 0)
+      message = `${codeStep.hint} Your code still needs: ${stillNeeds.join(', ')}.`
+  }
+  if (running && boardPart && facts.includes('alwaysOn'))
+    message =
+      'Something is ON even without any code: it is wired straight to 5V or the battery. Wire it to a numbered pin (like pin 13) instead, so your code decides when it turns on!'
   if (sim.shorted)
     message =
       'Oops! Short circuit! Electricity can rush from battery + to − without going through the LED. Send it through the LED instead.'
@@ -852,7 +961,6 @@ export default function Playground() {
   const nearTarget = pending ? nearestTerminal(pending.x, pending.y, pending.from.partId) : null
 
   // ---------- look & layout: theme, full screen, Volt, step list ----------
-  const [night, setNight] = useState(() => localStorage.getItem('board-theme') !== 'day')
   const [focus, setFocus] = useState(false) // full screen: hide the top bar
   const [voltMin, setVoltMin] = useState(false) // Volt shrunk to a small icon
   const [showSteps, setShowSteps] = useState(false)
@@ -1068,22 +1176,44 @@ export default function Playground() {
             </filter>
           </defs>
           <rect width="100%" height="100%" fill="url(#board-bg)" />
+          {drawWorld && world && (
+            // fades in on ▶ Start, out on ■ Stop
+            <g className="world-fade-in" style={{ opacity: showWorld ? 1 : 0, transition: 'opacity 0.7s', pointerEvents: 'none' }}>
+              <WorldBackdrop kind={world} live={worldLive} />
+              {/* a light see-through layer over the world, so the circuit stays easy to see */}
+              <rect
+                width="100%"
+                height="100%"
+                fill={night ? '#0b1026' : '#ffffff'}
+                opacity={worldView ? 0 : night ? 0.3 : 0.25}
+                style={{ transition: 'opacity 0.4s' }}
+              />
+            </g>
+          )}
           {/* clicking the empty board un-selects */}
           <rect
             width="100%"
             height="100%"
             fill="url(#grid)"
+            opacity={lookAtWorld ? 0 : showWorld ? 0.35 : 1}
             onPointerDown={() => {
               select(null)
               setShowSteps(false)
             }}
           />
 
+          {/* the world's tappable things: sun, rain cloud… */}
+          {showWorld && world && (
+            <g className="world-fade-in">
+              <WorldProps kind={world} live={worldLive} onAct={worldAct} />
+            </g>
+          )}
+
           {/* parts */}
           {parts.map((p) => (
             <g
               key={p.id}
-              style={{ cursor: 'grab', filter: partFilter }}
+              style={{ cursor: 'grab', filter: partFilter, opacity: lookAtWorld ? 0.3 : 1, transition: 'opacity 0.4s' }}
               onPointerDown={(e) => startDrag(e, p.id, p.x, p.y)}
               onPointerMove={onMove}
               onPointerUp={stopDrag}
@@ -1148,6 +1278,9 @@ export default function Playground() {
                   level={sensorLevel(p.type)}
                   rotation={p.rotation ?? 0}
                 />
+              )}
+              {isNewSensor(p.type) && (
+                <NewSensorPart type={p.type} x={p.x} y={p.y} powered={running && sim.powered.has(p.id)} room={room} rotation={p.rotation ?? 0} />
               )}
               {p.type === 'servo' && (
                 <Servo x={p.x} y={p.y} angle={servoAngles.get(p.id) ?? 90} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />
@@ -1337,6 +1470,43 @@ export default function Playground() {
             })}
         </svg>
 
+        {/* the world's name, tip and buttons (top-left of the board) */}
+        {world && (
+          <div className="absolute left-3 top-3 z-10 flex max-w-[60%] flex-wrap items-center gap-2">
+            {showWorld ? (
+              <>
+                <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-emerald-700 shadow">
+                  {WORLD_INFO[world].name}
+                  <span className="ml-2 hidden font-bold text-slate-500 lg:inline">{WORLD_INFO[world].tip}</span>
+                </span>
+                <button
+                  onClick={() => setWorldView(!worldView)}
+                  className={`rounded-full px-3 py-1 text-sm font-extrabold shadow ${worldView ? 'bg-emerald-500 text-white' : 'bg-white/90 text-slate-600 hover:bg-white'}`}
+                  title="Fade the parts and look at the world"
+                >
+                  {worldView ? '🔧 Show my circuit' : '👀 Look at the world'}
+                </button>
+              </>
+            ) : (
+              !running && (
+                <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-emerald-700 shadow">
+                  {worldOff ? '🌍 The world is switched off.' : current ? `${WORLD_INFO[world].place} Press ▶ Start to see it!` : `Your sensors belong in a ${WORLD_INFO[world].name}. Press ▶ Start to see it!`}
+                </span>
+              )
+            )}
+            <button
+              onClick={() => {
+                setWorldOff(!worldOff)
+                setWorldView(false)
+              }}
+              className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-slate-600 shadow hover:bg-white"
+              title={worldOff ? 'Show the world when the circuit runs' : 'Never show the world: plain board'}
+            >
+              {worldOff ? '🌍 Turn world on' : '⬜ No world'}
+            </button>
+          </div>
+        )}
+
         {/* darkness when the room light is turned down (only matters for light sensors) */}
         {hasLdr && (
           <div
@@ -1444,6 +1614,7 @@ export default function Playground() {
                 )}
               </div>
             )}
+            <SensorControls types={NEW_SENSORS.filter((t) => has(t))} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
             {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
               <Phone
@@ -1723,6 +1894,14 @@ export default function Playground() {
               </p>
             )}
             {message}
+            {solution && !missionDone && (
+              <button
+                onClick={() => setHelpOpen(true)}
+                className="pointer-events-auto mt-2 block rounded-full bg-amber-300 px-3 py-1 text-sm font-extrabold text-amber-900 shadow hover:bg-amber-200"
+              >
+                💡 Code help
+              </button>
+            )}
             {exploring && ideas.length > 1 && (
               <button
                 onClick={() => setIdeaIndex(ideaIndex + 1)}
@@ -1734,6 +1913,22 @@ export default function Playground() {
           </div>
           )}
         </div>
+
+        {helpOpen && solution && boardType && (
+          <CodeHelp
+            goal={codeGoal}
+            solution={solution}
+            program={program}
+            board={boardType}
+            lang={lang}
+            phoneLink={phoneLink}
+            onUse={() => {
+              applyAnswer()
+              setCodeOpen(true)
+            }}
+            onClose={() => setHelpOpen(false)}
+          />
+        )}
 
         {/* mission complete: keep exploring, or watch the lesson? */}
         {missionDone && popup === 'open' && !showLesson && (
@@ -1799,7 +1994,7 @@ export default function Playground() {
               onClose={() => setCodeOpen(false)}
               onTypeCode={() => {
                 // start the typed code from the blocks, so nothing is lost
-                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
+                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone && !blockInfo.usesSpecial) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
                 setLang('code')
               }}
             />

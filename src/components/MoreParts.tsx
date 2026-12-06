@@ -11,7 +11,7 @@ const METAL = '#cbd5e1'
 const COPPER = '#d97706'
 
 // an upright label that stays readable when the part is rotated
-function Label({ x, y, text, rotation = 0, size = 11, fill = '#334155', halo = true }: { x: number; y: number; text: string; rotation?: number; size?: number; fill?: string; halo?: boolean }) {
+export function Label({ x, y, text, rotation = 0, size = 11, fill = '#334155', halo = true }: { x: number; y: number; text: string; rotation?: number; size?: number; fill?: string; halo?: boolean | string }) {
   return (
     <text
       x={x}
@@ -19,7 +19,7 @@ function Label({ x, y, text, rotation = 0, size = 11, fill = '#334155', halo = t
       fontSize={size}
       fontWeight="bold"
       fill={fill}
-      stroke={halo ? 'white' : 'none'}
+      stroke={typeof halo === 'string' ? halo : halo ? 'white' : 'none'}
       strokeWidth="3"
       paintOrder="stroke"
       textAnchor="middle"
@@ -32,7 +32,7 @@ function Label({ x, y, text, rotation = 0, size = 11, fill = '#334155', halo = t
 }
 
 // silkscreen text printed on a circuit board (white, no halo)
-const Print = (props: { x: number; y: number; text: string; rotation?: number; size?: number; fill?: string }) => (
+export const Print = (props: { x: number; y: number; text: string; rotation?: number; size?: number; fill?: string }) => (
   <Label {...props} size={props.size ?? 8} fill={props.fill ?? '#f8fafc'} halo={false} />
 )
 
@@ -54,14 +54,14 @@ const Cable = ({ d, color }: { d: string; color: string }) => (
 )
 
 // a row of male header pins on the bottom edge of a module, with their names printed above
-function HeaderPins({ pins, y, rotation = 0, board = '#1d4ed8' }: { pins: { x: number; name: string; color?: string }[]; y: number; rotation?: number; board?: string }) {
+export function HeaderPins({ pins, y, rotation = 0, board = '#1d4ed8' }: { pins: { x: number; name: string; color?: string }[]; y: number; rotation?: number; board?: string }) {
   return (
     <g>
       {pins.map((p) => (
         <g key={p.name}>
           <rect x={p.x - 5} y={y - 22} width="10" height="9" fill="#111827" />
           <Leg x={p.x} y1={y - 14} y2={y} color="#e5e7eb" />
-          <Print x={p.x} y={y - 28} text={p.name} rotation={rotation} size={7} fill={board === 'light' ? '#1f2937' : '#f8fafc'} />
+          <Label x={p.x} y={y - 28} text={p.name} rotation={rotation} size={7.5} fill={board === 'light' ? '#1f2937' : '#f8fafc'} halo={board === 'light' ? 'white' : '#0f172a'} />
         </g>
       ))}
       {pins.map((p) => (
@@ -455,7 +455,7 @@ function TempSensor({ powered, level = 0.5, reading, rotation = 0 }: SensorProps
           </path>
         ))}
       <circle cx="16" cy="16" r="3" fill={powered ? '#4ade80' : '#3b0764'} />
-      <Print x={22} y={54} text="TEMP" rotation={rotation} size={7} />
+      <Print x={34} y={17} text="TEMP" rotation={rotation} size={7} />
       {PINS3(rotation)}
       {powered && <Reading x={55} text={reading} rotation={rotation} />}
     </>
@@ -466,9 +466,9 @@ function TempSensor({ powered, level = 0.5, reading, rotation = 0 }: SensorProps
 function Ultrasonic({ powered, level = 0, reading, rotation = 0 }: SensorProps) {
   const eye = (cx: number) => (
     <g key={cx}>
-      <circle cx={cx} cy="34" r="24" fill="#e2e8f0" stroke="#64748b" strokeWidth="2.5" />
-      <circle cx={cx} cy="34" r="17" fill="#1f2937" />
-      {[-9, 0, 9].flatMap((dx) => [-9, 0, 9].map((dy) => <circle key={`${dx}-${dy}`} cx={cx + dx} cy={34 + dy} r="2" fill="#475569" />))}
+      <circle cx={cx} cy="29" r="20" fill="#e2e8f0" stroke="#64748b" strokeWidth="2.5" />
+      <circle cx={cx} cy="29" r="14" fill="#1f2937" />
+      {[-7, 0, 7].flatMap((dx) => [-7, 0, 7].map((dy) => <circle key={`${dx}-${dy}`} cx={cx + dx} cy={29 + dy} r="1.8" fill="#475569" />))}
     </g>
   )
   // pings fly faster when something is close
@@ -479,9 +479,7 @@ function Ultrasonic({ powered, level = 0, reading, rotation = 0 }: SensorProps) 
       {eye(34)}
       {eye(106)}
       <rect x="62" y="12" width="16" height="9" rx="4" fill="#e5e7eb" stroke="#64748b" strokeWidth="1" />
-      <Print x={70} y={42} text="HC-SR04" rotation={rotation} size={7} />
-      <Print x={34} y={62} text="T" rotation={rotation} size={7} />
-      <Print x={106} y={62} text="R" rotation={rotation} size={7} />
+      <Print x={70} y={36} text="HC-SR04" rotation={rotation} size={6} />
       {powered &&
         [0, 1, 2].map((i) => (
           <path key={i} d="M 22 0 Q 34 -8 46 0" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" opacity="0">
@@ -500,10 +498,10 @@ function Ultrasonic({ powered, level = 0, reading, rotation = 0 }: SensorProps) 
         rotation={rotation}
         y={84}
         pins={[
-          { x: 40, name: 'VCC', color: '#dc2626' },
-          { x: 60, name: 'TRIG' },
-          { x: 80, name: 'ECHO' },
-          { x: 100, name: 'GND', color: '#111827' },
+          { x: 25, name: 'VCC', color: '#dc2626' },
+          { x: 55, name: 'TRIG' },
+          { x: 85, name: 'ECHO' },
+          { x: 115, name: 'GND', color: '#111827' },
         ]}
       />
       {powered && <Reading x={70} text={reading} rotation={rotation} />}
@@ -624,9 +622,9 @@ export function Servo({ x, y, angle, powered = false, rotation = 0 }: { x: numbe
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* brown, red and orange wires */}
-      <Cable d="M 82 66 C 82 80, 30 76, 30 94" color="#dc2626" />
-      <Cable d="M 86 66 C 86 82, 60 78, 60 94" color="#78350f" />
-      <Cable d="M 90 66 C 90 82, 90 80, 90 94" color="#f97316" />
+      <Cable d="M 82 66 C 82 74, 30 70, 30 78 V 94" color="#dc2626" />
+      <Cable d="M 86 66 C 86 74, 60 72, 60 78 V 94" color="#78350f" />
+      <Cable d="M 90 66 V 94" color="#f97316" />
       {/* mounting tabs and the see-through blue case */}
       <rect x="4" y="36" width="112" height="10" rx="3" fill="#2563eb" opacity="0.9" stroke="#1e40af" strokeWidth="1.5" />
       <circle cx="10" cy="41" r="2.5" fill="white" />
@@ -647,9 +645,9 @@ export function Servo({ x, y, angle, powered = false, rotation = 0 }: { x: numbe
       </g>
       <circle cx="40" cy="22" r="2" fill="#64748b" />
       <Label x={100} y={12} text={powered ? `${Math.round(angle)}°` : 'no power'} rotation={rotation} size={11} fill={powered ? '#1d4ed8' : '#64748b'} />
-      <Label x={30} y={84} text="VCC" rotation={rotation} size={7} fill="#b91c1c" />
-      <Label x={60} y={84} text="GND" rotation={rotation} size={7} fill="#78350f" />
-      <Label x={90} y={84} text="SIG" rotation={rotation} size={7} fill="#c2410c" />
+      <Label x={44} y={86} text="VCC" rotation={rotation} size={7.5} fill="#b91c1c" />
+      <Label x={74} y={86} text="GND" rotation={rotation} size={7.5} fill="#78350f" />
+      <Label x={104} y={86} text="SIG" rotation={rotation} size={7.5} fill="#c2410c" />
       <Terminal x={30} y={94} color="#dc2626" />
       <Terminal x={60} y={94} color="#78350f" />
       <Terminal x={90} y={94} color="#f97316" />
@@ -798,8 +796,8 @@ export function Relay({ x, y, on = false, powered = false, rotation = 0 }: { x: 
         click!
         <animate attributeName="opacity" values="1;0" dur="0.8s" fill="freeze" />
       </text>
-      <Label x={95} y={-2} text="COM" rotation={rotation} size={7} />
-      <Label x={125} y={-2} text="NO" rotation={rotation} size={7} />
+      <Label x={95} y={-11} text="COM" rotation={rotation} size={7.5} />
+      <Label x={125} y={-11} text="NO" rotation={rotation} size={7.5} />
       <HeaderPins
         rotation={rotation}
         y={94}

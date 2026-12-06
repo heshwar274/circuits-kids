@@ -870,19 +870,21 @@ export const MISSIONS2: Mission[] = [
         check: (s) => now(s, 'ledWired', 'motorWired'),
       },
       {
-        label: 'Motion → light ON',
-        hint: 'Code: if pin 7 is HIGH → pin 13 ON, else OFF. Press Start and walk past!',
-        check: (s) => ever(s, 'roomLight'),
+        label: 'Motion → light ON, nobody → OFF',
+        hint: 'Code: if pin 7 is HIGH → pin 13 ON, else OFF. Press Start and walk past, then walk away!',
+        check: (s) => ever(s, 'roomLight', 'roomDark'),
       },
       {
-        label: 'Hot → fan ON',
-        hint: 'Add: if temperature on A0 > 28 → pin 9 ON, else OFF. Then heat up the room!',
-        check: (s) => ever(s, 'roomFan'),
+        label: 'Hot → fan ON, cool → OFF',
+        hint: 'Add: if temperature on A0 > 28 → pin 9 ON, else OFF. Then heat up the room and watch the fan cool it down!',
+        check: (s) => ever(s, 'roomFan', 'roomFanOff'),
       },
     ],
     watch: {
       roomLight: (s) => now(s, 'codeRunning', 'motion', 'lit'),
+      roomDark: (s) => ever(s, 'roomLight') && now(s, 'codeRunning') && !now(s, 'motion') && !now(s, 'lit'),
       roomFan: (s) => now(s, 'codeRunning', 'spin', 'hot'),
+      roomFanOff: (s) => ever(s, 'roomFan') && now(s, 'codeRunning') && !now(s, 'hot') && !now(s, 'spin'),
     },
     lesson: {
       title: 'You built a smart home!',

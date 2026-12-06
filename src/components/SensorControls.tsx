@@ -1,0 +1,221 @@
+import { useRef } from 'react'
+import type { ReactNode } from 'react'
+import { useCircuit } from '../store'
+import { CARDS } from '../sensors'
+import type { NewSensor } from '../sensors'
+
+// The tools-corner controls for the "Sensors in real life" modules:
+// how a kid makes fire, rain, a code on the keypad, a card on the reader…
+
+const card = 'rounded-2xl border-4 p-2.5 shadow-lg'
+const btn = 'rounded-xl px-2 py-1.5 text-sm font-extrabold shadow transition active:scale-95'
+
+function Box({ title, color, children }: { title: string; color: string; children: ReactNode }) {
+  return (
+    <div className={`${card} ${color}`}>
+      <p className="mb-1.5 text-sm font-extrabold text-slate-700">{title}</p>
+      {children}
+    </div>
+  )
+}
+
+function Toggle({ on, onText, offText, set, color }: { on: boolean; onText: string; offText: string; set: (v: boolean) => void; color: string }) {
+  return (
+    <button onClick={() => set(!on)} className={`${btn} w-full ${on ? `${color} text-white` : 'bg-white text-slate-700'}`}>
+      {on ? onText : offText}
+    </button>
+  )
+}
+
+function Slider({ value, set, left, right, accent }: { value: number; set: (v: number) => void; left: string; right: string; accent: string }) {
+  return (
+    <label className="flex items-center gap-2 text-lg">
+      {left}
+      <input type="range" min={0} max={1} step={0.01} value={value} onChange={(e) => set(Number(e.target.value))} className={`w-full cursor-pointer ${accent}`} />
+      {right}
+    </label>
+  )
+}
+
+// a value that is "on" for a moment, then goes back to its rest value
+function flash<K extends 'irButton' | 'keypadCode' | 'card'>(key: K, value: number, ms: number) {
+  useCircuit.getState().setRoom({ [key]: value })
+  window.setTimeout(() => {
+    if (useCircuit.getState().room[key] === value) useCircuit.getState().setRoom({ [key]: 0 })
+  }, ms)
+}
+
+// a joystick pad you drag with a finger
+function JoyPad() {
+  const room = useCircuit((s) => s.room)
+  const setRoom = useCircuit((s) => s.setRoom)
+  const pad = useRef<HTMLDivElement>(null)
+  const move = (e: React.PointerEvent) => {
+    const r = pad.current!.getBoundingClientRect()
+    const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+    setRoom({ joyX: clamp(((e.clientX - r.left) / r.width) * 2 - 1), joyY: clamp(1 - ((e.clientY - r.top) / r.height) * 2) })
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        ref={pad}
+        className="relative h-24 w-24 shrink-0 touch-none rounded-full border-4 border-violet-300 bg-violet-100"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          move(e)
+        }}
+        onPointerMove={(e) => e.buttons && move(e)}
+        onPointerUp={() => setRoom({ joyX: 0, joyY: 0 })}
+      >
+        <div
+          className="absolute h-9 w-9 rounded-full bg-slate-800 shadow-lg"
+          style={{ left: `calc(${50 + room.joyX * 35}% - 18px)`, top: `calc(${50 - room.joyY * 35}% - 18px)` }}
+        />
+      </div>
+      <button
+        onPointerDown={() => setRoom({ joyPress: true })}
+        onPointerUp={() => setRoom({ joyPress: false })}
+        onPointerLeave={() => setRoom({ joyPress: false })}
+        className={`${btn} ${room.joyPress ? 'bg-violet-500 text-white' : 'bg-white text-slate-700'}`}
+      >
+        Push in
+      </button>
+    </div>
+  )
+}
+
+export default function SensorControls({ types }: { types: NewSensor[] }) {
+  const room = useCircuit((s) => s.room)
+  const setRoom = useCircuit((s) => s.setRoom)
+  const has = (t: NewSensor) => types.includes(t)
+  return (
+    <>
+      {has('touch') && (
+        <Box title="👆 Touch pad" color="border-pink-300 bg-pink-50">
+          <button
+            onPointerDown={() => setRoom({ touch: true })}
+            onPointerUp={() => setRoom({ touch: false })}
+            onPointerLeave={() => setRoom({ touch: false })}
+            className={`${btn} w-full ${room.touch ? 'bg-pink-500 text-white' : 'bg-white text-slate-700'}`}
+          >
+            {room.touch ? '👆 Touching!' : 'Hold to touch the pad'}
+          </button>
+        </Box>
+      )}
+      {has('flame') && (
+        <Box title="🔥 Fire" color="border-orange-300 bg-orange-50">
+          <Toggle on={room.flame > 0.3} onText="💧 Put the fire out" offText="🔥 Light a fire" set={(v) => setRoom({ flame: v ? 1 : 0 })} color="bg-orange-500" />
+        </Box>
+      )}
+      {has('rain') && (
+        <Box title={`🌧️ Rain: ${room.rain > 0.2 ? 'raining!' : 'dry'}`} color="border-sky-300 bg-sky-50">
+          <Slider value={room.rain} set={(rain) => setRoom({ rain })} left="☀️" right="🌧️" accent="accent-sky-500" />
+        </Box>
+      )}
+      {has('reed') && (
+        <Box title="🚪 Door with a magnet" color="border-red-300 bg-red-50">
+          <Toggle on={room.doorOpen} onText="🚪 Close the door" offText="🚪 Open the door" set={(doorOpen) => setRoom({ doorOpen })} color="bg-red-500" />
+        </Box>
+      )}
+      {has('tilt') && (
+        <Box title="📦 Treasure box" color="border-amber-300 bg-amber-50">
+          <Toggle on={room.tilted} onText="📦 Put it down" offText="🖐️ Lift the box" set={(tilted) => setRoom({ tilted })} color="bg-amber-500" />
+        </Box>
+      )}
+      {has('irsensor') && (
+        <Box title="🚧 In front of the IR sensor" color="border-teal-300 bg-teal-50">
+          <Toggle on={room.obstacle} onText="✋ Take it away" offText="✋ Put something close" set={(obstacle) => setRoom({ obstacle })} color="bg-teal-500" />
+        </Box>
+      )}
+      {has('line') && (
+        <Box title="⚫ Under the line sensor" color="border-zinc-300 bg-zinc-50">
+          <Toggle on={room.onLine} onText="⚫ Black (tap for white)" offText="⚪ White (tap for black)" set={(onLine) => setRoom({ onLine })} color="bg-zinc-800" />
+        </Box>
+      )}
+      {has('gas') && (
+        <Box title={`💨 Gas in the air: ${Math.round(room.gas * 100)}%`} color="border-stone-300 bg-stone-50">
+          <Slider value={room.gas} set={(gas) => setRoom({ gas })} left="🌿" right="💨" accent="accent-stone-500" />
+        </Box>
+      )}
+      {has('joystick') && (
+        <Box title="🕹️ Joystick" color="border-violet-300 bg-violet-50">
+          <JoyPad />
+        </Box>
+      )}
+      {has('dht') && (
+        <Box title={`💧 Humidity: ${Math.round(room.humidity)}%  🌡️ ${Math.round(room.temp)} °C`} color="border-cyan-300 bg-cyan-50">
+          <Slider value={room.humidity / 100} set={(v) => setRoom({ humidity: Math.round(v * 100) })} left="🏜️" right="🌫️" accent="accent-cyan-500" />
+          <label className="mt-1 flex items-center gap-2 text-lg">
+            🥶
+            <input type="range" min={0} max={45} step={1} value={room.temp} onChange={(e) => setRoom({ temp: Number(e.target.value) })} className="w-full cursor-pointer accent-rose-500" />
+            🥵
+          </label>
+        </Box>
+      )}
+      {has('accel') && (
+        <Box title={`👟 Steps: ${room.steps}`} color="border-emerald-300 bg-emerald-50">
+          <div className="flex gap-2">
+            <Toggle on={room.walking} onText="🛑 Stop walking" offText="🚶 Start walking" set={(walking) => setRoom({ walking })} color="bg-emerald-500" />
+            <button onClick={() => setRoom({ steps: 0 })} className={`${btn} bg-white text-slate-600`}>
+              0
+            </button>
+          </div>
+        </Box>
+      )}
+      {has('irrecv') && (
+        <Box title="📺 TV remote (point it at the receiver)" color="border-slate-300 bg-slate-50">
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-800 p-2">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+              <button
+                key={n}
+                onClick={() => flash('irButton', n, 700)}
+                className={`rounded-lg py-1 text-sm font-extrabold ${room.irButton === n ? 'bg-red-500 text-white' : 'bg-slate-600 text-white hover:bg-slate-500'}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </Box>
+      )}
+      {has('keypad') && (
+        <Box title={`🔢 Keypad ${room.keypadCode ? `· sent ${room.keypadCode}` : room.keypadTyping ? `· ${room.keypadTyping.replace(/./g, '•')}` : ''}`} color="border-indigo-300 bg-indigo-50">
+          <div className="grid grid-cols-3 gap-1.5">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => (
+              <button
+                key={k}
+                onClick={() => {
+                  const typing = useCircuit.getState().room.keypadTyping
+                  if (k === '⌫') setRoom({ keypadTyping: typing.slice(0, -1) })
+                  else if (k === '✓') {
+                    if (typing) flash('keypadCode', Number(typing), 3000)
+                    setRoom({ keypadTyping: '' })
+                  } else if (typing.length < 6) setRoom({ keypadTyping: typing + k })
+                }}
+                className={`rounded-lg py-1 text-sm font-extrabold shadow ${k === '✓' ? 'bg-green-500 text-white' : k === '⌫' ? 'bg-rose-200 text-rose-700' : 'bg-white text-slate-700'}`}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </Box>
+      )}
+      {has('rfid') && (
+        <Box title="💳 Cards (tap one to hold it on the reader)" color="border-fuchsia-300 bg-fuchsia-50">
+          <div className="flex gap-1.5">
+            {CARDS.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => flash('card', c.id, 3000)}
+                className={`${btn} flex-1 ${room.card === c.id ? 'ring-4 ring-fuchsia-400' : ''} bg-white text-slate-700`}
+                title={`Card number ${c.id}`}
+              >
+                {c.emoji}
+                <span className="block text-xs">{c.name}</span>
+              </button>
+            ))}
+          </div>
+        </Box>
+      )}
+    </>
+  )
+}

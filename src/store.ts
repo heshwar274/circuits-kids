@@ -6,6 +6,8 @@ import type { Program } from './program'
 
 import { EMPTY_SKETCH } from './arduino/empty'
 import { savedCode } from './progress'
+import { DEFAULT_SENSOR_ROOM, NEW_SENSORS, SENSOR_INFO } from './sensors'
+import type { NewSensor, SensorRoom } from './sensors'
 export { EMPTY_SKETCH }
 
 export type PartType =
@@ -32,6 +34,7 @@ export type PartType =
   | 'relay' // relay module
   | 'pump' // water pump
   | 'car' // robot car kit
+  | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
 
 export type Part = {
@@ -78,6 +81,11 @@ export const formatOhms = (ohms: number) =>
   ohms >= 1000 ? `${Number((ohms / 1000).toFixed(2))}kΩ` : `${Math.round(ohms)}Ω`
 
 // the three pins of every sensor module: power, ground and the signal out
+// one table entry for each new sensor (from sensors.ts)
+function fromSensors<T>(make: (info: (typeof SENSOR_INFO)[NewSensor]) => T): Record<NewSensor, T> {
+  return Object.fromEntries(NEW_SENSORS.map((t) => [t, make(SENSOR_INFO[t])])) as Record<NewSensor, T>
+}
+
 const MODULE_PINS = [
   { name: 'vcc', dx: 25, dy: 84 },
   { name: 'gnd', dx: 55, dy: 84 },
@@ -137,10 +145,10 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
   temp: MODULE_PINS,
   distance: [
     // HC-SR04 ultrasonic sensor, pins in the real order
-    { name: 'vcc', dx: 40, dy: 84 },
-    { name: 'trig', dx: 60, dy: 84 },
-    { name: 'echo', dx: 80, dy: 84 },
-    { name: 'gnd', dx: 100, dy: 84 },
+    { name: 'vcc', dx: 25, dy: 84 },
+    { name: 'trig', dx: 55, dy: 84 },
+    { name: 'echo', dx: 85, dy: 84 },
+    { name: 'gnd', dx: 115, dy: 84 },
   ],
   pir: MODULE_PINS,
   sound: MODULE_PINS,
@@ -177,6 +185,7 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'trig', dx: 124, dy: 124 },
     { name: 'echo', dx: 150, dy: 124 },
   ],
+  ...fromSensors((s) => s.pins.map(({ name, dx, dy }) => ({ name, dx, dy }))),
 }
 
 // Where a new part first appears on the board.
@@ -204,6 +213,7 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   display: { x: 480, y: 60 },
   relay: { x: 500, y: 300 },
   car: { x: 520, y: 260 },
+  ...fromSensors(() => ({ x: 520, y: 300 })),
 }
 
 // Size of each part's box (before rotating).
@@ -231,17 +241,18 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   display: { w: 200, h: 100 },
   relay: { w: 140, h: 100 },
   car: { w: 170, h: 130 },
+  ...fromSensors((s) => ({ w: s.w, h: s.h })),
 }
 
 // The world around the circuit, which sensors can feel. Kids change it with sliders.
-export type Room = {
+export type Room = SensorRoom & {
   temp: number // °C
   distance: number // cm, from a distance sensor to the nearest thing
   motion: boolean // someone is moving in front of a motion sensor
   sound: number // 0 quiet … 1 a loud clap
   moisture: number // 0 dry soil … 1 soaking wet
 }
-export const DEFAULT_ROOM: Room = { temp: 22, distance: 100, motion: false, sound: 0, moisture: 0.6 }
+export const DEFAULT_ROOM: Room = { temp: 22, distance: 100, motion: false, sound: 0, moisture: 0.6, ...DEFAULT_SENSOR_ROOM }
 
 // Where a terminal is on the board. Parts rotate around their centre,
 // so the terminal turns with them.
@@ -549,3 +560,6 @@ export const useCircuit = create<CircuitState>((set) => ({
       }
     }),
 }))
+// Test hook (only while developing, never in the real site): lets an automatic browser test
+// place parts, wire them and run missions.
+if (import.meta.env.DEV) import('./solutions').then(({ SOLUTIONS }) => Object.assign(window, { __circuit: useCircuit, __path: PATH, __solutions: SOLUTIONS }))

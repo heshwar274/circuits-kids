@@ -271,6 +271,8 @@ class Parser {
       }
       if (t.t === 'id' && t.v === 'KidsPhone')
         throw new Oops(t.line, 'The phone controls only work with 🧩 Blocks for now. Switch back to Blocks to use the phone.')
+      if (t.t === 'id' && ['DHT', 'KidsKeypad', 'KidsCardReader', 'KidsSteps', 'IRrecv'].includes(t.v))
+        throw new Oops(t.line, 'This sensor (DHT11, keypad, card reader, step counter or IR remote) only works with 🧩 Blocks for now. Switch back to Blocks to use it.')
       this.wrongCase()
       const ty = this.typeWord()
       if (!ty) {

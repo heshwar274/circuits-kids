@@ -18,6 +18,12 @@ export type Value =
   | { k: 'random'; min: number; max: number }
   | { k: 'phoneSlider'; name: string } // a slider on the phone, 0 … 100
   | { k: 'time' } // seconds since the board started
+  | { k: 'humidity'; pin: string } // a DHT11 on this DATA pin: humidity in %
+  | { k: 'dhtTemp'; pin: string } // a DHT11 on this DATA pin: temperature in °C
+  | { k: 'irButton'; pin: string } // an IR receiver on this pin: the remote's button (1 … 9), 0 = none
+  | { k: 'keypad' } // the code typed on the keypad (on SDA/SCL), 0 = none
+  | { k: 'card' } // the card on the card reader (on SDA/SCL), 0 = none
+  | { k: 'steps' } // steps counted by the step counter (on SDA/SCL)
 
 export type CmpOp = '<' | '>' | '=' | '≠'
 export type Cond =
@@ -123,6 +129,10 @@ export function scanProgram(p: Program) {
   const phoneHolds = new Set(conds.flatMap((c) => (c.k === 'phoneHold' ? [c.name] : [])))
   const phoneSliders = new Set(values.flatMap((v) => (v.k === 'phoneSlider' ? [v.name] : [])))
   const phoneShows = new Set(stmts.flatMap((s) => (s.t === 'phoneShow' ? [s.label] : [])))
+  // sensors with their own library (DHT11, IR remote, keypad, card reader, step counter)
+  const dhtPin = values.find((v) => v.k === 'humidity' || v.k === 'dhtTemp')
+  const irPin = values.find((v) => v.k === 'irButton')
+  const special = new Set(values.flatMap((v) => (['humidity', 'dhtTemp', 'irButton', 'keypad', 'card', 'steps'].includes(v.k) ? [v.k] : [])))
   const types = new Set<string>(stmts.map((s) => s.t))
   values.forEach((v) => types.add(`v:${v.k}`))
   conds.forEach((c) => types.add(`c:${c.k}`))
@@ -142,6 +152,10 @@ export function scanProgram(p: Program) {
     phoneSliders: [...phoneSliders],
     phoneShows: [...phoneShows],
     count: stmts.length,
+    dhtPin: dhtPin && 'pin' in dhtPin ? dhtPin.pin : null,
+    irPin: irPin && 'pin' in irPin ? irPin.pin : null,
+    usesSpecial: special.size > 0,
+    special,
   }
 }
 
@@ -263,6 +277,18 @@ function valueCode(v: Value, board: BoardType): string {
       return `phone.slider("${v.name}")`
     case 'time':
       return '(millis() / 1000)'
+    case 'humidity':
+      return 'dht.readHumidity()'
+    case 'dhtTemp':
+      return 'dht.readTemperature()'
+    case 'irButton':
+      return 'remoteButton()'
+    case 'keypad':
+      return 'keypad.code()'
+    case 'card':
+      return 'reader.cardNumber()'
+    case 'steps':
+      return 'steps.count()'
   }
 }
 
@@ -344,7 +370,27 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
     lines.push(phoneLink === 'wifi' ? '#include <WiFi.h>' : '#include <BluetoothSerial.h>')
     lines.push('#include "KidsPhone.h" // Circuit Kids phone app helper (simulated here)')
   }
+  if (info.dhtPin) lines.push('#include <DHT.h>')
+  if (info.irPin) lines.push('#include <IRremote.hpp>')
+  if (info.special.has('keypad')) lines.push('#include "KidsKeypad.h" // Circuit Kids keypad helper (simulated here)')
+  if (info.special.has('card')) lines.push('#include "KidsCardReader.h" // Circuit Kids card reader helper (simulated here)')
+  if (info.special.has('steps')) lines.push('#include "KidsSteps.h" // Circuit Kids step counter helper (simulated here)')
   lines.push('')
+  if (info.dhtPin) lines.push(`DHT dht(${pinCode(info.dhtPin)}, DHT11);`)
+  if (info.special.has('keypad')) lines.push('KidsKeypad keypad;')
+  if (info.special.has('card')) lines.push('KidsCardReader reader;')
+  if (info.special.has('steps')) lines.push('KidsSteps steps;')
+  if (info.irPin)
+    lines.push(
+      '',
+      '// which remote button was pressed (1 … 9), 0 = none',
+      'int remoteButton() {',
+      '  if (!IrReceiver.decode()) return 0;',
+      '  int button = buttonNumber(IrReceiver.decodedIRData.command); // Circuit Kids helper',
+      '  IrReceiver.resume();',
+      '  return button;',
+      '}',
+    )
   info.vars.forEach((name) => lines.push(`float ${name} = 0;`))
   info.servos.forEach((pin) => lines.push(`Servo servo${pinCode(pin)};`))
   if (info.usesLcd) lines.push('LiquidCrystal_I2C lcd(0x27, 16, 2);')
@@ -371,6 +417,11 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
   info.sonars.forEach((echo, trig) => lines.push(`  pinMode(${pinCode(trig)}, OUTPUT);`, `  pinMode(${pinCode(echo)}, INPUT);`))
   info.servos.forEach((pin) => lines.push(`  servo${pinCode(pin)}.attach(${pinCode(pin)});`))
   if (info.usesSerial) lines.push(`  Serial.begin(${board === 'esp32' ? 115200 : 9600});`)
+  if (info.dhtPin) lines.push('  dht.begin();')
+  if (info.irPin) lines.push(`  IrReceiver.begin(${pinCode(info.irPin)});`)
+  if (info.special.has('keypad')) lines.push('  keypad.begin();')
+  if (info.special.has('card')) lines.push('  reader.begin();')
+  if (info.special.has('steps')) lines.push('  steps.begin();')
   if (info.usesLcd) lines.push('  lcd.init();', '  lcd.backlight();')
   if (info.usesPhone)
     lines.push(phoneLink === 'wifi' ? '  WiFi.begin("MyHomeWiFi", "password");' : '  // Bluetooth name the phone will see', `  phone.begin("${phoneLink === 'wifi' ? 'my-esp32' : 'ESP32-robot'}");`)
@@ -394,6 +445,9 @@ export type World = {
   phoneSwitch: (name: string) => boolean
   phoneHold: (name: string) => boolean
   phoneSlider: (name: string) => number
+  dht: (pin: string) => { temp: number; humidity: number } | null // a powered DHT11 whose DATA goes to this pin
+  irButton: (pin: string) => number // a powered IR receiver on this pin: the button pressed, 0 = none
+  bus: (kind: 'keypad' | 'card' | 'steps') => number // a powered keypad / card reader / step counter on SDA+SCL
 }
 
 // What the program has told the outside world.
@@ -461,6 +515,16 @@ function evalValue(m: Machine, v: Value, w: World, now: number): number {
       return w.phoneSlider(v.name)
     case 'time':
       return Math.floor((now - m.startedAt) / 1000)
+    case 'humidity':
+      return w.dht(v.pin)?.humidity ?? 0
+    case 'dhtTemp':
+      return w.dht(v.pin)?.temp ?? 0
+    case 'irButton':
+      return w.irButton(v.pin)
+    case 'keypad':
+    case 'card':
+    case 'steps':
+      return w.bus(v.k)
   }
 }
 

@@ -1,4 +1,5 @@
 import { MISSIONS } from './missions'
+import { SENSORS_REAL } from './missionsReal'
 import type { LessonData, Mission } from './missions'
 import { DELAY, PINS_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
 import { ANALOG, ARDUINO, CODE, ESP32, MODULES, PROJECTS, RELAYS, TRANSISTORS, VARIABLES } from './lessons2'
@@ -83,6 +84,22 @@ export const PATH: PathItem[] = [
   mission('clap'),
   lesson('learn-relay', RELAYS),
   mission('plant'),
+  // Sensors in real life
+  lesson('learn-sensors-real', SENSORS_REAL),
+  mission('touchlamp'),
+  mission('firealarm'),
+  mission('autowindow'),
+  mission('dooralarm'),
+  mission('treasure'),
+  mission('dustbin'),
+  mission('gasalarm'),
+  mission('greenhouse'),
+  mission('camera'),
+  mission('stepcounter'),
+  mission('sorter'),
+  mission('tvremote'),
+  mission('doorlock'),
+  mission('schoolgate'),
   // Chapter 5: big projects
   lesson('learn-projects', PROJECTS),
   mission('smartroom'),
@@ -103,8 +120,9 @@ export const CHAPTERS: { title: string; emoji: string; from: string }[] = [
   { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-arduino' },
   { title: 'Chapter 4: Arduino projects', emoji: '🟦', from: 'learn-code' },
   { title: 'Chapter 5: Sensors & outputs', emoji: '🌡️', from: 'learn-variables' },
-  { title: 'Chapter 6: Big projects', emoji: '🤖', from: 'learn-projects' },
-  { title: 'Chapter 7: ESP32 & the internet', emoji: '📶', from: 'learn-esp32' },
+  { title: 'Chapter 6: Sensors in real life', emoji: '🔥', from: 'learn-sensors-real' },
+  { title: 'Chapter 7: Big projects', emoji: '🤖', from: 'learn-projects' },
+  { title: 'Chapter 8: ESP32 & the internet', emoji: '📶', from: 'learn-esp32' },
 ]
 
 // Words for a "go to the next item" button.

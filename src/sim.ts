@@ -1,4 +1,5 @@
 import type { Part, Room, TerminalRef, Wire } from './store'
+import { NEW_SENSORS, SENSOR_INPUTS, isNewSensor, sensorOutputs } from './sensors'
 import { LED_COLORS, TERMINALS, DEFAULT_ROOM } from './store'
 import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
@@ -60,7 +61,7 @@ export type BoardDrive = Map<string, PinDrive>
 
 // sensors with an OUT pin that gives a voltage (the HC-SR04 distance sensor answers with timing instead)
 const SENSOR_TYPES = ['temp', 'pir', 'sound', 'soil'] as const
-const MODULE_TYPES = [...SENSOR_TYPES, 'distance', 'servo', 'display', 'relay', 'car'] as string[]
+const MODULE_TYPES = [...SENSOR_TYPES, 'distance', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS] as string[]
 const isSensor = (t: string) => (SENSOR_TYPES as readonly string[]).includes(t)
 
 // a sensor's signal voltage, for a given supply voltage
@@ -104,7 +105,7 @@ function resistivePieces(parts: Part[], find: (k: string) => string, key: (id: n
     // modules draw a little power, and their inputs are almost (but not quite) disconnected
     if (MODULE_TYPES.includes(p.type)) {
       pieces.push({ a: at(p, 'vcc'), b: at(p, 'gnd'), ohms: MODULE_LOAD_OHMS, partId: p.id, kind: 'load' })
-      const inputs = { servo: ['sig'], display: ['sda', 'scl'], relay: ['in'], car: ['left', 'right', 'trig'], distance: ['trig'] }[p.type as string] ?? []
+      const inputs = { servo: ['sig'], display: ['sda', 'scl'], relay: ['in'], car: ['left', 'right', 'trig'], distance: ['trig'], ...SENSOR_INPUTS }[p.type as string] ?? []
       inputs.forEach((t) => pieces.push({ a: at(p, t), b: at(p, 'gnd'), ohms: MODULE_INPUT_OHMS, partId: p.id, kind: 'load' }))
     }
   }
@@ -327,10 +328,10 @@ function solveCircuit(
     relays.forEach((r, k) => relayOn[k] && stamp(at(r, 'com'), at(r, 'no'), 1 / SWITCH_ON_RESISTANCE))
     sources.forEach((s) => stamp(s.node, s.gnd, s.g, s.v * s.g))
     modules.forEach((m, k) => {
-      if (!powered[k] || !isSensor(m.type)) return
+      if (!powered[k] || !(isSensor(m.type) || isNewSensor(m.type))) return
       const supply = volts ? vAt(volts, at(m, 'vcc')) - vAt(volts, at(m, 'gnd')) : 0
-      const v = sensorVolts(m.type, supply, room)
-      stamp(at(m, 'out'), at(m, 'gnd'), 1 / MODULE_OUT_OHMS, v / MODULE_OUT_OHMS)
+      const outs: [string, number][] = isNewSensor(m.type) ? sensorOutputs(m.type, supply, room) : [['out', sensorVolts(m.type, supply, room)]]
+      outs.forEach(([term, v]) => stamp(at(m, term), at(m, 'gnd'), 1 / MODULE_OUT_OHMS, v / MODULE_OUT_OHMS))
     })
     batteries.forEach((b, k) => {
       const row = N + k

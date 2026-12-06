@@ -178,6 +178,12 @@ const VALUE_KINDS: { k: Value['k']; label: string; esp?: boolean }[] = [
   { k: 'random', label: 'random number' },
   { k: 'time', label: 'seconds running' },
   { k: 'phoneSlider', label: 'phone slider', esp: true },
+  { k: 'humidity', label: '💧 humidity % (DHT11)' },
+  { k: 'dhtTemp', label: '🌡️ DHT temperature °C' },
+  { k: 'irButton', label: '📺 remote button' },
+  { k: 'keypad', label: '🔢 keypad code' },
+  { k: 'card', label: '💳 card number' },
+  { k: 'steps', label: '👟 steps counted' },
 ]
 
 function defaultValue(k: Value['k'], ctx: Ctx): Value {
@@ -200,6 +206,14 @@ function defaultValue(k: Value['k'], ctx: Ctx): Value {
       return { k }
     case 'phoneSlider':
       return { k, name: 'Speed' }
+    case 'humidity':
+    case 'dhtTemp':
+    case 'irButton':
+      return { k, pin: ctx.board === 'esp32' ? 'D4' : k === 'irButton' ? 'D11' : 'D2' }
+    case 'keypad':
+    case 'card':
+    case 'steps':
+      return { k }
   }
 }
 
@@ -234,6 +248,12 @@ function ValueEdit({ value, onChange, ctx }: { value: Value; onChange: (v: Value
         </>
       )}
       {value.k === 'digital' && <PinSelect value={value.pin} pins={b.digital} onChange={(pin) => onChange({ k: 'digital', pin })} />}
+      {(value.k === 'humidity' || value.k === 'dhtTemp' || value.k === 'irButton') && (
+        <>
+          on
+          <PinSelect value={value.pin} pins={b.digital} onChange={(pin) => onChange({ ...value, pin })} />
+        </>
+      )}
       {value.k === 'random' && (
         <>
           <NumInput value={value.min} onChange={(min) => onChange({ ...value, min })} w="w-12" />

@@ -39,12 +39,17 @@ const inBox = (x: number, y: number, r = 0) =>
   y > ARENA.h - r ||
   OBSTACLES.some((o) => x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r)
 
-// how far the car's front sensor sees, straight ahead (cm, at most 200)
+// how far the car's front sensor sees, straight ahead (cm, at most 200).
+// It looks across the whole width of the car, so a box that would hit its side is seen too.
 export function carDistance(c: CarState) {
+  const cos = Math.cos(c.heading)
+  const sin = Math.sin(c.heading)
   for (let d = 0; d < 200; d += 2) {
-    const x = c.x + Math.cos(c.heading) * (CAR_RADIUS + d)
-    const y = c.y + Math.sin(c.heading) * (CAR_RADIUS + d)
-    if (inBox(x, y)) return d
+    for (const side of [-CAR_RADIUS, 0, CAR_RADIUS]) {
+      const x = c.x + cos * (CAR_RADIUS + d) - sin * side
+      const y = c.y + sin * (CAR_RADIUS + d) + cos * side
+      if (inBox(x, y)) return d
+    }
   }
   return 200
 }
@@ -226,8 +231,25 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
       phoneSwitch: (name) => !!phoneRef.current.switches[name],
       phoneHold: (name) => !!phoneRef.current.holds[name],
       phoneSlider: (name) => phoneRef.current.sliders[name] ?? 50,
+      // sensors that send digital messages: they answer if powered and wired to the asked pins
+      dht: (pin) => {
+        const ok = state.parts.some((p) => p.type === 'dht' && sim.powered.has(p.id) && node(p.id, 'out') === node(bp.id, pin))
+        return ok ? { temp: Math.round(state.room.temp), humidity: Math.round(state.room.humidity) } : null
+      },
+      irButton: (pin) =>
+        state.parts.some((p) => p.type === 'irrecv' && sim.powered.has(p.id) && node(p.id, 'out') === node(bp.id, pin)) ? state.room.irButton : 0,
+      bus: (kind) => {
+        const type = { keypad: 'keypad', card: 'rfid', steps: 'accel' }[kind]
+        const ok = state.parts.some(
+          (p) => p.type === type && sim.powered.has(p.id) && node(p.id, 'sda') === node(bp.id, def.sda) && node(p.id, 'scl') === node(bp.id, def.scl),
+        )
+        if (!ok) return 0
+        return kind === 'keypad' ? state.room.keypadCode : kind === 'card' ? state.room.card : state.room.steps
+      },
     }
   }, [])
+
+  const stepBank = useRef(0) // part of a step not counted yet
 
   // a fresh car each time Start is pressed
   useEffect(() => {
@@ -243,34 +265,42 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
     const timer = setInterval(() => {
       const now = performance.now()
       const dt = Math.min(0.2, (now - last) / 1000)
+      const from = last
       last = now
       const state = useCircuit.getState()
       const m = machine.current
-      const drive: BoardDrive = m ? m.out.drive : runner.current ? runner.current.out.drive : new Map()
-      const envNow: Environment = { ...envRef.current, carDistance: carDistance(carRef.current) }
-      const sim = simulate(state.parts, state.wires, requireResistor, envNow, drive)
-
-      // 1. run the program (blocks or typed code)
-      const r = runner.current
-      if (m && boardType) {
-        const changed = stepMachine(m, makeWorld(boardType, sim), now)
-        if (changed) setOut({ ...m.out, drive: new Map(m.out.drive) })
-      } else if (r && boardType && !steppingRef.current) {
-        const changed = runRunner(r, makeWorld(boardType, sim), now)
-        if (changed) setOut({ ...r.out, drive: new Map(r.out.drive) })
-        publish(r)
-      }
-
-      // 2. drive the robot car
       const carPart = state.parts.find((p) => p.type === 'car')
-      if (carPart && sim.powered.has(carPart.id)) {
-        const v = (t: string) => sim.voltageAt({ partId: carPart.id, term: t }) ?? 0
-        const supply = Math.max(0.1, v('vcc') - v('gnd'))
-        const duty = (t: string) => Math.max(0, Math.min(1, (v(t) - v('gnd')) / supply))
-        const next = moveCar(carRef.current, duty('left'), duty('right'), dt)
-        if (next !== carRef.current) {
-          carRef.current = next
-          setCar(next)
+      // with a robot car, run the program and the car in small even steps (25 ms), so the car
+      // behaves the same on a fast or a slow computer; otherwise one step per tick
+      const steps = carPart ? Math.max(1, Math.ceil(dt / 0.025)) : 1
+      let sim!: ReturnType<typeof simulate> // set in the first step below
+      for (let k = 1; k <= steps; k++) {
+        const at = steps === 1 ? now : from + ((now - from) * k) / steps
+        const drive: BoardDrive = m ? m.out.drive : runner.current ? runner.current.out.drive : new Map()
+        const envNow: Environment = { ...envRef.current, carDistance: carDistance(carRef.current) }
+        sim = simulate(state.parts, state.wires, requireResistor, envNow, drive)
+
+        // 1. run the program (blocks or typed code)
+        const r = runner.current
+        if (m && boardType) {
+          const changed = stepMachine(m, makeWorld(boardType, sim), at)
+          if (changed) setOut({ ...m.out, drive: new Map(m.out.drive) })
+        } else if (r && boardType && !steppingRef.current) {
+          const changed = runRunner(r, makeWorld(boardType, sim), at)
+          if (changed) setOut({ ...r.out, drive: new Map(r.out.drive) })
+          publish(r)
+        }
+
+        // 2. drive the robot car
+        if (carPart && sim.powered.has(carPart.id)) {
+          const v = (t: string) => sim.voltageAt({ partId: carPart.id, term: t }) ?? 0
+          const supply = Math.max(0.1, v('vcc') - v('gnd'))
+          const duty = (t: string) => Math.max(0, Math.min(1, (v(t) - v('gnd')) / supply))
+          const next = moveCar(carRef.current, duty('left'), duty('right'), dt / steps)
+          if (next !== carRef.current) {
+            carRef.current = next
+            setCar(next)
+          }
         }
       }
 
@@ -279,6 +309,22 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
       const pumping = state.parts.some((p) => p.type === 'pump' && sim.motors.has(p.id))
       const moisture = Math.max(0, Math.min(1, room.moisture + (pumping ? 0.25 : state.parts.some((p) => p.type === 'soil') ? -0.01 : 0) * dt))
       if (Math.abs(moisture - room.moisture) > 1e-4) state.setRoom({ moisture })
+
+      // 5. the step counter counts about 2 steps a second while the runner walks
+      if (room.walking && state.parts.some((p) => p.type === 'accel')) {
+        stepBank.current += 2 * dt
+        if (stepBank.current >= 1) {
+          const whole = Math.floor(stepBank.current)
+          stepBank.current -= whole
+          state.setRoom({ steps: room.steps + whole })
+        }
+      }
+
+      // 4. a running fan cools the room down (to 16 °C at most)
+      if (state.parts.some((p) => p.type === 'temp')) {
+        const fan = Math.max(0, ...state.parts.filter((p) => p.type === 'motor').map((p) => Math.abs(sim.motors.get(p.id) ?? 0)))
+        if (fan > 0.05 && room.temp > 16) state.setRoom({ temp: Math.max(16, room.temp - 2.5 * fan * dt) })
+      }
     }, TICK_MS)
     return () => clearInterval(timer)
   }, [active, requireResistor, boardType, makeWorld, publish])

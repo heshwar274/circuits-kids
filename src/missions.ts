@@ -2,6 +2,7 @@ import type { PartType } from './store'
 import type { Program } from './program'
 import { MISSIONS2 } from './missions2'
 import { MISSIONS3 } from './missions3'
+import { MISSIONS_REAL } from './missionsReal'
 
 // What the app knows about the board right now.
 export type Status = {
@@ -864,5 +865,6 @@ export const MISSIONS: Mission[] = [
     },
   },
   ...MISSIONS2,
+  ...MISSIONS_REAL,
   ...MISSIONS3,
 ]
