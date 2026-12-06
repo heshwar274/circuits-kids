@@ -282,7 +282,7 @@ function valueCode(v: Value, board: BoardType): string {
     case 'dhtTemp':
       return 'dht.readTemperature()'
     case 'irButton':
-      return 'remoteButton()'
+      return 'remote.button()'
     case 'keypad':
       return 'keypad.code()'
     case 'card':
@@ -371,31 +371,21 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
     lines.push('#include "KidsPhone.h" // Circuit Kids phone app helper (simulated here)')
   }
   if (info.dhtPin) lines.push('#include <DHT.h>')
-  if (info.irPin) lines.push('#include <IRremote.hpp>')
+  if (info.irPin) lines.push('#include "KidsRemote.h" // Circuit Kids IR remote helper (simulated here)')
   if (info.special.has('keypad')) lines.push('#include "KidsKeypad.h" // Circuit Kids keypad helper (simulated here)')
   if (info.special.has('card')) lines.push('#include "KidsCardReader.h" // Circuit Kids card reader helper (simulated here)')
   if (info.special.has('steps')) lines.push('#include "KidsSteps.h" // Circuit Kids step counter helper (simulated here)')
   lines.push('')
   if (info.dhtPin) lines.push(`DHT dht(${pinCode(info.dhtPin)}, DHT11);`)
+  if (info.irPin) lines.push(`KidsRemote remote(${pinCode(info.irPin)});`)
   if (info.special.has('keypad')) lines.push('KidsKeypad keypad;')
   if (info.special.has('card')) lines.push('KidsCardReader reader;')
   if (info.special.has('steps')) lines.push('KidsSteps steps;')
-  if (info.irPin)
-    lines.push(
-      '',
-      '// which remote button was pressed (1 … 9), 0 = none',
-      'int remoteButton() {',
-      '  if (!IrReceiver.decode()) return 0;',
-      '  int button = buttonNumber(IrReceiver.decodedIRData.command); // Circuit Kids helper',
-      '  IrReceiver.resume();',
-      '  return button;',
-      '}',
-    )
   info.vars.forEach((name) => lines.push(`float ${name} = 0;`))
   info.servos.forEach((pin) => lines.push(`Servo servo${pinCode(pin)};`))
   if (info.usesLcd) lines.push('LiquidCrystal_I2C lcd(0x27, 16, 2);')
   if (info.usesPhone) lines.push('KidsPhone phone;')
-  if (info.vars.length || info.servos.size || info.usesLcd || info.usesPhone) lines.push('')
+  if (info.vars.length || info.servos.size || info.usesLcd || info.usesPhone || info.usesSpecial) lines.push('')
   if (info.sonars.size)
     lines.push(
       '// HC-SR04: send a 10 µs ping, then time the echo (sound takes 58 µs per cm, there and back)',
@@ -418,7 +408,7 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
   info.servos.forEach((pin) => lines.push(`  servo${pinCode(pin)}.attach(${pinCode(pin)});`))
   if (info.usesSerial) lines.push(`  Serial.begin(${board === 'esp32' ? 115200 : 9600});`)
   if (info.dhtPin) lines.push('  dht.begin();')
-  if (info.irPin) lines.push(`  IrReceiver.begin(${pinCode(info.irPin)});`)
+  if (info.irPin) lines.push('  remote.begin();')
   if (info.special.has('keypad')) lines.push('  keypad.begin();')
   if (info.special.has('card')) lines.push('  reader.begin();')
   if (info.special.has('steps')) lines.push('  steps.begin();')

@@ -212,6 +212,12 @@ const AS_BLOCK: Record<string, string[]> = {
   'Servo.write': ['code:servo'],
   'LCD.print': ['code:lcd'],
   'LCD.clear': ['code:lcdClear'],
+  'DHT.readHumidity': ['code:v:humidity'],
+  'DHT.readTemperature': ['code:v:dhtTemp'],
+  'Remote.button': ['code:v:irButton'],
+  'Keypad.code': ['code:v:keypad'],
+  'Card.cardNumber': ['code:v:card'],
+  'Steps.count': ['code:v:steps'],
   random: ['code:v:random'],
   millis: ['code:v:time'],
 }
@@ -252,6 +258,8 @@ function typedFacts(src: string, c: Compiled): string[] {
   c.info.loopWords.forEach((w) => f.push(`typedLoop:${w}`))
   if (c.info.varInDelay) f.push('typedVarInDelay')
   if (c.info.globals.length) f.push('typedGlobal')
+  // a TMP36 temperature reading in typed code: analogRead, then the "− 0.5 volts, × 100" maths
+  if (c.info.words.has('analogRead') && /-\s*0?\.5\b|-\s*500\b/.test(src) && /\*\s*100\b|\/\s*10\b/.test(src)) f.push('code:v:temp')
   return f
 }
 

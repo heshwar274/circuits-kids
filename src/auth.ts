@@ -10,7 +10,7 @@ import { setCodeLookup } from './progress'
 // ======================================================================
 
 export type Player = { id: string; username: string; avatar: string }
-export type Progress = { completed: string[]; codes: Record<string, string> }
+export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[] } // libraries: installed in the player's space
 
 type StoredAccount = Player & { salt: string; hash: string; createdAt: number }
 
@@ -123,7 +123,7 @@ let progress: Progress = restored ? LocalAccounts.load(restored.id) : { complete
 // put a player's stars on the board, or clear them
 function startSession(player: Player | null) {
   progress = player ? LocalAccounts.load(player.id) : { completed: [], codes: {} }
-  useCircuit.setState({ completed: progress.completed.filter((id) => PATH.some((p) => p.id === id)), screen: 'home', step: -1 })
+  useCircuit.setState({ completed: progress.completed.filter((id) => PATH.some((p) => p.id === id)), libraries: progress.libraries ?? [], screen: 'home', step: -1 })
 }
 
 export const useAuth = create<AuthState>((set) => ({
@@ -159,7 +159,7 @@ export const useAuth = create<AuthState>((set) => ({
 
 // ---------- keep saving while a logged-in player plays ----------
 
-if (restored) useCircuit.setState({ completed: progress.completed })
+if (restored) useCircuit.setState({ completed: progress.completed, libraries: progress.libraries ?? [] })
 
 // the key a mission's code is saved under
 const missionKey = (step: number) => (step === -1 ? 'free' : PATH[step]?.id ?? 'free')
@@ -173,6 +173,10 @@ useCircuit.subscribe((state, prev) => {
   let changed = false
   if (state.completed !== prev.completed) {
     progress = { ...progress, completed: state.completed }
+    changed = true
+  }
+  if (state.libraries !== prev.libraries) {
+    progress = { ...progress, libraries: state.libraries }
     changed = true
   }
   // typed code is saved per mission, a moment after the typing stops

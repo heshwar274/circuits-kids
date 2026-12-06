@@ -316,6 +316,9 @@ type CircuitState = {
   setRoom: (patch: Partial<Room>) => void
   setProgram: (program: Program) => void
   setCode: (code: string) => void
+  libraries: string[] // ids of the libraries installed in the player's space (📚)
+  installLibrary: (id: string) => void
+  removeLibrary: (id: string) => void
   setLang: (lang: 'blocks' | 'code') => void
   toggleMeter: () => void
   addProbe: (ref: TerminalRef) => void
@@ -528,6 +531,9 @@ export const useCircuit = create<CircuitState>((set) => ({
 
   setProgram: (program) => set({ program }),
   setCode: (code) => set({ code }),
+  libraries: [],
+  installLibrary: (id) => set((s) => (s.libraries.includes(id) ? s : { libraries: [...s.libraries, id] })),
+  removeLibrary: (id) => set((s) => ({ libraries: s.libraries.filter((x) => x !== id) })),
   setLang: (lang) => set({ lang }),
 
   toggleMeter: () => set((state) => ({ meterOn: !state.meterOn, probes: [] })),
@@ -562,4 +568,7 @@ export const useCircuit = create<CircuitState>((set) => ({
 }))
 // Test hook (only while developing, never in the real site): lets an automatic browser test
 // place parts, wire them and run missions.
-if (import.meta.env.DEV) import('./solutions').then(({ SOLUTIONS }) => Object.assign(window, { __circuit: useCircuit, __path: PATH, __solutions: SOLUTIONS }))
+if (import.meta.env.DEV)
+  Promise.all([import('./solutions'), import('./program')]).then(([{ SOLUTIONS }, { programToCode }]) =>
+    Object.assign(window, { __circuit: useCircuit, __path: PATH, __solutions: SOLUTIONS, __toCode: programToCode }),
+  )

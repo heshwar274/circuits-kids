@@ -14,6 +14,7 @@ import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
 import { NewSensorPart } from './components/NewSensors'
+import { libraryById } from './libraries'
 import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor } from './sensors'
 import type { NewSensor } from './sensors'
@@ -400,7 +401,8 @@ export default function Playground() {
   const setLang = useCircuit((s) => s.setLang)
   const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room } })
   // the code in the editor, checked as it is typed (for mission steps)
-  const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code) } : null), [lang, code])
+  const libraries = useCircuit((s) => s.libraries)
+  const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code, libraries) } : null), [lang, code, libraries])
   const env: Environment = { light, room, carDistance: carDistance(runtime.car) }
   const sim = simulate(parts, wires, requireResistor, env, runtime.drive)
   const boardPart = parts.find((p) => isBoard(p.type))
@@ -828,7 +830,9 @@ export default function Playground() {
         ? 'Your board has nothing to do yet! Type some instructions inside setup() or loop(), then press ⬆ Upload.'
         : 'Your board has no code yet! Press 🧩 Code at the bottom and add some blocks.'
   if (running && boardPart && lang === 'code' && runtime.view.error)
-    message = `🐞 Your code has a mistake on line ${runtime.view.error.line}, so the board can't run it. Read the red note in the code panel, fix it, then press ⬆ Upload.`
+    message = runtime.view.error.library
+      ? `📚 Your code uses the ${libraryById(runtime.view.error.library)?.name} library, but it isn't installed in your space yet. Open 📚 Libraries in the code panel, install it, then press ▶ Start again.`
+      : `🐞 Your code has a mistake on line ${runtime.view.error.line}, so the board can't run it. Read the red note in the code panel, fix it, then press ⬆ Upload.`
   if (running && boardPart && lang === 'code' && runtime.view.runError)
     message = `🐞 The board stopped at line ${runtime.view.runError.line}: ${runtime.view.runError.msg}`
   if (running && boardPart && lang === 'code' && !runtime.view.error && runtime.view.weakPins.length && !anyBurnt)
@@ -1994,7 +1998,7 @@ export default function Playground() {
               onClose={() => setCodeOpen(false)}
               onTypeCode={() => {
                 // start the typed code from the blocks, so nothing is lost
-                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone && !blockInfo.usesSpecial) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
+                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
                 setLang('code')
               }}
             />

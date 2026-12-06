@@ -3,6 +3,9 @@ import type { BoardType } from '../board'
 import { describeProgram, missingBlocks } from '../codeHelp'
 import { programToCode, scanProgram } from '../program'
 import type { Program } from '../program'
+import { useCircuit } from '../store'
+import { libraryFor } from '../libraries'
+import type { Library } from '../libraries'
 
 // 💡 Code help: a ladder of hints, from "what must it do?" to the whole answer.
 type Props = {
@@ -23,6 +26,9 @@ export default function CodeHelp({ goal, solution, program, board, lang, phoneLi
   const lines = describeProgram(solution)
   const missing = missingBlocks(scanProgram(program).types, scanProgram(solution).types)
   const code = programToCode(solution, board, phoneLink)
+  const installed = useCircuit((st) => st.libraries)
+  // the libraries the typed answer #includes that must be installed first
+  const needs = [...code.matchAll(/#include\s*[<"]([\w./]+)[>"]/g)].map((m) => libraryFor(m[1])).filter((l): l is Library => !!l && !l.builtIn)
 
   return (
     <div className="absolute right-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] w-[26rem] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-3xl border-4 border-amber-300 bg-amber-50 shadow-2xl">
@@ -99,7 +105,19 @@ export default function CodeHelp({ goal, solution, program, board, lang, phoneLi
                 ))}
               </div>
             ) : (
-              <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs leading-5 text-green-300">{code}</pre>
+              <>
+                <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs leading-5 text-green-300">{code}</pre>
+                {needs.length > 0 && (
+                  <p className="mt-1 text-xs font-bold text-slate-600">
+                    📚 This code needs:{' '}
+                    {needs.map((l) => (
+                      <span key={l.id} className={`mr-1 rounded px-1 ${installed.includes(l.id) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                        {l.name} {installed.includes(l.id) ? '✓ installed' : '(install it in 📚 Libraries)'}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </>
             )}
             <p className="mt-2 text-xs font-bold text-slate-500">Try building it yourself first: copying is OK, but you learn more by doing!</p>
           </div>

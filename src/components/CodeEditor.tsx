@@ -7,6 +7,8 @@ import type { CodeError } from '../arduino/lang'
 import { CONST_WORDS, FLOW_WORDS, FUNC_WORDS, TYPE_WORDS, WORD_GROUPS, WORDS, suggestions } from '../arduino/words'
 import type { Word } from '../arduino/words'
 import type { CodeView } from '../runtime'
+import { useCircuit } from '../store'
+import LibraryManager from './LibraryManager'
 
 // ======================================================================
 // ✍️ The typed-code editor: write real Arduino code, check it, upload it, and step through it.
@@ -139,10 +141,11 @@ type Props = {
   onClose: () => void
 }
 
-type Tab = 'code' | 'serial' | 'words'
+type Tab = 'code' | 'serial' | 'words' | 'libs'
 
 export default function CodeEditor({ board, code, onChange, view, running, serial, stepping, onStepping, onStep, onUpload, onSwitch, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('code')
+  const [libWanted, setLibWanted] = useState<string | null>(null) // a library the code asked for
   const area = useRef<HTMLTextAreaElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const caret = useRef<number | null>(null) // where to put the cursor after our own edits
@@ -217,7 +220,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   }
 
   const verify = () => {
-    const c = compile(code)
+    const c = compile(code, useCircuit.getState().libraries)
     setVerified(c.ok ? { code, error: null, warnings: c.warnings } : { code, error: c.error, warnings: [] })
   }
   const check = verified?.code === code ? verified : null
@@ -239,6 +242,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
             ['code', '✍️ Code'],
             ['serial', '🖥️ Serial'],
             ['words', '📖 Words'],
+            ['libs', '📚 Libraries'],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -384,6 +388,17 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
             {err ? (
               <Bubble tone="red" title={`🐞 Line ${err.line}`}>
                 {err.msg}
+                {err.library && (
+                  <button
+                    onClick={() => {
+                      setLibWanted(err.library ?? null)
+                      setTab('libs')
+                    }}
+                    className="mt-1 block rounded-full bg-indigo-500 px-3 py-1 text-xs font-extrabold text-white shadow hover:bg-indigo-600"
+                  >
+                    📚 Open Libraries
+                  </button>
+                )}
                 {view.runError && <span className="block pt-1 text-rose-500">The board stopped. Fix it, then press ⬆ Upload.</span>}
               </Bubble>
             ) : check && !running ? (
@@ -432,6 +447,8 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
           <div ref={serialEnd} />
         </div>
       )}
+
+      {tab === 'libs' && <LibraryManager board={board} highlight={libWanted} />}
 
       {tab === 'words' && (
         <div className="flex min-h-0 flex-1 flex-col">

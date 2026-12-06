@@ -84,6 +84,13 @@ export const WORDS: Word[] = [
   // libraries
   { word: '#include', group: 'Libraries', meaning: 'Borrows ready-made code (a library) that someone else wrote.', example: '#include <Servo.h>', complete: '#include <Servo.h>' },
   { word: 'Servo', group: 'Libraries', meaning: 'A servo motor object from the Servo library. Give it a name, attach a pin, then write an angle.', example: 'Servo arm;\narm.attach(9);\narm.write(90);', complete: 'Servo ' },
+  { word: 'DHT', group: 'Libraries', meaning: 'The DHT11 temperature + humidity sensor. Make it with its DATA pin, begin() it, then read.', example: '#include <DHT.h>\nDHT dht(2, DHT11);\n// in setup: dht.begin();\nfloat wet = dht.readHumidity();', complete: 'DHT dht(2, DHT11);' },
+  { word: 'readHumidity', group: 'Libraries', meaning: 'How wet the air is, in % (from a DHT11).', example: 'float wet = dht.readHumidity();', complete: 'readHumidity()' },
+  { word: 'readTemperature', group: 'Libraries', meaning: 'The temperature in °C (from a DHT11).', example: 'float hot = dht.readTemperature();', complete: 'readTemperature()' },
+  { word: 'KidsRemote', group: 'Libraries', meaning: 'Circuit Kids helper for the IR remote receiver. button() gives the button pressed (1 … 9), or 0.', example: '#include "KidsRemote.h"\nKidsRemote remote(11);\n// in setup: remote.begin();\nif (remote.button() == 1) { … }', complete: 'KidsRemote remote(11);' },
+  { word: 'KidsKeypad', group: 'Libraries', meaning: 'Circuit Kids helper for the keypad (on SDA/SCL). code() gives the number typed, or 0.', example: '#include "KidsKeypad.h"\nKidsKeypad keypad;\n// in setup: keypad.begin();\nif (keypad.code() == 1234) { … }', complete: 'KidsKeypad keypad;' },
+  { word: 'KidsCardReader', group: 'Libraries', meaning: 'Circuit Kids helper for the RFID card reader (on SDA/SCL). cardNumber() gives the card on it, or 0.', example: '#include "KidsCardReader.h"\nKidsCardReader reader;\n// in setup: reader.begin();\nif (reader.cardNumber() == 101) { … }', complete: 'KidsCardReader reader;' },
+  { word: 'KidsSteps', group: 'Libraries', meaning: 'Circuit Kids helper for the step counter (MPU6050, on SDA/SCL). count() gives the steps so far.', example: '#include "KidsSteps.h"\nKidsSteps steps;\n// in setup: steps.begin();\nlcd.print(steps.count());', complete: 'KidsSteps steps;' },
   { word: 'pulseIn', group: 'Libraries', meaning: 'Measures how long a pin stays HIGH, in microseconds. Used with the HC-SR04 distance sensor.', example: 'long time = pulseIn(10, HIGH);', complete: 'pulseIn(10, HIGH)' },
 ]
 
@@ -115,7 +122,7 @@ export function suggestions(prefix: string) {
 // the colour of each kind of word in the editor
 export const TYPE_WORDS = new Set(['void', 'int', 'long', 'float', 'double', 'bool', 'boolean', 'byte', 'char', 'const', 'unsigned', 'short', 'word'])
 export const FLOW_WORDS = new Set(['if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue'])
-export const CONST_WORDS = new Set(['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5'])
+export const CONST_WORDS = new Set(['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'DHT11'])
 export const FUNC_WORDS = new Set([
   'setup',
   'loop',
@@ -143,4 +150,9 @@ export const FUNC_WORDS = new Set([
   'Serial',
   'Servo',
   'LiquidCrystal_I2C',
+  'DHT',
+  'KidsRemote',
+  'KidsKeypad',
+  'KidsCardReader',
+  'KidsSteps',
 ])

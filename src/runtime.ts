@@ -168,7 +168,7 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
     runner.current = null
     if (running && boardType && lang === 'code') {
       const src = codeRef.current
-      const c = compile(src)
+      const c = compile(src, useCircuit.getState().libraries)
       if (c.ok) {
         runner.current = newRunner(c.sketch, boardType, performance.now())
         next = { ...NO_VIEW, uploaded: src, warnings: c.warnings, info: c.info }

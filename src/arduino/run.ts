@@ -2,7 +2,7 @@ import { BOARDS } from '../board'
 import type { BoardType } from '../board'
 import type { Outputs, World } from '../program'
 import { constantValue, pinName } from './lang'
-import type { Expr, Func, Sketch, Stmt, VarType } from './lang'
+import type { Expr, Func, ObjectClass, Sketch, Stmt, VarType } from './lang'
 
 // ======================================================================
 // Running typed Arduino code on the pretend board.
@@ -44,7 +44,7 @@ export type Runner = {
   lastTrig: string | null // the last pin pulsed HIGH (for pulseIn with an HC-SR04)
   toneEnds: Map<string, number>
   lcdCursor: [number, number]
-  objects: Map<string, { cls: 'Servo' | 'LCD'; pin?: string }>
+  objects: Map<string, { cls: ObjectClass; pin?: string; begun?: boolean }>
   gen: Generator<Pause, void, void>
   loops: number // how many times loop() has run
 }
@@ -119,7 +119,9 @@ class RunError extends Error {
 function* main(r: Runner): Generator<Pause, void, void> {
   for (const g of r.sketch.globals) {
     if (g.k === 'object') {
-      r.objects.set(g.name, { cls: g.cls })
+      // a DHT11 or remote is made with its pin: DHT dht(2, DHT11);  KidsRemote remote(11);
+      const pin = (g.cls === 'DHT' || g.cls === 'Remote') && g.args[0] ? pinOf(r, yield* expr(r, g.args[0], [r.globals]), g.line) : undefined
+      r.objects.set(g.name, { cls: g.cls, pin })
       continue
     }
     yield* stmt(r, g, [r.globals])
@@ -559,6 +561,7 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
     return I(0)
   }
   const o = r.objects.get(obj)!
+  if (o.cls !== 'Servo' && o.cls !== 'LCD') return sensorMethod(r, o, obj, name, line)
   if (o.cls === 'Servo') {
     if (name === 'attach') {
       o.pin = pinOf(r, a[0], line)
@@ -593,6 +596,49 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
       r.say = name === 'backlight' ? 'The screen light turns on.' : 'The screen is ready.'
   }
   return I(0)
+}
+
+// the sensors with their own library: DHT11, IR remote, keypad, card reader, step counter
+function sensorMethod(r: Runner, o: { cls: ObjectClass; pin?: string; begun?: boolean }, obj: string, name: string, line: number): Val {
+  if (name === 'begin') {
+    o.begun = true
+    r.say = { DHT: 'The DHT11 wakes up and starts measuring.', Remote: 'The IR receiver starts listening for the remote.', Keypad: 'The keypad is ready for a code.', Card: 'The card reader is ready.', Steps: 'The step counter starts counting.' }[o.cls as 'DHT'] ?? 'Ready.'
+    return I(0)
+  }
+  if (!o.begun) throw new RunError(line, `Start it first: put  ${obj}.begin();  in setup().`)
+  const w = r.world!
+  switch (o.cls) {
+    case 'DHT': {
+      const d = w.dht(o.pin!)
+      if (!d) {
+        r.say = `No answer from the DHT11 (nan). Check its power, and DATA → pin ${show(o.pin!)}.`
+        return F(NaN)
+      }
+      const v = name === 'readHumidity' ? d.humidity : d.temp
+      r.say = name === 'readHumidity' ? `The DHT11 says the air is ${v}% wet.` : `The DHT11 says it is ${v} °C.`
+      return F(v)
+    }
+    case 'Remote': {
+      const b = w.irButton(o.pin!)
+      r.say = b ? `The remote's button ${b} was pressed!` : 'No remote button is pressed (0).'
+      return I(b)
+    }
+    case 'Keypad': {
+      const c = w.bus('keypad')
+      r.say = c ? `Someone typed the code ${c}.` : 'No code typed yet (0).'
+      return I(c)
+    }
+    case 'Card': {
+      const c = w.bus('card')
+      r.say = c ? `Card number ${c} is on the reader.` : 'No card on the reader (0).'
+      return I(c)
+    }
+    default: {
+      const s = w.bus('steps')
+      r.say = `${s} steps counted so far.`
+      return I(s)
+    }
+  }
 }
 
 // ======================================================================

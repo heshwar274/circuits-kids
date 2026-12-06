@@ -1,5 +1,6 @@
 import { BOARDS } from '../board'
 import type { BoardType } from '../board'
+import { libraryFor } from '../libraries'
 
 // ======================================================================
 // Real Arduino code (the beginner part of C++), read by a friendly checker.
@@ -17,7 +18,7 @@ type Tok =
   | { t: 'define'; v: string; value: string; line: number }
   | { t: 'eof'; v: ''; line: number }
 
-export type CodeError = { line: number; msg: string }
+export type CodeError = { line: number; msg: string; library?: string } // library: a library to install
 class Oops extends Error {
   line: number
   constructor(line: number, msg: string) {
@@ -146,7 +147,7 @@ export type Stmt =
   | { k: 'continue'; line: number }
 
 export type Func = { name: string; ret: VarType | 'void'; params: { name: string; type: VarType }[]; body: Stmt & { k: 'block' }; line: number }
-export type ObjectClass = 'Servo' | 'LCD'
+export type ObjectClass = 'Servo' | 'LCD' | 'DHT' | 'Remote' | 'Keypad' | 'Card' | 'Steps'
 
 export type Sketch = {
   globals: Stmt[] // variable and object declarations, in order
@@ -173,7 +174,27 @@ const TYPES: Record<string, VarType | 'void'> = {
   int32_t: 'long',
   uint32_t: 'long',
 }
-const CLASSES: Record<string, ObjectClass> = { Servo: 'Servo', LiquidCrystal_I2C: 'LCD' }
+const CLASSES: Record<string, ObjectClass> = {
+  Servo: 'Servo',
+  LiquidCrystal_I2C: 'LCD',
+  DHT: 'DHT',
+  KidsRemote: 'Remote',
+  KidsKeypad: 'Keypad',
+  KidsCardReader: 'Card',
+  KidsSteps: 'Steps',
+}
+// the word you type for each kind of object
+export const CLASS_WORD: Record<ObjectClass, string> = Object.fromEntries(Object.entries(CLASSES).map(([w, c]) => [c, w])) as Record<ObjectClass, string>
+// what each kind of object needs: its #include, and what goes in its brackets when it is made
+const CLASS_NEEDS: Record<ObjectClass, { include: RegExp; includeText: string; args: number[]; example: string }> = {
+  Servo: { include: /servo\.h$/i, includeText: '#include <Servo.h>', args: [0], example: 'Servo arm;' },
+  LCD: { include: /liquidcrystal_i2c/i, includeText: '#include <LiquidCrystal_I2C.h>', args: [0, 1, 2, 3], example: 'LiquidCrystal_I2C lcd(0x27, 16, 2);' },
+  DHT: { include: /^dht\.h$/i, includeText: '#include <DHT.h>', args: [2], example: 'DHT dht(2, DHT11);' },
+  Remote: { include: /kidsremote/i, includeText: '#include "KidsRemote.h"', args: [1], example: 'KidsRemote remote(11);' },
+  Keypad: { include: /kidskeypad/i, includeText: '#include "KidsKeypad.h"', args: [0], example: 'KidsKeypad keypad;' },
+  Card: { include: /kidscardreader/i, includeText: '#include "KidsCardReader.h"', args: [0], example: 'KidsCardReader reader;' },
+  Steps: { include: /kidssteps/i, includeText: '#include "KidsSteps.h"', args: [0], example: 'KidsSteps steps;' },
+}
 
 // ---------- parser ----------
 
@@ -271,8 +292,8 @@ class Parser {
       }
       if (t.t === 'id' && t.v === 'KidsPhone')
         throw new Oops(t.line, 'The phone controls only work with 🧩 Blocks for now. Switch back to Blocks to use the phone.')
-      if (t.t === 'id' && ['DHT', 'KidsKeypad', 'KidsCardReader', 'KidsSteps', 'IRrecv'].includes(t.v))
-        throw new Oops(t.line, 'This sensor (DHT11, keypad, card reader, step counter or IR remote) only works with 🧩 Blocks for now. Switch back to Blocks to use it.')
+      if (t.t === 'id' && (t.v === 'IRrecv' || t.v === 'IrReceiver'))
+        throw new Oops(t.line, 'For the IR remote, use the Circuit Kids helper:  #include "KidsRemote.h"  then  KidsRemote remote(11);  and  remote.button()  gives the button (1 … 9).')
       this.wrongCase()
       const ty = this.typeWord()
       if (!ty) {
@@ -592,9 +613,30 @@ export const METHODS: Record<string, Record<string, { args: number[]; example: s
     print: { args: [1, 2], example: 'lcd.print("Hi!");' },
     clear: { args: [0], example: 'lcd.clear();' },
   },
+  DHT: {
+    begin: { args: [0], example: 'dht.begin();' },
+    readHumidity: { args: [0], example: 'dht.readHumidity()', returns: true },
+    readTemperature: { args: [0], example: 'dht.readTemperature()', returns: true },
+  },
+  Remote: {
+    begin: { args: [0], example: 'remote.begin();' },
+    button: { args: [0], example: 'remote.button()', returns: true },
+  },
+  Keypad: {
+    begin: { args: [0], example: 'keypad.begin();' },
+    code: { args: [0], example: 'keypad.code()', returns: true },
+  },
+  Card: {
+    begin: { args: [0], example: 'reader.begin();' },
+    cardNumber: { args: [0], example: 'reader.cardNumber()', returns: true },
+  },
+  Steps: {
+    begin: { args: [0], example: 'steps.begin();' },
+    count: { args: [0], example: 'steps.count()', returns: true },
+  },
 }
 
-export const CONSTANTS = ['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'DEC', 'HEX', 'BIN']
+export const CONSTANTS = ['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'DEC', 'HEX', 'BIN', 'DHT11', 'DHT22']
 const KEYWORDS = ['if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'const', 'unsigned', ...Object.keys(TYPES)]
 
 // how alike two words are (number of single-letter edits)
@@ -637,6 +679,7 @@ export type CodeInfo = {
   varInDelay: boolean // delay(someVariable)
   statements: number // instructions inside setup and loop
   usesLcd: boolean
+  classes: ObjectClass[] // the kinds of objects made (Servo, DHT…)
 }
 
 export type Compiled =
@@ -721,7 +764,10 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
           throw new Oops(e.line, `I don't know "${e.obj}".${suggest(e.obj, ['Serial', ...objects.keys()])} Things like a Servo must be made first, at the top: Servo ${e.obj};`)
         }
         const m = METHODS[cls][e.name]
-        if (!m) throw new Oops(e.line, `${e.obj} can't do "${e.name}".${suggest(e.name, Object.keys(METHODS[cls]))}`)
+        if (!m) {
+          const can = Object.keys(METHODS[cls])
+          throw new Oops(e.line, `${e.obj} can't do "${e.name}".${suggest(e.name, can) || ` It can do: ${can.map((n) => `${e.obj}.${n}()`).join(', ')}.`}`)
+        }
         if (!m.args.includes(e.args.length)) throw new Oops(e.line, `${e.obj}.${e.name} needs ${m.args[0]} thing${m.args[0] === 1 ? '' : 's'} in its brackets, like ${m.example}`)
         noteWord(`${cls}.${e.name}`)
         e.args.forEach((a) => expr(a, scopes))
@@ -807,7 +853,11 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
     if (g.k === 'object') {
       if (objects.has(g.name) || globalScope.has(g.name)) throw new Oops(g.line, `The name ${g.name} is used twice.`)
       objects.set(g.name, g.cls)
-      noteWord(g.cls === 'LCD' ? 'LiquidCrystal_I2C' : 'Servo')
+      const need = CLASS_NEEDS[g.cls]
+      if (!need.args.includes(g.args.length)) throw new Oops(g.line, `Make it like this: ${need.example}`)
+      g.args.forEach((a) => expr(a, [globalScope]))
+      noteWord(CLASS_WORD[g.cls])
+      info.classes.push(g.cls)
       if (g.cls === 'LCD') info.usesLcd = true
       return
     }
@@ -832,7 +882,8 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
   where = null
 }
 
-export function compile(src: string): Compiled {
+// installed: the ids of the libraries in the player's space (null = don't check, e.g. in lessons)
+export function compile(src: string, installed: string[] | null = null): Compiled {
   const comments: number[] = []
   const info: CodeInfo = {
     words: new Set(),
@@ -845,20 +896,35 @@ export function compile(src: string): Compiled {
     varInDelay: false,
     statements: 0,
     usesLcd: false,
+    classes: [],
   }
   try {
     const toks = tokenize(src, comments)
     info.comments = comments.length
     if (comments.length) info.words.add('comment')
     toks.forEach((t) => t.t === 'include' && info.libraries.push(t.v))
+    // every #include must be a library that is built in, or installed in the player's space
+    for (const t of toks) {
+      if (t.t !== 'include' || /^(arduino|kidsphone)\.h$/i.test(t.v)) continue
+      const lib = libraryFor(t.v)
+      if (!lib)
+        return { ok: false, error: { line: t.line, msg: `I don't know a library called ${t.v}. Open the 📚 Libraries tab to see the libraries you can install.` }, info }
+      if (installed && !lib.builtIn && !installed.includes(lib.id))
+        return {
+          ok: false,
+          error: { line: t.line, msg: `📚 The "${lib.name}" library is not installed in your space yet. Open the 📚 Libraries tab, install it, then try again.`, library: lib.id },
+          info,
+        }
+    }
     if (toks.length === 1) return { ok: false, error: { line: 1, msg: 'The page is empty. Start with  void setup() { }  and  void loop() { }' }, info }
     const sk = new Parser(toks).sketch()
     const warnings: CodeError[] = []
     check(sk, info, warnings)
-    if (info.words.has('Servo') && !info.libraries.some((l) => l.toLowerCase() === 'servo.h'))
-      return { ok: false, error: { line: 1, msg: 'To use a Servo, add this at the very top:  #include <Servo.h>' }, info }
-    if (info.usesLcd && !info.libraries.some((l) => /liquidcrystal_i2c/i.test(l)))
-      return { ok: false, error: { line: 1, msg: 'To use the screen, add this at the very top:  #include <LiquidCrystal_I2C.h>' }, info }
+    for (const cls of info.classes) {
+      const need = CLASS_NEEDS[cls]
+      if (!info.libraries.some((l) => need.include.test(l)))
+        return { ok: false, error: { line: 1, msg: `To use ${CLASS_WORD[cls]}, add this at the very top:  ${need.includeText}` }, info }
+    }
     return { ok: true, sketch: sk, info, warnings }
   } catch (e) {
     if (e instanceof Oops) return { ok: false, error: { line: e.line, msg: e.message }, info }
@@ -872,7 +938,7 @@ export function compile(src: string): Compiled {
 export function constantValue(name: string, board: BoardType): number | undefined {
   const a = name.match(/^A([0-5])$/)
   if (a) return board === 'arduino' ? 14 + Number(a[1]) : [36, 39, 34, 35, 32, 33][Number(a[1])]
-  const fixed: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, OUTPUT: 1, INPUT: 0, INPUT_PULLUP: 2, DEC: 10, HEX: 16, BIN: 2 }
+  const fixed: Record<string, number> = { HIGH: 1, LOW: 0, true: 1, false: 0, OUTPUT: 1, INPUT: 0, INPUT_PULLUP: 2, DEC: 10, HEX: 16, BIN: 2, DHT11: 11, DHT22: 22 }
   if (name === 'LED_BUILTIN') return board === 'arduino' ? 13 : 2
   return fixed[name]
 }
