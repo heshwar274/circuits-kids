@@ -266,9 +266,19 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
     <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl border-4 border-indigo-300 bg-indigo-50 shadow-lg">
       {/* tabs */}
       <div className="flex items-center gap-1 border-b-2 border-indigo-200 bg-indigo-100 px-2 py-1.5">
+        {onSwitch && (
+          <button
+            onClick={onSwitch}
+            disabled={running}
+            title={running ? 'Press ⏹ Stop first' : 'Build with blocks instead'}
+            className="rounded-full px-2 py-1 text-sm font-extrabold text-indigo-700 hover:bg-indigo-200 disabled:opacity-40"
+          >
+            🧩 Blocks
+          </button>
+        )}
         {(
           [
-            ['code', '✍️ Code'],
+            ['code', '📄 Code'],
             ['serial', '🖥️ Serial'],
             ['words', '📖 Words'],
             ['libs', '📚 Libraries'],
@@ -277,16 +287,11 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`rounded-full px-3 py-1 text-sm font-extrabold ${tab === k ? 'bg-indigo-500 text-white' : 'text-indigo-700 hover:bg-indigo-200'}`}
+            className={`rounded-full px-2 py-1 text-sm font-extrabold ${tab === k ? 'bg-indigo-500 text-white' : 'text-indigo-700 hover:bg-indigo-200'}`}
           >
             {label}
           </button>
         ))}
-        {onSwitch && (
-          <button onClick={onSwitch} title="Build with blocks instead" className="rounded-full px-2 py-1 text-xs font-extrabold text-indigo-500 hover:bg-indigo-200">
-            🧩 Blocks
-          </button>
-        )}
         <span className={`ml-auto text-xs font-extrabold ${running ? 'text-green-600' : 'text-slate-500'}`}>{running ? '● running' : '○ stopped'}</span>
         <button onClick={onClose} title="Hide the code" className="ml-1 rounded-full px-2 font-extrabold text-slate-500 hover:bg-indigo-200">
           ✕

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import Mascot from './Mascot'
+import ThemeButton from './ThemeButton'
+import { useScreenTheme } from '../theme'
 import { AVATARS, LocalAccounts, passwordProblem, useAuth, usernameProblem } from '../auth'
 
 // ======================================================================
@@ -63,6 +65,7 @@ export default function Welcome() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const { login, register, playAsGuest } = useAuth()
+  const dark = useScreenTheme((s) => s.dark)
 
   const switchTab = (t: Tab) => {
     setTab(t)
@@ -97,7 +100,8 @@ export default function Welcome() {
   const picked = players.find((p) => p.username.toLowerCase() === username.trim().toLowerCase())
 
   return (
-    <div className="h-screen overflow-y-auto bg-gradient-to-b from-sky-200 to-sky-100 px-4 py-8">
+    <div className={`h-screen overflow-y-auto bg-gradient-to-b from-sky-200 to-sky-100 px-4 py-8 ${dark ? 'screen-dark' : ''}`}>
+      <ThemeButton className="fixed right-4 top-4 z-10" />
       <div className="mx-auto flex max-w-xl flex-col items-center">
         <h1 className="text-5xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
 

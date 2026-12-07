@@ -83,6 +83,16 @@ export function computeFacts(i: Input): string[] {
   if (running && turning('motor')) f.push('spin')
   if (running && turning('pump')) f.push('pumping')
   if (running && sim.transistorsOn.size) f.push('transistorOn')
+  // the light divider: a light sensor and a resistor meet at a transistor's B leg
+  const transistors = parts.filter((p) => p.type === 'transistor')
+  if (transistors.length && types.has('ldr')) {
+    const at = (partId: number, term: string) => sim.nodeOf({ partId, term })
+    const touches = (type: string, node: string) => parts.some((p) => p.type === type && [at(p.id, 'a'), at(p.id, 'b')].includes(node))
+    if (transistors.some((t) => touches('ldr', at(t.id, 'base')) && touches('resistor', at(t.id, 'base')))) f.push('ldrDivider')
+    // a real street light: an LED is ON in the dark and OFF in the sun
+    const lit = (light: number) => simulate(parts, i.wires, i.requireResistor, { ...i.env, light }).lit.size > 0
+    if (lit(0.05) && !lit(1)) f.push('nightSwitch')
+  }
   if (running && [...sim.relaysOn].some((id) => byCode(idle?.relaysOn ?? new Set(), id))) f.push('relayOn')
   if (running && buzzing) f.push('sound')
   if (running && i.out.tones.size && buzzing) i.out.tones.forEach((hz) => f.push(`tone:${hz}`))
@@ -253,7 +263,12 @@ function typedFacts(src: string, c: Compiled): string[] {
   if (/\/\/\s*\S/.test(src)) f.push('typedComment')
   if (!c.ok) return [...f, 'typedError']
   f.push('typedOk')
-  c.info.words.forEach((w) => f.push(`typed:${w}`))
+  c.info.words.forEach((w) => {
+    f.push(`typed:${w}`)
+    AS_BLOCK[w]?.forEach((b) => f.push(b)) // typed code counts as the matching blocks, even before Start
+  })
+  if (c.info.statements > 0) f.push('code')
+  if (c.info.words.has('int') || c.info.words.has('float') || c.info.words.has('long')) f.push('code:set')
   c.info.setupWords.forEach((w) => f.push(`typedSetup:${w}`))
   c.info.loopWords.forEach((w) => f.push(`typedLoop:${w}`))
   if (c.info.varInDelay) f.push('typedVarInDelay')

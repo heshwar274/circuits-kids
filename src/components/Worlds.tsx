@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { DoorBackdrop, DoorProps, GreenhouseBackdrop, GreenhouseProps, HouseBackdrop, HouseProps, KitchenBackdrop, KitchenProps, MuseumBackdrop, MuseumProps, ParkBackdrop, ParkProps } from './Worlds2'
 import { FactoryBackdrop, FactoryProps, GarageBackdrop, GarageProps, GardenBackdrop, GateBackdrop, LivingBackdrop, LivingProps, NightBackdrop, NightProps, SeaBackdrop, StreetBackdrop, StreetProps, TrackBackdrop, TrackProps } from './Worlds3'
-import { Bubble, Cloud, Frame, Stars, Sun, TapRing } from './worldKit'
+import { Bubble, Cloud, Frame, SpinUp, Stars, Sun, TapRing } from './worldKit'
+import RealParts from './RealParts'
 import { clamp01, mix } from '../worlds'
 
 // Real-life worlds drawn behind the board. A sensor mission happens in a place
@@ -219,14 +220,14 @@ function FarmBackdrop({ live }: { live: WorldLive }) {
       )}
 
       {/* the soil sensor, stuck in the ground */}
-      <g transform="translate(400 735)">
+      {live.types.includes('soil') && <g transform="translate(400 735)">
         <path d="M -10 0 L -10 50 L -4 62 L 2 50 L 2 0 M 18 0 L 18 50 L 24 62 L 30 50 L 30 0" fill="#d4d4d8" stroke="#52525b" strokeWidth="4" strokeLinejoin="round" />
         <rect x="-22" y="-46" width="64" height="50" rx="8" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="5" />
         <circle cx="30" cy="-34" r="7" fill={live.sensorOn ? '#ef4444' : '#7f1d1d'} />
         {live.sensorOn && <circle cx="30" cy="-34" r="14" fill="#f87171" opacity="0.4" />}
         <path d="M 10 -46 C 10 -90 -60 -80 -80 -120" fill="none" stroke="#f97316" strokeWidth="5" strokeLinecap="round" />
         <path d="M 4 -46 C 4 -96 -70 -88 -92 -126" fill="none" stroke="#111827" strokeWidth="5" strokeLinecap="round" />
-      </g>
+      </g>}
 
       {/* wooden sign: the soil reading */}
       <g transform="translate(1000 520)">
@@ -265,6 +266,7 @@ function FarmBackdrop({ live }: { live: WorldLive }) {
 }
 
 function FarmProps({ live, onAct }: { live: WorldLive; onAct: (a: WorldAction) => void }) {
+  if (!live.types.includes('soil')) return null // rain and sun only matter to a soil sensor
   return (
     <Frame interactive>
       {/* the rain cloud: tap to make it rain */}
@@ -307,7 +309,9 @@ function FarmProps({ live, onAct }: { live: WorldLive; onAct: (a: WorldAction) =
 // ======================================================================
 
 function RoomBackdrop({ live }: { live: WorldLive }) {
-  const t = live.room.temp
+  const has = (k: string) => live.types.includes(k)
+  const feelsTemp = has('temp') // hot and cold only matter with a temperature sensor
+  const t = feelsTemp ? live.room.temp : 22
   const hot = clamp01((t - 26) / 12) // 0 … 1
   const cold = clamp01((16 - t) / 12) // 0 … 1
   const wall = mix(mix('#fef3c7', '#fdba74', hot), '#bfdbfe', cold)
@@ -315,12 +319,15 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
   const outsideTop = live.night ? '#0b1026' : t >= 30 ? '#f59e0b' : t <= 12 ? '#94a3b8' : '#38bdf8'
   const outsideBottom = live.night ? '#312e81' : t >= 30 ? '#fde68a' : t <= 12 ? '#e2e8f0' : '#bae6fd'
   const fanOn = live.fan > 0.05
-  const face = t >= 30 ? (fanOn ? '😌' : '🥵') : t >= 27 ? '😅' : t <= 12 ? '🥶' : t <= 17 ? '😬' : '😊'
-  const says =
-    t >= 30 ? (fanOn ? 'Ahh, nice breeze! 🌬️' : 'Sooo hot! Turn on the fan!') : t <= 12 ? 'Brrr! So cold! 🧣' : t >= 27 ? 'Getting warm…' : live.room.motion ? 'Hi! 👋' : 'Just right! 😌'
+  const lampOn = live.lights.length > 0
+  const dark = live.night && !lampOn
+  const face = dark ? '😟' : t >= 30 ? (fanOn ? '😌' : '🥵') : t >= 27 ? '😅' : t <= 12 ? '🥶' : t <= 17 ? '😬' : '😊'
+  const says = feelsTemp
+    ? t >= 30 ? (fanOn ? 'Ahh, nice breeze! 🌬️' : 'Sooo hot! Turn on the fan!') : t <= 12 ? 'Brrr! So cold! 🧣' : t >= 27 ? 'Getting warm…' : live.room.motion ? 'Hi! 👋' : 'Just right! 😌'
+    : dark ? 'It is so dark… turn on the light!' : live.night ? 'Thanks for the light! 😊' : fanOn ? 'Nice breeze! 🌬️' : live.room.motion ? 'Hi! 👋' : 'Hello! 😊'
   const mercury = clamp01(t / 45)
   const lampColor = live.lights[0]
-  const fanDur = fanOn ? Math.max(0.12, 0.6 - live.fan * 0.5) : 0
+  const SLOW = { transition: 'fill 0.5s, opacity 0.5s, transform 0.8s' } // things change gently, not in a blink
   return (
     <Frame>
       <defs>
@@ -395,16 +402,23 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
       {/* ceiling lamp: glows when an LED is on */}
       <g>
         <line x1="760" y1="0" x2="760" y2="70" stroke="#334155" strokeWidth="5" />
-        {lampColor && <circle cx="760" cy="110" r="230" fill="url(#room-lamp)" />}
-        <path d="M 710 70 L 810 70 L 840 120 L 680 120 Z" fill={lampColor ? '#fde68a' : '#e2e8f0'} stroke="#334155" strokeWidth="5" strokeLinejoin="round" />
-        <circle cx="760" cy="126" r="14" fill={lampColor ?? '#cbd5e1'} stroke="#334155" strokeWidth="4" />
+        <circle cx="760" cy="110" r="230" fill="url(#room-lamp)" style={{ ...SLOW, opacity: lampColor ? 0.35 + 0.65 * clamp01(live.lightLevel) : 0 }} />
+        <path d="M 710 70 L 810 70 L 840 120 L 680 120 Z" style={{ ...SLOW, fill: lampColor ? '#fde68a' : '#e2e8f0' }} stroke="#334155" strokeWidth="5" strokeLinejoin="round" />
+        <circle cx="760" cy="126" r="14" style={{ ...SLOW, fill: lampColor ?? '#cbd5e1' }} stroke="#334155" strokeWidth="4" />
       </g>
 
-      {/* big wall thermometer */}
-      <g transform="translate(330 140)">
+      {/* big wall thermometer (temperature sensor only) */}
+      {feelsTemp && <g transform="translate(300 140)">
         <rect x="-60" y="-30" width="120" height="440" rx="30" fill="white" stroke="#334155" strokeWidth="6" />
         <rect x="-14" y="10" width="28" height="300" rx="14" fill="#f1f5f9" stroke="#334155" strokeWidth="4" />
-        <rect x="-9" y={10 + 300 * (1 - mercury)} width="18" height={300 * mercury + 10} rx="9" fill={mix('#3b82f6', '#ef4444', clamp01(t / 35))} />
+        <rect
+          x="-9"
+          y="10"
+          width="18"
+          height="310"
+          rx="9"
+          style={{ ...SLOW, fill: mix('#3b82f6', '#ef4444', clamp01(t / 35)), transform: `scaleY(${(300 * mercury + 10) / 310})`, transformBox: 'fill-box', transformOrigin: 'bottom' }}
+        />
         <circle cx="0" cy="340" r="30" fill={mix('#3b82f6', '#ef4444', clamp01(t / 35))} stroke="#334155" strokeWidth="5" />
         {[0, 15, 30, 45].map((v) => (
           <g key={v}>
@@ -416,10 +430,10 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
         <text x="0" y="460" fontSize="34" fontWeight="900" textAnchor="middle" fill={t >= 30 ? '#fb923c' : t <= 12 ? '#7dd3fc' : '#86efac'}>
           {Math.round(t)} °C
         </text>
-      </g>
+      </g>}
 
       {/* alarm siren on the wall: flashes while a buzzer buzzes */}
-      <g transform="translate(560 120)">
+      {has('buzzer') && <g transform="translate(560 120)">
         <rect x="-34" y="20" width="68" height="18" rx="6" fill="#334155" />
         <path d="M -28 22 Q -28 -34 0 -34 Q 28 -34 28 22 Z" fill={live.sounding ? '#ef4444' : '#fecaca'} stroke="#7f1d1d" strokeWidth="5">
           {live.sounding && <animate attributeName="fill" values="#ef4444;#fecaca;#ef4444" dur="0.5s" repeatCount="indefinite" />}
@@ -432,7 +446,7 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
               <animate attributeName="opacity" values="0;1;0" dur="0.6s" begin={`${i * 0.2}s`} repeatCount="indefinite" />
             </g>
           ))}
-      </g>
+      </g>}
 
       {/* smart screen on the wall: the LCD's text */}
       {live.lcd && (
@@ -485,18 +499,18 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
       </g>
       <Bubble x={570} y={480} text={says} w={340} />
 
-      {/* table fan: spins when a motor runs */}
+      {/* bedside table, with a fan on it when there is a motor */}
       <g transform="translate(1010 560)">
         <rect x="-70" y="80" width="140" height="80" rx="10" fill="#a16207" stroke="#451a03" strokeWidth="6" />
+        {has('motor') && <g>
         <rect x="-8" y="0" width="16" height="84" fill="#475569" />
         <ellipse cx="0" cy="84" rx="40" ry="10" fill="#334155" />
         <circle cx="0" cy="-30" r="70" fill="#e0f2fe" stroke="#334155" strokeWidth="6" opacity="0.9" />
-        <g style={fanOn ? { animation: `world-spin ${fanDur}s linear infinite`, transformBox: 'fill-box', transformOrigin: 'center' } : undefined}>
+        <SpinUp revs={fanOn ? 0.8 + live.fan * 2.4 : 0} cx={0} cy={-30}>
           {[0, 120, 240].map((a) => (
             <ellipse key={a} cx="0" cy="-60" rx="18" ry="30" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="4" transform={`rotate(${a} 0 -30)`} />
           ))}
-          <circle cx="0" cy="-30" r="70" fill="none" />
-        </g>
+        </SpinUp>
         <circle cx="0" cy="-30" r="12" fill="#334155" />
         {fanOn &&
           [0, 1, 2].map((i) => (
@@ -504,46 +518,61 @@ function RoomBackdrop({ live }: { live: WorldLive }) {
               <animate attributeName="opacity" values="0;1;0" dur="0.9s" begin={`${i * 0.3}s`} repeatCount="indefinite" />
             </path>
           ))}
+        </g>}
       </g>
 
       {/* the temperature sensor on the shelf */}
-      <g transform="translate(1180 560)">
+      {feelsTemp && <g transform="translate(1180 560)">
         <rect x="-60" y="60" width="200" height="16" rx="4" fill="#92400e" />
         <rect x="-10" y="10" width="70" height="50" rx="8" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="5" />
         <path d="M 10 10 L 10 -14 Q 25 -30 40 -14 L 40 10 Z" fill="#111827" />
-        <circle cx="48" cy="22" r="6" fill={live.sensorOn ? '#ef4444' : '#7f1d1d'} />
-        {live.sensorOn && <circle cx="48" cy="22" r="12" fill="#f87171" opacity="0.4" />}
+        <circle cx="48" cy="22" r="6" style={{ ...SLOW, fill: live.sensorOn ? '#ef4444' : '#7f1d1d' }} />
+        <circle cx="48" cy="22" r="12" fill="#f87171" style={{ ...SLOW, opacity: live.sensorOn ? 0.4 : 0 }} />
         <text x="90" y="50" fontSize="40">🌵</text>
-      </g>
+      </g>}
 
       {/* heat or frost over everything */}
       {hot > 0 && <rect width="1600" height="900" fill="url(#room-heat)" opacity={hot} />}
       {cold > 0 && <rect width="1600" height="900" fill="url(#room-frost)" opacity={cold} />}
-      {live.night && !lampColor && <rect width="1600" height="900" fill="#0b1026" opacity="0.45" />}
+      {live.night && <rect width="1600" height="900" fill="#0b1026" pointerEvents="none" style={{ ...SLOW, opacity: lampColor ? 0.45 * (1 - clamp01(live.lightLevel)) : 0.45 }} />}
     </Frame>
   )
 }
 
 function RoomProps({ live, onAct }: { live: WorldLive; onAct: (a: WorldAction) => void }) {
+  const has = (t: string) => live.types.includes(t)
   return (
     <Frame interactive>
-      {/* the sun outside: tap to heat the room */}
-      <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onAct('hotter') }}>
-        <title>Tap: hotter (+5 °C)</title>
-        <TapRing cx={1235} cy={190} r={62} />
-        <Sun cx={1235} cy={190} r={36} glow={clamp01((live.room.temp - 20) / 20)} />
-        <rect x="1190" y="248" width="90" height="34" rx="17" fill="#f97316" />
-        <text x="1235" y="273" fontSize="22" fontWeight="900" textAnchor="middle" fill="white">+5 °C</text>
-      </g>
-      {/* the snow cloud: tap to cool the room */}
-      <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onAct('colder') }}>
-        <title>Tap: colder (−5 °C)</title>
-        <TapRing cx={1045} cy={190} r={62} />
-        <Cloud cx={1045} cy={210} s={0.42} fill="#f1f5f9" stroke="#64748b" />
-        <text x="1045" y="200" fontSize="30" textAnchor="middle">❄️</text>
-        <rect x="1000" y="248" width="90" height="34" rx="17" fill="#0ea5e9" />
-        <text x="1045" y="273" fontSize="22" fontWeight="900" textAnchor="middle" fill="white">−5 °C</text>
-      </g>
+      {/* the motion sensor (PIR) high in the corner: tap it to walk past */}
+      {has('pir') && (
+        <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onAct({ room: { motion: !live.room.motion } }) }}>
+          <title>Tap: someone walks past</title>
+          <rect x="870" y="0" width="70" height="18" fill="#e2e8f0" stroke="#64748b" strokeWidth="3" />
+          <path d="M 878 18 Q 905 66 932 18 Z" fill="#f8fafc" stroke="#64748b" strokeWidth="4" />
+          <circle cx="905" cy="34" r="5" style={{ fill: live.sensorOn && live.room.motion ? '#ef4444' : '#94a3b8', transition: 'fill 0.4s' }} />
+          <TapRing cx={905} cy={30} r={44} />
+        </g>
+      )}
+      {/* hotter / colder: only with a temperature sensor */}
+      {has('temp') && (
+        <>
+          <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onAct('hotter') }}>
+            <title>Tap: hotter (+5 °C)</title>
+            <TapRing cx={1235} cy={190} r={62} />
+            <Sun cx={1235} cy={190} r={36} glow={clamp01((live.room.temp - 20) / 20)} />
+            <rect x="1190" y="248" width="90" height="34" rx="17" fill="#f97316" />
+            <text x="1235" y="273" fontSize="22" fontWeight="900" textAnchor="middle" fill="white">+5 °C</text>
+          </g>
+          <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onAct('colder') }}>
+            <title>Tap: colder (−5 °C)</title>
+            <TapRing cx={1045} cy={190} r={62} />
+            <Cloud cx={1045} cy={210} s={0.42} fill="#f1f5f9" stroke="#64748b" />
+            <text x="1045" y="200" fontSize="30" textAnchor="middle">❄️</text>
+            <rect x="1000" y="248" width="90" height="34" rx="17" fill="#0ea5e9" />
+            <text x="1045" y="273" fontSize="22" fontWeight="900" textAnchor="middle" fill="white">−5 °C</text>
+          </g>
+        </>
+      )}
     </Frame>
   )
 }
@@ -579,5 +608,10 @@ export function WorldBackdrop({ kind, live }: { kind: WorldKind; live: WorldLive
 
 export function WorldProps({ kind, live, onAct }: { kind: WorldKind; live: WorldLive; onAct: (a: WorldAction) => void }) {
   const Props = WORLDS[kind][1]
-  return Props ? <Props live={live} onAct={onAct} /> : null
+  return (
+    <>
+      {Props && <Props live={live} onAct={onAct} />}
+      <RealParts kind={kind} live={live} onAct={onAct} />
+    </>
+  )
 }

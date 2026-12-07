@@ -1,4 +1,6 @@
 import Mascot from './Mascot'
+import ThemeButton from './ThemeButton'
+import { useScreenTheme } from '../theme'
 import { Fragment } from 'react'
 import { CHAPTERS, PATH } from '../path'
 
@@ -19,16 +21,17 @@ const LESSON_COLOR = 'bg-indigo-200 hover:bg-indigo-100'
 export default function Menu({ completed, onPick, onHome }: MenuProps) {
   const doneCount = PATH.filter((p) => completed.includes(p.id)).length
   let missionNo = 0
+  const dark = useScreenTheme((s) => s.dark)
 
   return (
-    <div className="h-screen overflow-y-auto bg-sky-100 px-6 py-8">
+    <div className={`h-screen overflow-y-auto bg-sky-100 px-6 py-8 ${dark ? 'screen-dark' : ''}`}>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
-        <button
-          onClick={onHome}
-          className="self-start rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100"
-        >
-          ⬅ Home
-        </button>
+        <div className="flex w-full items-center justify-between">
+          <button onClick={onHome} className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
+            ⬅ Home
+          </button>
+          <ThemeButton />
+        </div>
         <h1 className="text-4xl font-extrabold text-sky-700">📚 Classes</h1>
 
         <div className="mt-4 flex items-end gap-2">

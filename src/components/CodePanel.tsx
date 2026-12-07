@@ -626,17 +626,13 @@ export default function CodePanel({ board, program, onChange, serial, running, p
         ).map(([k, label]) => (
           <button
             key={k}
-            onClick={() => setTab(k)}
+            // 📄 Code is where you type: open the typing page (stopped), or just look while it runs
+            onClick={() => (k === 'code' && onTypeCode && !running ? onTypeCode() : setTab(k))}
             className={`rounded-full px-3 py-1 text-sm font-extrabold ${tab === k ? 'bg-indigo-500 text-white' : 'text-indigo-700 hover:bg-indigo-200'}`}
           >
             {label}
           </button>
         ))}
-        {onTypeCode && (
-          <button onClick={onTypeCode} title="Type real Arduino code instead" className="rounded-full px-2 py-1 text-xs font-extrabold text-indigo-500 hover:bg-indigo-200">
-            ✍️ Type
-          </button>
-        )}
         <span className={`ml-auto text-xs font-extrabold ${running ? 'text-green-600' : 'text-slate-500'}`}>
           {running ? '● running' : '○ stopped'}
         </span>
@@ -704,7 +700,7 @@ export default function CodePanel({ board, program, onChange, serial, running, p
       {tab === 'code' && (
         <div className="min-h-0 flex-1 overflow-auto bg-slate-900 p-3">
           <p className="mb-2 text-xs font-bold text-slate-400">
-            This is the real Arduino code your blocks make. You could paste it into the Arduino IDE!
+            This is the real Arduino code your blocks make. {running && onTypeCode ? 'Press ⏹ Stop, then tap 📄 Code to type your own changes.' : 'You could paste it into the Arduino IDE!'}
           </p>
           <pre className="whitespace-pre font-mono text-xs leading-5 text-green-300">{programToCode(program, b, phoneLink)}</pre>
         </div>

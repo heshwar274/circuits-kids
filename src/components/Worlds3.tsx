@@ -8,6 +8,7 @@ import { LED_COLORS } from '../store'
 
 type B = { live: WorldLive }
 type P = { live: WorldLive; onAct: (a: WorldAction) => void }
+const has = (live: WorldLive, t: string) => live.types.includes(t) // only show what the circuit really has
 
 const grass = (y: number, c = '#4ade80') => <path d={`M 0 ${y} Q 400 ${y - 60} 800 ${y - 10} Q 1200 ${y + 40} 1600 ${y - 30} L 1600 900 L 0 900 Z`} fill={c} />
 
@@ -57,6 +58,7 @@ export function TrackBackdrop({ live }: B) {
   )
 }
 export function TrackProps({ live, onAct }: P) {
+  if (!has(live, 'accel')) return null
   return (
     <Frame interactive>
       <Tappable cx={560} cy={680} r={100} label={live.room.walking ? 'Stop' : 'Start running'} onTap={() => onAct({ room: { walking: !live.room.walking } })} />
@@ -96,15 +98,17 @@ export function FactoryBackdrop({ live }: B) {
         <text x="675" y="530" fontSize="34" fontWeight="900" textAnchor="middle" fill={dark ? 'white' : '#1f2937'}>{dark ? 'BLACK' : 'WHITE'}</text>
       </g>
       {/* line sensor above the belt */}
-      <rect x="640" y="380" width="70" height="30" rx="6" fill="#1e3a8a" />
-      <line x1="675" y1="410" x2="675" y2="470" stroke="#ef4444" strokeWidth="4" strokeDasharray="6 6" opacity={live.sensorOn ? 1 : 0.2} />
+      {has(live, 'line') && <g>
+        <rect x="640" y="380" width="70" height="30" rx="6" fill="#1e3a8a" />
+        <line x1="675" y1="410" x2="675" y2="470" stroke="#ef4444" strokeWidth="4" strokeDasharray="6 6" style={{ opacity: live.sensorOn ? 1 : 0.2, transition: 'opacity 0.6s' }} />
+      </g>}
       {/* bins */}
       <rect x="1220" y="620" width="160" height="160" rx="10" fill="#1f2937" stroke="#0f172a" strokeWidth="6" />
       <text x="1300" y="720" fontSize="28" fontWeight="900" textAnchor="middle" fill="white">BLACK</text>
       <rect x="1220" y="400" width="160" height="140" rx="10" fill="#f8fafc" stroke="#94a3b8" strokeWidth="6" />
       <text x="1300" y="480" fontSize="28" fontWeight="900" textAnchor="middle" fill="#1f2937">WHITE</text>
       {/* robot arm (servo) */}
-      <g transform="translate(1160 580)">
+      {has(live, 'servo') && <g transform="translate(1160 580)">
         <rect x="-40" y="0" width="80" height="200" fill="#f59e0b" stroke="#92400e" strokeWidth="6" />
         <circle r="30" fill="#334155" />
         <g style={{ transform: `rotate(${135 - angle / 2}deg)`, transition: 'transform 0.4s' }}>
@@ -112,15 +116,16 @@ export function FactoryBackdrop({ live }: B) {
           <path d="M -30 -170 L 30 -170 L 20 -200 L -20 -200 Z" fill="#475569" />
         </g>
         <text x="0" y="250" fontSize="26" fontWeight="900" textAnchor="middle" fill="white">{live.servo === null ? 'arm off' : `${Math.round(angle)}°`}</text>
-      </g>
+      </g>}
       {live.lights.length > 0 && <Lamp x={300} y={250} color={live.lights[0]} level={live.lightLevel} />}
-      <Siren x={1460} y={260} on={live.sounding} s={0.7} />
+      {has(live, 'buzzer') && <Siren x={1460} y={260} on={live.sounding} s={0.7} />}
       <Person x={260} y={540} emoji="👷" />
       <Bubble x={300} y={420} text={live.servo === null ? 'Our robot arm needs code!' : dark ? 'Black box → down!' : 'White box → up!'} w={360} />
     </Frame>
   )
 }
 export function FactoryProps({ live, onAct }: P) {
+  if (!has(live, 'line')) return null
   return (
     <Frame interactive>
       <Tappable cx={675} cy={515} r={80} label="Next box" onTap={() => onAct({ room: { onLine: !live.room.onLine } })} />
@@ -162,12 +167,12 @@ export function LivingBackdrop({ live }: B) {
       <rect x="1100" y="560" width="100" height="190" rx="40" fill="#14b8a6" stroke="#115e59" strokeWidth="8" />
       {/* mood lamp */}
       <g transform="translate(1320 500)">
-        {glow && <circle r={200 + 140 * live.lightLevel} fill={glow} opacity={0.25 + 0.3 * live.lightLevel} />}
-        <path d="M -70 -40 L 70 -40 L 40 -140 L -40 -140 Z" fill={glow ?? '#e2e8f0'} stroke="#334155" strokeWidth="6" />
+        <circle r={200 + 140 * live.lightLevel} fill={glow ?? '#fef9c3'} style={{ opacity: glow ? 0.25 + 0.3 * live.lightLevel : 0, transition: 'opacity 0.4s, r 0.4s' }} />
+        <path d="M -70 -40 L 70 -40 L 40 -140 L -40 -140 Z" style={{ fill: glow ?? '#e2e8f0', transition: 'fill 0.4s' }} stroke="#334155" strokeWidth="6" />
         <rect x="-8" y="-40" width="16" height="230" fill="#334155" />
         <ellipse cx="0" cy="200" rx="60" ry="16" fill="#334155" />
       </g>
-      <Fan x={240} y={560} speed={live.fan} s={0.9} />
+      {has(live, 'motor') && <Fan x={240} y={560} speed={live.fan} s={0.9} />}
       <Notes x={900} y={560} on={live.toning} />
       {live.sounding && !live.toning && <Siren x={240} y={480} on s={0.7} />}
       <Person x={720} y={650} emoji={room.irButton ? '😃' : room.sound > 0.5 ? '👏' : '🧒'} size={130} />
@@ -177,11 +182,11 @@ export function LivingBackdrop({ live }: B) {
   )
 }
 export function LivingProps({ live, onAct }: P) {
-  void live
   const clap = () => {
     onAct({ room: { sound: 1 } })
     window.setTimeout(() => onAct({ room: { sound: 0 } }), 400)
   }
+  if (!has(live, 'sound')) return null // clapping is for the sound sensor
   return (
     <Frame interactive>
       <Tappable cx={1460} cy={300} r={70} label="Clap 👏" onTap={clap}>
@@ -217,8 +222,10 @@ export function GateBackdrop({ live }: B) {
       <rect x="0" y="700" width="1600" height="80" fill="#a8a29e" />
       {/* gate post + reader + barrier */}
       <rect x="560" y="440" width="60" height="280" fill="#475569" />
-      <rect x="566" y="500" width="48" height="70" rx="8" fill="#1e3a8a" />
-      <text x="590" y="546" fontSize="32" textAnchor="middle">📶</text>
+      {has(live, 'rfid') && <g>
+        <rect x="566" y="500" width="48" height="70" rx="8" fill="#1e3a8a" />
+        <text x="590" y="546" fontSize="32" textAnchor="middle">📶</text>
+      </g>}
       <g style={{ transform: `rotate(${up ? -80 : 0}deg)`, transformOrigin: '620px 470px', transformBox: 'view-box', transition: 'transform 0.6s' }}>
         <rect x="620" y="455" width="420" height="30" rx="10" fill="#f8fafc" stroke="#334155" strokeWidth="5" />
         {[0, 1, 2, 3].map((i) => (
@@ -227,7 +234,7 @@ export function GateBackdrop({ live }: B) {
       </g>
       <Screen x={300} y={300} lines={live.lcd} w={250} />
       {live.lights.length > 0 && <circle cx="590" cy="420" r="18" fill={live.lights[0]} stroke="#334155" strokeWidth="4" />}
-      <Siren x={480} y={470} on={live.sounding} s={0.6} />
+      {has(live, 'buzzer') && <Siren x={480} y={470} on={live.sounding} s={0.6} />}
       {who && <Person x={460} y={760} emoji={who} size={140} />}
       <Bubble x={420} y={600} text={who ? (up ? (room.card === 999 ? 'Oops, it let me in!' : 'Good morning! 🎒') : room.card === 999 ? 'Let me in…' : 'Beep! Open please!') : 'Show your school card'} w={320} right />
     </Frame>
@@ -312,9 +319,10 @@ export function StreetBackdrop({ live }: B) {
       {/* street lamp */}
       <rect x="770" y="300" width="16" height="420" fill="#1e293b" />
       <path d="M 778 300 Q 778 260 840 260" stroke="#1e293b" strokeWidth="14" fill="none" />
-      {lampColor && <path d="M 840 280 L 700 720 L 980 720 Z" fill={lampColor} opacity={0.15 + 0.3 * live.lightLevel} />}
-      <ellipse cx="850" cy="275" rx="40" ry="16" fill={lampColor ?? '#64748b'} stroke="#1e293b" strokeWidth="5" />
-      {/* traffic light */}
+      <path d="M 840 280 L 700 720 L 980 720 Z" fill={lampColor ?? '#fef9c3'} style={{ opacity: lampColor ? 0.15 + 0.3 * live.lightLevel : 0, transition: 'opacity 0.4s' }} />
+      <ellipse cx="850" cy="275" rx="40" ry="16" style={{ fill: lampColor ?? '#64748b', transition: 'fill 0.4s' }} stroke="#1e293b" strokeWidth="5" />
+      {/* traffic light (only for 2 or more LEDs) */}
+      {traffic && <g>
       <rect x="1100" y="430" width="16" height="290" fill="#1e293b" />
       <rect x="1060" y="280" width="96" height="220" rx="16" fill="#111827" />
       {[
@@ -322,8 +330,9 @@ export function StreetBackdrop({ live }: B) {
         ['#facc15', yellow, 390],
         ['#22c55e', green, 460],
       ].map(([c, on, y]) => (
-        <circle key={c as string} cx="1108" cy={y as number} r="26" fill={on ? (c as string) : '#374151'} />
+        <circle key={c as string} cx="1108" cy={y as number} r="26" style={{ fill: on ? (c as string) : '#374151', transition: 'fill 0.4s' }} />
       ))}
+      </g>}
       {/* car stops on red */}
       <g style={{ transform: `translateX(${red ? 0 : green ? 700 : 300}px)`, transition: 'transform 2s' }}>
         <text x="760" y="790" fontSize="110" textAnchor="middle">
@@ -337,6 +346,7 @@ export function StreetBackdrop({ live }: B) {
 }
 export function StreetProps({ live, onAct }: P) {
   const day = live.light > 0.4
+  if (!has(live, 'ldr')) return null // day and night only matter to a light sensor
   return (
     <Frame interactive>
       <Tappable cx={1320} cy={150} r={80} label={day ? 'Make night 🌙' : 'Make day ☀️'} onTap={() => onAct({ light: day ? 0.1 : 0.9 })} />
@@ -360,10 +370,12 @@ export function GarageBackdrop({ live }: B) {
       <rect x="0" y="720" width="1600" height="180" fill="#78716c" />
       {/* the wall + sensor */}
       <rect x="1180" y="160" width="60" height="560" fill="#57534e" />
-      <rect x="1140" y="520" width="44" height="80" rx="8" fill="#1e3a8a" />
-      <circle cx="1162" cy="545" r="12" fill="#cbd5e1" />
-      <circle cx="1162" cy="578" r="12" fill="#cbd5e1" />
-      {live.sensorOn &&
+      {has(live, 'distance') && <g>
+        <rect x="1140" y="520" width="44" height="80" rx="8" fill="#1e3a8a" />
+        <circle cx="1162" cy="545" r="12" fill="#cbd5e1" />
+        <circle cx="1162" cy="578" r="12" fill="#cbd5e1" />
+      </g>}
+      {live.sensorOn && has(live, 'distance') &&
         [0, 1, 2].map((i) => (
           <path key={i} d={`M 1120 ${560 - 30 - i * 14} q -20 ${30 + i * 14} 0 ${60 + i * 28}`} fill="none" stroke="#38bdf8" strokeWidth="5">
             <animate attributeName="opacity" values="0;1;0" dur="1s" begin={`${i * 0.3}s`} repeatCount="indefinite" />
@@ -382,13 +394,14 @@ export function GarageBackdrop({ live }: B) {
       {live.lights.map((c, i) => (
         <circle key={i} cx={1300 + i * 60} cy="420" r="22" fill={c} stroke="#334155" strokeWidth="4" />
       ))}
-      <Siren x={1420} y={540} on={live.sounding} s={0.7} />
+      {has(live, 'buzzer') && <Siren x={1420} y={540} on={live.sounding} s={0.7} />}
       <Bubble x={500} y={260} text={close ? (live.sounding ? 'Beep beep! Stop!' : 'Am I too close?!') : 'Backing in slowly…'} w={320} />
     </Frame>
   )
 }
 export function GarageProps({ live, onAct }: P) {
   const d = live.room.distance
+  if (!has(live, 'distance')) return null
   return (
     <Frame interactive>
       <Tappable cx={560} cy={470} r={60} label="Closer ➡️" onTap={() => onAct({ room: { distance: Math.max(5, d - 30) } })} />
@@ -418,7 +431,7 @@ export function NightBackdrop({ live }: B) {
       {/* security light */}
       {live.lights.length > 0 && <path d="M 820 320 L 560 740 L 1100 740 Z" fill={live.lights[0]} opacity="0.2" />}
       <circle cx="820" cy="320" r="18" fill={live.lights[0] ?? '#334155'} />
-      <Siren x={1060} y={360} on={live.sounding} s={0.8} />
+      {has(live, 'buzzer') && <Siren x={1060} y={360} on={live.sounding} s={0.8} />}
       {thief && (
         <g>
           <text x="0" y="0" fontSize="150" textAnchor="middle">
@@ -433,6 +446,7 @@ export function NightBackdrop({ live }: B) {
   )
 }
 export function NightProps({ live, onAct }: P) {
+  if (!has(live, 'pir')) return null
   return (
     <Frame interactive>
       <Tappable cx={1300} cy={690} r={90} label={live.room.motion ? 'Thief leaves' : 'Sneaky thief'} onTap={() => onAct({ room: { motion: !live.room.motion } })} />

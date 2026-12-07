@@ -1,4 +1,6 @@
 import Mascot from './Mascot'
+import ThemeButton from './ThemeButton'
+import { useScreenTheme } from '../theme'
 import { PATH } from '../path'
 import type { Player } from '../auth'
 
@@ -13,11 +15,13 @@ type HomeProps = {
 // the first screen: just two big choices
 export default function Home({ completed, player, onClasses, onFreeBuild, onLogout }: HomeProps) {
   const doneCount = PATH.filter((p) => completed.includes(p.id)).length
+  const dark = useScreenTheme((s) => s.dark)
 
   return (
-    <div className="h-screen overflow-y-auto bg-sky-100 px-6 py-8">
+    <div className={`h-screen overflow-y-auto bg-sky-100 px-6 py-8 ${dark ? 'screen-dark' : ''}`}>
       {/* who is playing */}
       <div className="mx-auto mb-2 flex max-w-4xl items-center justify-end gap-2">
+        <ThemeButton className="mr-auto" />
         {player ? (
           <>
             <span className="flex items-center gap-2 rounded-full border-4 border-white bg-white/80 py-1 pl-1 pr-4 shadow">

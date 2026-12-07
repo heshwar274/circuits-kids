@@ -17,6 +17,72 @@ body {
     opacity: 0;
   }
 }
+/* 💡 hint rings pulse so the eye finds them */
+@keyframes hint-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.hint-pulse {
+  animation: hint-pulse 1s ease-in-out infinite;
+}
+/* "← your switch" labels in the real-life view: in, stay, then gone */
+@keyframes your-label {
+  0% { opacity: 0; }
+  8%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.your-label {
+  animation: your-label 8s ease-in-out forwards;
+}
 .world-fade-in {
   animation: world-fade-in 1s ease-out;
+}
+
+/* ---------- 🌙 dark theme for the log-in, home and classes screens ----------
+   Plain (unlayered) rules win over Tailwind's utilities, so the screens keep their
+   light classes and .screen-dark repaints them. */
+.screen-dark {
+  background-image: none;
+  background-color: #0f172a;
+  color-scheme: dark;
+}
+.screen-dark .bg-white,
+.screen-dark .bg-white\/80,
+.screen-dark .bg-white\/70 { background-color: #1e293b; }
+.screen-dark .bg-slate-50,
+.screen-dark .bg-slate-100 { background-color: #0f172a; }
+.screen-dark .bg-sky-100 { background-color: #0c4a6e; }
+.screen-dark .bg-amber-100 { background-color: #451a03; }
+.screen-dark .bg-rose-100 { background-color: #4c0519; }
+.screen-dark .border-white { border-color: #334155; }
+.screen-dark .border-sky-200,
+.screen-dark .border-sky-300 { border-color: #0369a1; }
+.screen-dark .border-sky-400 { border-color: #38bdf8; }
+.screen-dark .text-slate-800 { color: #f1f5f9; }
+.screen-dark .text-slate-700 { color: #e2e8f0; }
+.screen-dark .text-slate-600 { color: #cbd5e1; }
+.screen-dark .text-slate-500 { color: #94a3b8; }
+.screen-dark .text-slate-400,
+.screen-dark .placeholder\:text-slate-300::placeholder { color: #64748b; }
+.screen-dark .text-sky-700,
+.screen-dark .text-sky-800 { color: #7dd3fc; }
+.screen-dark .text-sky-600 { color: #38bdf8; }
+.screen-dark .text-amber-700,
+.screen-dark .text-amber-800 { color: #fcd34d; }
+.screen-dark .text-rose-700 { color: #fda4af; }
+.screen-dark .text-emerald-600 { color: #34d399; }
+/* the big coloured cards turn deep instead of pastel */
+.screen-dark .bg-amber-200 { background-color: #78350f; }
+.screen-dark .bg-violet-300 { background-color: #4c1d95; }
+.screen-dark .bg-rose-200 { background-color: #881337; }
+.screen-dark .bg-lime-200 { background-color: #365314; }
+.screen-dark .bg-cyan-200 { background-color: #164e63; }
+.screen-dark .bg-indigo-200 { background-color: #312e81; }
+.screen-dark button:not(:disabled):hover { filter: brightness(1.15); }
+/* 💡 Help me: the dashed line marches from the first dot to the second */
+@keyframes help-dash {
+  to { stroke-dashoffset: -48; }
+}
+.help-dash {
+  animation: help-dash 1s linear infinite;
 }

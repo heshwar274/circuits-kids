@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 // Pieces shared by all the worlds (see Worlds.tsx): the picture frame, sun, clouds,
@@ -7,20 +8,57 @@ import type { ReactNode } from 'react'
 
 const VIEW = '0 0 1600 900'
 
+// The whole 1600 × 900 picture always fits on the board (meet), so nothing is cut off on wide
+// screens or when the code panel narrows the board. Scenery frames also lay a soft, blurred copy
+// of themselves behind, stretched to fill the board, so the spare edges are not empty bars.
 export function Frame({ children, interactive = false }: { children: ReactNode; interactive?: boolean }) {
-  return (
+  const picture = (fit: 'meet' | 'slice') => (
     <svg
       x="0"
       y="0"
       width="100%"
       height="100%"
       viewBox={VIEW}
-      preserveAspectRatio="xMidYMax slice"
-      style={{ pointerEvents: interactive ? 'auto' : 'none', overflow: 'hidden' }}
+      preserveAspectRatio={`xMidYMid ${fit}`}
+      style={{ pointerEvents: interactive && fit === 'meet' ? 'auto' : 'none', overflow: 'hidden' }}
+      aria-hidden={fit === 'slice' || undefined}
     >
       {children}
     </svg>
   )
+  if (interactive) return picture('meet')
+  return (
+    <>
+      <g style={{ filter: 'blur(14px) brightness(0.8)' }}>{picture('slice')}</g>
+      {picture('meet')}
+    </>
+  )
+}
+
+// blades that speed up and slow down smoothly (revs: turns per second to head for)
+export function SpinUp({ revs, cx, cy, children }: { revs: number; cx: number; cy: number; children: ReactNode }) {
+  const g = useRef<SVGGElement>(null)
+  const target = useRef(revs)
+  useEffect(() => {
+    target.current = revs
+  }, [revs])
+  useEffect(() => {
+    let angle = 0
+    let speed = 0
+    let last = performance.now()
+    let id = 0
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      speed += (target.current - speed) * Math.min(1, dt * 1.2) // about a second to get going
+      angle = (angle + speed * dt * 360) % 360
+      g.current?.setAttribute('transform', `rotate(${angle} ${cx} ${cy})`)
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [cx, cy])
+  return <g ref={g}>{children}</g>
 }
 
 // a speech bubble pointing down-left at (x, y)
@@ -116,9 +154,10 @@ export function Lamp({ x, y, color, level = 1, hang = 70 }: { x: number; y: numb
   return (
     <g>
       {hang > 0 && <line x1={x} y1={y - hang} x2={x} y2={y - 30} stroke="#334155" strokeWidth="5" />}
-      {color && <circle cx={x} cy={y + 20} r={120 + 120 * level} fill={color} opacity={0.18 + 0.25 * level} />}
-      <path d={`M ${x - 50} ${y - 30} L ${x + 50} ${y - 30} L ${x + 80} ${y + 20} L ${x - 80} ${y + 20} Z`} fill={color ? '#fde68a' : '#e2e8f0'} stroke="#334155" strokeWidth="5" strokeLinejoin="round" />
-      <circle cx={x} cy={y + 26} r="15" fill={color ?? '#cbd5e1'} stroke="#334155" strokeWidth="4" />
+      {/* the glow fades in and out gently */}
+      <circle cx={x} cy={y + 20} r={240} fill={color ?? '#fef9c3'} style={{ opacity: color ? 0.18 + 0.25 * level : 0, transition: 'opacity 0.4s' }} />
+      <path d={`M ${x - 50} ${y - 30} L ${x + 50} ${y - 30} L ${x + 80} ${y + 20} L ${x - 80} ${y + 20} Z`} style={{ fill: color ? '#fde68a' : '#e2e8f0', transition: 'fill 0.4s' }} stroke="#334155" strokeWidth="5" strokeLinejoin="round" />
+      <circle cx={x} cy={y + 26} r="15" style={{ fill: color ?? '#cbd5e1', transition: 'fill 0.4s' }} stroke="#334155" strokeWidth="4" />
     </g>
   )
 }
@@ -162,16 +201,15 @@ export function Screen({ x, y, lines, w = 300 }: { x: number; y: number; lines: 
 // a table/wall fan whose blades spin with the motor
 export function Fan({ x, y, speed, s = 1 }: { x: number; y: number; speed: number; s?: number }) {
   const on = speed > 0.05
-  const dur = Math.max(0.12, 0.6 - speed * 0.5)
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <circle cx="0" cy="0" r="70" fill="#e0f2fe" stroke="#334155" strokeWidth="6" opacity="0.9" />
-      <g style={on ? { animation: `world-spin ${dur}s linear infinite`, transformBox: 'fill-box', transformOrigin: 'center' } : undefined}>
+      {/* speeds up and slows down smoothly */}
+      <SpinUp revs={on ? 0.8 + speed * 2.4 : 0} cx={0} cy={0}>
         {[0, 120, 240].map((a) => (
           <ellipse key={a} cx="0" cy="-30" rx="18" ry="30" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="4" transform={`rotate(${a})`} />
         ))}
-        <circle cx="0" cy="0" r="70" fill="none" />
-      </g>
+      </SpinUp>
       <circle cx="0" cy="0" r="12" fill="#334155" />
       {on &&
         [0, 1, 2].map((i) => (

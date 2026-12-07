@@ -20,15 +20,18 @@ import { NEW_SENSORS, SENSOR_INFO, isNewSensor } from './sensors'
 import type { NewSensor } from './sensors'
 import { SOLUTIONS } from './solutions'
 import { missingBlocks } from './codeHelp'
-import { MISSION_WORLDS, WORLD_INFO, worldForParts } from './worlds'
+import { MISSION_WORLDS, REAL_LIFE_WORLDS, WORLD_INFO, worldForParts, worldTip } from './worlds'
 import type { WorldAction, WorldKind, WorldLive } from './worlds'
 import { useRuntime, carDistance } from './runtime'
-import { BOARDS, isBoard } from './board'
+import { BOARDS, isBoard, pinLabel } from './board'
 import type { BoardType } from './board'
 import { programToCode, scanProgram } from './program'
 import CodeEditor from './components/CodeEditor'
 import { compile } from './arduino/lang'
 import { computeFacts } from './facts'
+import { GUIDES, guideStage } from './guides'
+import { nextHelp } from './nextWire'
+import type { HelpAction } from './nextWire'
 import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
 import {
@@ -377,7 +380,8 @@ export default function Playground() {
 
   const svgRef = useRef<SVGSVGElement>(null)
   // remembers which part is being dragged and where we grabbed it
-  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
+  // turn: grabbed a potentiometer by its knob, so dragging turns it instead of moving the part
+  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean; turn?: { cx: number; cy: number; rot: number } } | null>(null)
   // a wire the kid is currently dragging out of a terminal
   // drag: the finger is still down (let go away from a dot = a corner, then keep tapping)
   const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number; bends: Pt[]; drag: boolean; sx: number; sy: number } | null>(null)
@@ -490,7 +494,6 @@ export default function Playground() {
   const anyQuiet = running && sim.quiet.size > 0
   const flowing = anyLit || anySounding || (running && (sim.motors.size > 0 || sim.rgb.size > 0)) // electricity is visibly doing something
   const [muted, toggleMute] = useMuted()
-  useBuzzSound(running ? Math.max(0, ...sim.sounding.values()) : 0, muted, runtime.out.tones.size ? [...runtime.out.tones.values()][0] : 880)
 
   const leds = parts.filter((p) => p.type === 'led')
   const switches = parts.filter((p) => p.type === 'switch')
@@ -608,6 +611,51 @@ export default function Playground() {
     displayOn,
   })
 
+  // ---------- 🔌 every part really in use ----------
+  // A mission's parts must all be wired into the circuit, and a button or switch must really
+  // control something. Otherwise a step could pass with a part just lying on the board
+  // (e.g. the motor spinning while a loose, unwired button is pressed).
+  const wiringProblem = ((): { text: string; parts: number[] } | null => {
+    if (!current) return null
+    const ends = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
+    const LEG_WORDS: Record<string, string> = { pos: '+', neg: '−', anode: 'long (+)', cathode: 'short (−)', a: 'left', b: 'right', w: 'middle', e: 'E', base: 'B', c: 'C' }
+    const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'ldr', 'transistor', 'pot']
+    for (const p of parts) {
+      if (!CHECKED.includes(p.type) || !current.parts.includes(p.type)) continue
+      const name = PART_NAMES[p.type]
+      const legs = TERMINALS[p.type].map((t) => t.name)
+      const wired = legs.filter((t) => ends.has(key({ partId: p.id, term: t })))
+      const need = p.type === 'pot' ? 2 : legs.length // a knob may use just two of its legs
+      if (wired.length < need) {
+        const open = legs.filter((t) => !wired.includes(t)).map((t) => LEG_WORDS[t] ?? t)
+        return {
+          parts: [p.id],
+          text: wired.length
+            ? `Your ${name} is not fully connected: its ${open.join(' and ')} leg${open.length > 1 ? 's have' : ' has'} no wire. Every part must be part of the path, or the circuit is not finished!`
+            : `Your ${name} is on the board but not connected to anything. Wire it into the circuit (or delete it if you don't need it).`,
+        }
+      }
+      if (new Set(wired.map((t) => sim.nodeOf({ partId: p.id, term: t }))).size < 2)
+        return { parts: [p.id], text: `All the legs of your ${name} are joined to the same spot, so electricity just skips past it. Move one wire so the current has to go THROUGH the ${name}.` }
+    }
+    // a button or switch must change something when you use it (with a board, the code decides instead)
+    if (boardPart) return null
+    const outputs = (r: ReturnType<typeof simulate>) => [...r.lit.keys(), ...r.sounding.keys(), ...r.motors.keys(), ...r.relaysOn, ...r.transistorsOn].sort().join(',')
+    const tryWith = (patch: (p: Part) => Part) => outputs(simulate(parts.map(patch), wires, requireResistor, env, runtime.drive))
+    for (const [type, field] of [['button', 'pressed'], ['switch', 'closed']] as const) {
+      const mine = parts.filter((p) => p.type === type)
+      if (!mine.length || !current.parts.includes(type)) continue
+      const off = tryWith((p) => (p.type === type ? { ...p, [field]: false } : p))
+      const on = tryWith((p) => (p.type === type ? { ...p, [field]: true } : p))
+      if (off === on)
+        return {
+          parts: mine.map((p) => p.id),
+          text: `Your ${PART_NAMES[type]} is wired, but ${type === 'button' ? 'pressing' : 'flipping'} it changes nothing. Put it IN the path the electricity must take, so it can stop and start the current.`,
+        }
+    }
+    return null
+  })()
+
   const status: Status = {
     hasBattery: parts.some((p) => p.type === 'battery'),
     hasLed: leds.length > 0,
@@ -642,7 +690,8 @@ export default function Playground() {
   }
 
   // remember every fact seen during a mission, and the mission's own special moments
-  if (current) {
+  // (not while a part is left out: those moments would not be real)
+  if (current && !wiringProblem) {
     newFlags.push(...facts)
     Object.entries(current.watch ?? {}).forEach(([name, when]) => when(status) && newFlags.push(name))
   }
@@ -664,7 +713,12 @@ export default function Playground() {
   // even if the kid takes the circuit apart while exploring. The lesson only opens when they ask.
   const [ideaIndex, setIdeaIndex] = useState(0) // which "try this!" idea Volt is showing
 
-  const steps = current ? current.steps.map((s) => ({ ...s, done: latched || s.check(status) })) : []
+  // only "add the parts" steps may tick while a part is still left out of the circuit
+  const rawDone = current ? current.steps.map((s) => s.check(status)) : []
+  const needsWiring = (i: number) => i > 0 && !current?.steps[i].label.startsWith('Add ')
+  // say so when it matters: a step would pass, or the circuit is running and working without that part
+  const heldBack = !latched && !!wiringProblem && (rawDone.some((ok, i) => ok && needsWiring(i)) || (running && flowing))
+  const steps = current ? current.steps.map((s, i) => ({ ...s, done: latched || (rawDone[i] && (!needsWiring(i) || !wiringProblem)) })) : []
   const doneCount = steps.filter((s) => s.done).length
   const allStepsDone = steps.length > 0 && doneCount === steps.length
   const missionDone = latched
@@ -712,6 +766,13 @@ export default function Playground() {
   // each mission happens in its own world; Free Build picks one from the sensors on the board
   const missionWorld = current ? MISSION_WORLDS[current.id] : undefined
   const world: WorldKind | undefined = current ? missionWorld?.kind : worldForParts(parts.map((p) => p.type))
+  // at the front door the buzzer is a calling bell: ding… dong…; elsewhere it beeps (or plays the code's note)
+  useBuzzSound(
+    running ? Math.max(0, ...sim.sounding.values()) : 0,
+    muted,
+    runtime.out.tones.size ? [...runtime.out.tones.values()][0] : 880,
+    world === 'door' && !runtime.out.tones.size && parts.some((p) => p.type === 'button') && !parts.some((p) => p.type === 'reed' || p.type === 'keypad'),
+  )
   const [worldOff, setWorldOff] = useState(false) // 🌍 world switched off by the kid
   const [worldView, setWorldView] = useState(false) // 👀 look at the world: parts fade back
   const [raining, setRaining] = useState(false)
@@ -720,7 +781,8 @@ export default function Playground() {
   const worldAct = (a: WorldAction) => {
     const r = useCircuit.getState().room
     if (typeof a === 'object') {
-      if ('room' in a) setRoom(a.room)
+      if ('part' in a) updatePart(a.part, a.patch)
+      else if ('room' in a) setRoom(a.room)
       else setLight(a.light)
       return
     }
@@ -751,7 +813,7 @@ export default function Playground() {
     night: !!missionWorld?.night, // the 🌙 theme only darkens the workbench a little
     running,
     room,
-    light,
+    light: hasLdr ? light : 1, // day and night only change with a light sensor
     raining,
     sensorOn: running && !!worldSensor && sim.powered.has(worldSensor.id),
     pumping: running && parts.some((p) => p.type === 'pump' && sim.motors.has(p.id)),
@@ -764,13 +826,24 @@ export default function Playground() {
     rgb: rgbLevels && Math.max(...rgbLevels) > 0.05 ? `rgb(${rgbLevels.map((v) => Math.round((v / Math.max(...rgbLevels)) * 255)).join(',')})` : null,
     servo: servoPart && sim.powered.has(servoPart.id) ? servoAngles.get(servoPart.id) ?? 90 : null,
     lcd: displayOn ? runtime.out.lcd : null,
+    types: parts.map((p) => p.type),
+    switches: parts.filter((p) => p.type === 'switch').map((p) => ({ id: p.id, closed: !!p.closed })),
+    buttons: parts.filter((p) => p.type === 'button').map((p) => ({ id: p.id, pressed: !!p.pressed })),
+    pots: parts.filter((p) => p.type === 'pot').map((p) => ({ id: p.id, knob: p.knob ?? 0.5 })),
   }
   // the world only comes to life while the circuit runs: building stays calm and still
   const showWorld = !!world && !worldOff && running
   const [worldFading, setWorldFading] = useState(false) // still drawn for a moment after ■ Stop, while it fades out
+  // 🏠 real-life view: on ▶ Start the circuit hides and the parts live in the world
+  const realLife = showWorld && !!world && REAL_LIFE_WORLDS.includes(world)
+  const [showCircuit, setShowCircuit] = useState(false) // 🔧 peek at the circuit again
+  const hideCircuit = realLife && !showCircuit
   useEffect(() => {
     if (showWorld) {
-      const t = window.setTimeout(() => setWorldFading(true), 0)
+      const t = window.setTimeout(() => {
+        setWorldFading(true)
+        setShowCircuit(false) // every ▶ Start opens on the world
+      }, 0)
       return () => window.clearTimeout(t)
     }
     const t = window.setTimeout(() => setWorldFading(false), 700)
@@ -846,12 +919,12 @@ export default function Playground() {
   if (running && boardPart && programInfo.count === 0 && !runtime.view.error)
     message =
       lang === 'code'
-        ? 'Your board has nothing to do yet! Type some instructions inside setup() or loop(), then press ⬆ Upload.'
+        ? 'Your board has nothing to do yet! Press ⏹ Stop, type some instructions inside setup() or loop(), then press ▶ Start.'
         : 'Your board has no code yet! Press 🧩 Code at the bottom and add some blocks.'
   if (running && boardPart && lang === 'code' && runtime.view.error)
     message = runtime.view.error.library
       ? `📚 Your code uses the ${libraryById(runtime.view.error.library)?.name} library, but it isn't installed in your space yet. Open 📚 Libraries in the code panel, install it, then press ▶ Start again.`
-      : `🐞 Your code has a mistake on line ${runtime.view.error.line}, so the board can't run it. Read the red note in the code panel, fix it, then press ⬆ Upload.`
+      : `🐞 Your code has a mistake on line ${runtime.view.error.line}, so the board can't run it. Read the red note in the code panel, press ⏹ Stop, fix it, then press ▶ Start.`
   if (running && boardPart && lang === 'code' && runtime.view.runError)
     message = `🐞 The board stopped at line ${runtime.view.runError.line}: ${runtime.view.runError.msg}`
   if (running && boardPart && lang === 'code' && !runtime.view.error && runtime.view.weakPins.length && !anyBurnt)
@@ -863,7 +936,131 @@ export default function Playground() {
   if (running && sim.overloadedPins.length)
     message = `Too much current from pin ${sim.overloadedPins[0].replace(/^D/, '')}! A pin can only give a little (about 20 mA). LEDs need a resistor; motors need a transistor or a relay.`
   if (running && sim.boardShorted) message = `Short circuit! The board's ${powerPin} pin is joined straight to GND. Take that wire away!`
+  if (heldBack && wiringProblem) message = `🔌 Almost! ${wiringProblem.text}`
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
+
+  // ---------- 💡 hints: right away for a mistake, after 2 minutes for being stuck ----------
+  // a mistake: the same order as Volt's messages above (the last one wins), plus the parts to ring
+  const ofType = (...t: PartType[]) => parts.filter((p) => t.includes(p.type)).map((p) => p.id)
+  let mistakeParts: number[] = []
+  if (running && boardPart && facts.includes('alwaysOn')) mistakeParts = [boardPart.id]
+  if (sim.shorted) mistakeParts = ofType('battery')
+  if (sim.backwards) mistakeParts = ofType('led')
+  if (running && sim.buzzerBackwards) mistakeParts = ofType('buzzer')
+  if (anyBurnt) mistakeParts = parts.filter((p) => isBurnt(p.id)).map((p) => p.id)
+  if (unpowered) mistakeParts = [unpowered.id]
+  if (running && sim.baseTooMuch) mistakeParts = ofType('transistor')
+  if (running && boardPart && (sim.overloadedPins.length || sim.boardShorted)) mistakeParts = [boardPart.id]
+  if (heldBack && wiringProblem) mistakeParts = wiringProblem.parts
+  const mistake = mistakeParts.length ? message : null
+  const [shrugged, setShrugged] = useState<string | null>(null) // the mistake hint the kid closed
+
+  // stuck: no step done for 2 minutes (the clock restarts with every step, and after "Got it")
+  const stuckClock = `${step}:${doneCount}:${missionDone}`
+  const [stuckAt, setStuckAt] = useState<string | null>(null) // the clock the hint appeared on
+  const [hintRound, setHintRound] = useState(0)
+  useEffect(() => {
+    if (!current || missionDone) return
+    const t = window.setTimeout(() => setStuckAt(stuckClock), 120_000)
+    return () => window.clearTimeout(t)
+  }, [current, missionDone, stuckClock, hintRound])
+  const stuck = !!current && !missionDone && stuckAt === stuckClock
+
+  // what to say when stuck: a missing part, then the dots with no wire, then the step itself
+  const TERM_WORDS: Record<string, string> = { pos: '+ end', neg: '− end', anode: '+ long leg', cathode: '− short leg', a: 'left leg', b: 'right leg', w: 'middle leg' }
+  const missingType = current?.parts.find((t) => !isBoard(t) && t !== 'resistor' && !parts.some((p) => p.type === t))
+  const wiredTerms = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
+  const looseTerms: TerminalRef[] = parts
+    .filter((p) => !isBoard(p.type))
+    .flatMap((p) => TERMINALS[p.type].map((t) => ({ partId: p.id, term: t.name })))
+    .filter((r) => !wiredTerms.has(key(r)))
+  const termWords = (r: TerminalRef) => {
+    const part = parts.find((p) => p.id === r.partId)
+    return `${part ? PART_NAMES[part.type] : ''} ${TERM_WORDS[r.term] ?? r.term.toUpperCase()}`.trim()
+  }
+  const nextStep = steps.find((x) => !x.done)
+  const stuckHint = missingType
+    ? `Have you added the ${PART_NAMES[missingType]}? Find it on the shelf at the bottom and tap it.`
+    : looseTerms.length
+      ? `These dots have no wire yet: ${looseTerms.slice(0, 4).map(termWords).join(', ')}. Tap a ringed dot, then tap the dot it should join. Electricity needs a full loop: from + all the way round to −.`
+      : !running
+        ? 'Every dot has a wire. Press ▶ Start to try your circuit!'
+        : nextStep?.hint ?? ''
+  // ---------- 💡 Help me: the next thing to do, from the mission's wiring plan (guides.ts) ----------
+  const [helpOn, setHelpOn] = useState(false)
+  const openStep = steps.findIndex((x) => !x.done)
+  const plan = current && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
+  // once the step that proves the wiring has passed, help talks about the next step instead
+  const wiringProven = !!plan && !wiringProblem && (rawDone[plan.wiring] || steps.slice(plan.wiring + 1).some((x) => x.done))
+  const helpAction: HelpAction | null = (() => {
+    if (!plan || !(helpOn || stuck)) return null
+    const next = nextHelp(plan, parts, wires, sim.nodeOf, !wiringProven)
+    // wiring already proven: only a value (resistor size, LED colour) may still need changing
+    return wiringProven && next.kind !== 'set' ? { kind: 'done' } : next
+  })()
+  const legName = (r: TerminalRef) => {
+    const part = parts.find((p) => p.id === r.partId)
+    if (!part) return ''
+    if (isBoard(part.type)) {
+      const label = pinLabel(part.type, r.term)
+      return `${BOARDS[part.type].name} ${/^[~\d]/.test(label) ? `pin ${label}` : label}`
+    }
+    const twins = parts.filter((p) => p.type === part.type).length > 1
+    const name =
+      twins && part.type === 'resistor' ? `${formatOhms(part.ohms ?? 0)} resistor` : twins && part.type === 'led' ? `${part.color ?? 'red'} LED` : PART_NAMES[part.type]
+    const LEG: Record<string, string> = { ...TERM_WORDS, e: 'E leg', base: 'B leg', c: 'C leg' }
+    return `${name} ${LEG[r.term] ?? r.term.toUpperCase()}`
+  }
+  const helpText = (() => {
+    if (!helpAction) return null
+    switch (helpAction.kind) {
+      case 'add':
+        return `First add ${/^[aeiou]/i.test(PART_NAMES[helpAction.type]) || helpAction.type === 'led' ? 'an' : 'a'} ${PART_NAMES[helpAction.type]}: find it on the shelf at the bottom and tap it.`
+      case 'wire':
+        return `Next wire: join the ${legName(helpAction.from)} to the ${legName(helpAction.to)}. Follow the glowing dashed line between the two ringed dots!`
+      case 'unwire':
+        return `Oops, the ${legName(helpAction.a)} and the ${legName(helpAction.b)} are joined, but they should not touch. Tap the red wire and press 🗑 Delete.`
+      case 'set': {
+        const part = parts.find((p) => p.id === helpAction.partId)
+        return helpAction.ohms !== undefined
+          ? `Your wiring is right! Now tap the ${part ? PART_NAMES[part.type] : 'resistor'} and pick ${formatOhms(helpAction.ohms)}.`
+          : `Your wiring is right! Now tap the LED and make it ${helpAction.color}.`
+      }
+      default:
+        if (wiringProven) return nextStep?.hint ?? ''
+        return running || boardPart ? `Your wiring is right! ${nextStep?.hint ?? ''}` : 'Your wiring is right! Press ▶ Start to try it.'
+    }
+  })()
+  const fixing = !!mistake && shrugged !== mistake
+  const showingHelp = !fixing && !!helpText && (helpOn || stuck)
+  const helpWire = showingHelp && helpAction?.kind === 'wire' ? helpAction : null
+  const badWire = showingHelp && helpAction?.kind === 'unwire' ? helpAction : null
+
+  const ringTerms = helpWire ? [helpWire.from, helpWire.to] : badWire ? [badWire.a, badWire.b] : stuck && !mistake && !missingType && !showingHelp ? looseTerms.slice(0, 4) : []
+  const hint: { text: string; title: string } | null = fixing
+    ? { title: '💡 Hint: let’s fix it', text: mistake }
+    : showingHelp
+      ? { title: helpOn ? '💡 Next step' : '💡 Need a hand?', text: helpText! }
+      : stuck && stuckHint
+        ? { title: '💡 Need a hand?', text: stuckHint }
+        : null
+  const ringParts = fixing ? mistakeParts : showingHelp && helpAction?.kind === 'set' ? [helpAction.partId] : []
+  const closeHint = () => {
+    if (fixing) setShrugged(mistake)
+    else {
+      setHelpOn(false)
+      setStuckAt(null)
+      setHintRound((n) => n + 1) // and ask again in another 2 minutes
+    }
+  }
+  // for the automatic tests (dev only): what Help me would do now
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { __help: helpAction, __helpText: helpText })
+  })
+  const askHelp = () => {
+    setHelpOn(true)
+    setShowCircuit(true) // the line is drawn on the circuit
+  }
 
   // ---------- Ohm's law card ----------
   const info = sim.info
@@ -925,6 +1122,17 @@ export default function Playground() {
     e.currentTarget.setPointerCapture(e.pointerId)
     // a push button is pressed for as long as it is held
     const part = useCircuit.getState().parts.find((p) => p.id === id)
+    // grabbed a potentiometer's knob (not its body or legs)? then dragging turns the knob
+    if (part?.type === 'pot') {
+      const { w, h } = SIZES.pot
+      const rot = part.rotation ?? 0
+      const a = (rot * Math.PI) / 180
+      const ox = 50 - w / 2 // the knob, from the part's centre (it turns with the part)
+      const oy = 30 - h / 2
+      const cx = part.x + w / 2 + ox * Math.cos(a) - oy * Math.sin(a)
+      const cy = part.y + h / 2 + ox * Math.sin(a) + oy * Math.cos(a)
+      if (Math.hypot(pt.x - cx, pt.y - cy) <= 22) drag.current.turn = { cx, cy, rot }
+    }
     if (part?.type === 'button') updatePart(id, { pressed: true })
   }
 
@@ -936,6 +1144,15 @@ export default function Playground() {
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current) return
     const pt = boardPoint(e)
+    const turn = drag.current.turn
+    if (turn) {
+      // the knob points at the finger: −135° (0%) … +135° (100%), measured from the part's "up"
+      let deg = (Math.atan2(pt.x - turn.cx, -(pt.y - turn.cy)) * 180) / Math.PI - turn.rot
+      deg = ((((deg + 180) % 360) + 360) % 360) - 180
+      drag.current.moved = true
+      updatePart(drag.current.id, { knob: Math.min(1, Math.max(0, (Math.max(-135, Math.min(135, deg)) + 135) / 270)) })
+      return
+    }
     if (!drag.current.moved && Math.hypot(pt.x - drag.current.sx, pt.y - drag.current.sy) < 5) return
     if (!drag.current.moved) releaseButton(drag.current.id) // moving it, not pressing it
     drag.current.moved = true
@@ -954,8 +1171,9 @@ export default function Playground() {
       if (part?.type === 'switch') updatePart(part.id, { closed: !part.closed })
     }
     releaseButton(id)
+    const turned = !!drag.current?.turn
     drag.current = null
-    if (id !== undefined) setTimeout(() => relocate(id), 30)
+    if (id !== undefined && !turned) setTimeout(() => relocate(id), 30)
   }
 
   // ---------- laying wires: tap a dot, tap the board for corners, tap another dot to finish ----------
@@ -1068,7 +1286,7 @@ export default function Playground() {
   useEffect(() => {
     const timer = setTimeout(() => relocate(), 350)
     return () => clearTimeout(timer)
-  }, [message, running, voltMin, focus, meterOn, hasLdr, showTools, codeOpen, relocate])
+  }, [message, hint?.text, running, voltMin, focus, meterOn, hasLdr, showTools, codeOpen, relocate])
 
   useEffect(() => {
     const onResize = () => relocate()
@@ -1229,7 +1447,7 @@ export default function Playground() {
                 width="100%"
                 height="100%"
                 fill={night ? '#0b1026' : '#ffffff'}
-                opacity={worldView ? 0 : night ? 0.3 : 0.25}
+                opacity={worldView || hideCircuit ? 0 : night ? 0.3 : 0.25}
                 style={{ transition: 'opacity 0.4s' }}
               />
             </g>
@@ -1239,7 +1457,7 @@ export default function Playground() {
             width="100%"
             height="100%"
             fill="url(#grid)"
-            opacity={lookAtWorld ? 0 : showWorld ? 0.35 : 1}
+            opacity={lookAtWorld || hideCircuit ? 0 : showWorld ? 0.35 : 1}
             onPointerDown={() => {
               select(null)
               setShowSteps(false)
@@ -1253,6 +1471,8 @@ export default function Playground() {
             </g>
           )}
 
+          {/* the circuit: parts, wires, dots (hidden in the real-life view) */}
+          <g style={{ display: hideCircuit ? 'none' : undefined }}>
           {/* parts */}
           {parts.map((p) => (
             <g
@@ -1434,6 +1654,43 @@ export default function Playground() {
             )
           })}
 
+          {/* 💡 hint rings: the parts or dots the hint is talking about */}
+          {ringParts.map((id) => {
+            const p = parts.find((q) => q.id === id)
+            if (!p) return null
+            const b = partBox(p)
+            return <rect key={`ring-${id}`} className="hint-pulse" x={b.x - 12} y={b.y - 12} width={b.w + 24} height={b.h + 24} rx="16" fill="none" stroke="#facc15" strokeWidth="6" pointerEvents="none" />
+          })}
+          {ringTerms.map((r) => {
+            const pt = pointOf(r)
+            return <circle key={`ring-${key(r)}`} className="hint-pulse" cx={pt.x} cy={pt.y} r="16" fill="rgba(250,204,21,0.25)" stroke="#facc15" strokeWidth="5" pointerEvents="none" />
+          })}
+          {/* 💡 Help me: the next wire to lay (yellow dashes) or the wrong one to take away (red) */}
+          {helpWire && (
+            <path
+              className="help-dash"
+              d={`M ${pointOf(helpWire.from).x} ${pointOf(helpWire.from).y} L ${pointOf(helpWire.to).x} ${pointOf(helpWire.to).y}`}
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray="14 10"
+              pointerEvents="none"
+            />
+          )}
+          {badWire && (
+            <path
+              className="hint-pulse"
+              d={wirePath([pointOf(badWire.wire.from), ...(badWire.wire.bends ?? []), pointOf(badWire.wire.to)])}
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth="12"
+              strokeLinecap="round"
+              opacity="0.7"
+              pointerEvents="none"
+            />
+          )}
+
           {/* the wire being dragged right now */}
           {pending && (
             <path
@@ -1540,6 +1797,7 @@ export default function Playground() {
                 </g>
               )
             })}
+          </g>
         </svg>
 
         {/* the world's name, tip and buttons (top-left of the board) */}
@@ -1549,20 +1807,30 @@ export default function Playground() {
               <>
                 <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-emerald-700 shadow">
                   {WORLD_INFO[world].name}
-                  <span className="ml-2 hidden font-bold text-slate-500 lg:inline">{WORLD_INFO[world].tip}</span>
+                  <span className="ml-2 hidden font-bold text-slate-500 lg:inline">{worldTip(world, parts.map((p) => p.type))}</span>
                 </span>
-                <button
-                  onClick={() => setWorldView(!worldView)}
-                  className={`rounded-full px-3 py-1 text-sm font-extrabold shadow ${worldView ? 'bg-emerald-500 text-white' : 'bg-white/90 text-slate-600 hover:bg-white'}`}
-                  title="Fade the parts and look at the world"
-                >
-                  {worldView ? '🔧 Show my circuit' : '👀 Look at the world'}
-                </button>
+                {realLife ? (
+                  <button
+                    onClick={() => setShowCircuit(!showCircuit)}
+                    className={`rounded-full px-3 py-1 text-sm font-extrabold shadow ${hideCircuit ? 'bg-indigo-500 text-white hover:bg-indigo-600' : 'bg-emerald-500 text-white hover:bg-emerald-600'}`}
+                    title={hideCircuit ? 'See the parts and wires again' : 'Go back to the real-life world'}
+                  >
+                    {hideCircuit ? '🔧 Show my circuit' : `Back to the ${WORLD_INFO[world].name}`}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setWorldView(!worldView)}
+                    className={`rounded-full px-3 py-1 text-sm font-extrabold shadow ${worldView ? 'bg-emerald-500 text-white' : 'bg-white/90 text-slate-600 hover:bg-white'}`}
+                    title="Fade the parts and look at the world"
+                  >
+                    {worldView ? '🔧 Show my circuit' : '👀 Look at the world'}
+                  </button>
+                )}
               </>
             ) : (
               !running && (
                 <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-emerald-700 shadow">
-                  {worldOff ? '🌍 The world is switched off.' : current ? `${WORLD_INFO[world].place} Press ▶ Start to see it!` : `Your sensors belong in a ${WORLD_INFO[world].name}. Press ▶ Start to see it!`}
+                  {worldOff ? '🌍 The world is switched off.' : current ? `${WORLD_INFO[world].place} Press ▶ Start to see it!` : `Your parts belong in a ${WORLD_INFO[world].name}. Press ▶ Start to see it!`}
                 </span>
               )
             )}
@@ -1731,7 +1999,7 @@ export default function Playground() {
           </div>
         )}
 
-        {showOhm && info && (
+        {showOhm && info && !hideCircuit && (
           <div ref={ohmRef} className="pointer-events-none absolute left-3 top-3 w-64 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-slate-700 shadow">
             <p className="text-base font-extrabold text-amber-700">⚡ Ohm's law: I = V ÷ R</p>
             <p className="mt-1">
@@ -1756,7 +2024,7 @@ export default function Playground() {
         )}
 
         {/* inspector (top-right) when something is selected */}
-        {selected && (
+        {selected && !hideCircuit && (
           <div ref={inspectorRef} className="absolute right-3 top-3 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
             {selPart?.type === 'led' && (
               <>
@@ -1959,13 +2227,35 @@ export default function Playground() {
             )}
           </button>
           {!voltMin && (
-          <div className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
+          <div className={`mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 px-4 py-2 text-base font-bold text-slate-700 shadow ${hint ? 'border-yellow-300 bg-yellow-50' : 'border-sky-300 bg-white'}`}>
             {exploring && (
               <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-green-600">
                 🔧 Explore mode · click “Lesson & next ➜” at the top when you're ready
               </p>
             )}
-            {message}
+            {hint ? (
+              <>
+                {/* 💡 a hint: for a mistake (right away) or after 2 minutes stuck */}
+                <p className="text-sm font-extrabold text-amber-700">{hint.title}</p>
+                {hint.text}
+                {(ringParts.length > 0 || ringTerms.length > 0) && (
+                  <p className="mt-1 text-xs font-bold text-amber-600">{hideCircuit ? '🔦 Press 🔧 Show my circuit to see the yellow ring.' : '🔦 Look at the yellow ring on the board.'}</p>
+                )}
+                <button onClick={closeHint} className="pointer-events-auto mt-2 block rounded-full bg-amber-400 px-4 py-1 text-sm font-extrabold text-white shadow hover:bg-amber-500">
+                  Got it 👍
+                </button>
+              </>
+            ) : (
+              message
+            )}
+            {current && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
+              <button
+                onClick={askHelp}
+                className="pointer-events-auto mt-2 mr-2 inline-block rounded-full bg-amber-400 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-amber-500"
+              >
+                💡 Help me
+              </button>
+            )}
             {solution && !missionDone && (
               <button
                 onClick={() => setHelpOpen(true)}

@@ -2,6 +2,58 @@ import type { LessonData } from './missions'
 
 // Lessons for chapters 2 to 6: transistors, microcontrollers, code, sensors, relays, projects and the ESP32.
 
+export const LIGHT_DIVIDER: LessonData = {
+  title: 'The light divider',
+  slides: [
+    {
+      title: 'Remember the divider?',
+      text: 'Two resistors in a row share the battery voltage, just like the knob did. The point in the middle gets a part of the voltage. The bigger resistor gets the bigger share.',
+      scene: 'divider',
+      action: {
+        prompt: 'Slide the wiper to get half the voltage again.',
+        hint: 'Drag the slider to the middle.',
+        done: 'Half way, half the voltage. Two halves share it!',
+      },
+    },
+    {
+      title: 'Swap in the light sensor',
+      text: 'Now make the bottom resistor a light sensor. In the sun it is tiny (a few hundred ohms), so it gets almost no voltage: the middle is LOW. In the dark it is huge (about 100 kΩ), so it takes most of the voltage: the middle is HIGH.',
+      scene: 'lightDivider',
+      action: {
+        prompt: 'Drag the slider towards the moon 🌑 until the lamp comes on.',
+        hint: 'Slide left, towards the moon. Watch the middle voltage climb!',
+        done: 'Dark → sensor big → middle high → the transistor switches the lamp ON!',
+      },
+    },
+    {
+      title: 'The transistor decides',
+      text: 'The middle point goes to the transistor\'s B leg. Above about 0.7 V, a tiny current flows into B and the transistor switches the lamp on. The 47 kΩ resistor on top also keeps that base current tiny, so it is the base resistor too!',
+      scene: 'lightDivider',
+      deeper:
+        'Why 47 kΩ? It sets when the light switches: with 47 kΩ on top, the middle passes 0.7 V around dusk. A smaller resistor on top lifts the middle sooner, so the lamp comes on while it is still quite bright. A bigger one waits until it is darker.',
+    },
+    {
+      title: 'Top or bottom?',
+      text: 'Where you put the sensor decides which way it works. Sensor at the bottom: the middle goes HIGH in the dark, like a street light needs. Swap the sensor and the resistor, and the middle goes HIGH in the sun instead.',
+      scene: 'lightDivider',
+    },
+  ],
+  quiz: [
+    {
+      question: 'It gets dark. What happens to the light sensor?',
+      options: ['Its resistance goes down', 'Its resistance goes up', 'Nothing'],
+      answer: 1,
+      explain: 'In the dark a light sensor has a big resistance (about 100 kΩ).',
+    },
+    {
+      question: 'The sensor is the bottom part of the divider. In the dark, the middle voltage is…',
+      options: ['HIGH, so the transistor turns ON', 'LOW, so the transistor turns OFF', 'Always 0 V'],
+      answer: 0,
+      explain: 'The big sensor resistance takes most of the voltage, so the middle is high and switches the transistor on.',
+    },
+  ],
+}
+
 export const TRANSISTORS: LessonData = {
   title: 'The transistor: a tiny switch',
   slides: [

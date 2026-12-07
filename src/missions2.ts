@@ -119,6 +119,66 @@ export const MISSIONS2: Mission[] = [
     },
   },
 
+  {
+    id: 'streetlight',
+    title: 'Real street light',
+    parts: ['battery', 'resistor', 'ldr', 'transistor', 'led'],
+    requireResistor: true,
+    meter: true,
+    resistorValues: [330, 47000, 10000, 1000],
+    explore: [
+      'Use the 📟 meter on the middle point. What does it read in the sun? In the dark? When does it pass 0.7 V?',
+      'Try 10 kΩ on top instead of 47 kΩ. Does the lamp come on sooner or later as it gets dark?',
+      'Slide the sun slowly. Can you find the exact moment the street lamp switches on?',
+    ],
+    steps: [
+      {
+        label: 'Add a battery, two resistors, a light sensor, a transistor and an LED',
+        hint: 'A real street light switches ON in the dark. Add a battery, a light sensor, a transistor, an LED and TWO resistors.',
+        check: (s) => now(s, 'has:battery', 'has:ldr', 'has:transistor', 'has:led') && s.resistorCount >= 2,
+      },
+      {
+        label: 'Build the light divider into the B leg',
+        hint: 'Tap one resistor and pick 47 kΩ. Divider: battery + → 47 kΩ → middle → light sensor → battery −. Then join the middle to the transistor B leg.',
+        check: (s) => now(s, 'ldrDivider'),
+      },
+      {
+        label: 'Lamp loop through the transistor',
+        hint: 'Battery + → 330 Ω resistor → LED long leg; LED short leg → transistor C leg; E leg → battery −.',
+        check: (s) => now(s, 'nightSwitch'),
+      },
+      {
+        label: 'Night: ON. Day: OFF',
+        hint: 'Press Start. Slide the sun to dark 🌑: the street lamp comes on! Then make it sunny ☀️: off.',
+        check: (s) => ever(s, 'streetOn', 'streetOff'),
+      },
+    ],
+    watch: {
+      streetOn: (s) => s.running && now(s, 'dark', 'lit', 'transistorOn'),
+      streetOff: (s) => s.running && now(s, 'bright', 'nightSwitch') && !now(s, 'lit'),
+    },
+    lesson: {
+      title: 'A real automatic light',
+      slides: [
+        {
+          title: 'Sense and switch, no computer',
+          text: 'The light sensor and the 47 kΩ resistor make a divider. In the dark the middle goes high, and the transistor switches the lamp on. No code needed!',
+          scene: 'lightDivider',
+          action: {
+            prompt: 'Make it dark once more to light the lamp.',
+            hint: 'Slide towards the moon 🌑.',
+            done: 'Exactly like your street light!',
+          },
+        },
+        {
+          title: 'Next: a computer decides',
+          text: 'Later an Arduino will read this same middle voltage on its A0 pin, and code will decide when to switch on.',
+          scene: 'analogDigital',
+        },
+      ],
+    },
+  },
+
   // ======================= Chapter 3: meet the Arduino =======================
   {
     id: 'blink',
@@ -410,7 +470,7 @@ export const MISSIONS2: Mission[] = [
       },
       {
         label: 'Light sensor: 5V → sensor → A0 → 10 kΩ → GND',
-        hint: 'Wire 5V → light sensor → A0. Then A0 → a 10 kΩ resistor → GND. A0 now measures the light!',
+        hint: 'This is the light divider from your street light! Wire 5V → light sensor → A0. Then A0 → a 10 kΩ resistor → GND. A0 now measures the light!',
         check: (s) => now(s, 'ldrToAnalog'),
       },
       {

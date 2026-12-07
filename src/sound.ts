@@ -53,14 +53,77 @@ export function useMuted() {
   return [muted, toggle] as const
 }
 
+// ---------- the calling bell: ding… dong… ----------
+
+// one bell strike: a soft sine with a little shimmer on top, fading away like real metal
+function strike(at: number, freq: number, volume: number) {
+  if (!ctx) return
+  for (const [mult, share] of [
+    [1, 1],
+    [2.76, 0.25], // bells ring with uneven overtones: that's what makes them sound like bells
+    [5.4, 0.08],
+  ]) {
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.type = 'sine'
+    o.frequency.value = freq * mult
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(volume * share, at + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4)
+    o.connect(g).connect(ctx.destination)
+    o.start(at)
+    o.stop(at + 1.5)
+  }
+}
+
+let chimeTimer: number | undefined
+
+function startChime(loudness: number) {
+  if (chimeTimer !== undefined) return // already ringing
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume()
+    const volume = MAX_VOLUME * 2.5 * Math.min(1, Math.max(0.3, loudness)) // sine is softer than square
+    const dingDong = () => {
+      const t = ctx!.currentTime + 0.02
+      strike(t, 659, volume) // ding (E)
+      strike(t + 0.55, 523, volume) // dong (C)
+    }
+    dingDong()
+    chimeTimer = window.setInterval(dingDong, 1800) // keep ringing while the button is held
+  } catch {
+    // no sound available: the bell still shows its waves
+  }
+}
+
+function stopChime() {
+  window.clearInterval(chimeTimer)
+  chimeTimer = undefined // the last dong is allowed to fade out by itself
+}
+
 // Plays the buzz while loudness > 0 (and not muted); stops when the board closes.
 // freq: the note in Hz (a plain buzzer is 880 Hz; the tone block changes it)
-export function useBuzzSound(loudness: number, muted: boolean, freq = 880) {
+// chime: sound like a calling bell (ding… dong…) instead of a buzzer beep
+export function useBuzzSound(loudness: number, muted: boolean, freq = 880, chime = false) {
   const on = loudness > 0 && !muted
   const level = Math.round(loudness * 10) / 10
   useEffect(() => {
-    if (on) startTone(level, freq)
-    else stopTone()
-  }, [on, level, freq])
-  useEffect(() => stopTone, [])
+    if (on && chime) {
+      stopTone()
+      startChime(level)
+    } else if (on) {
+      stopChime()
+      startTone(level, freq)
+    } else {
+      stopTone()
+      stopChime()
+    }
+  }, [on, level, freq, chime])
+  useEffect(
+    () => () => {
+      stopTone()
+      stopChime()
+    },
+    [],
+  )
 }

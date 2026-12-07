@@ -7,6 +7,7 @@ import type { WorldAction, WorldLive } from '../worlds'
 
 type B = { live: WorldLive }
 type P = { live: WorldLive; onAct: (a: WorldAction) => void }
+const has = (live: WorldLive, t: string) => live.types.includes(t) // only show what the circuit really has
 
 const wallStripes = (h = 720) =>
   Array.from({ length: 20 }, (_, i) => <rect key={i} x={i * 80} y="0" width="40" height={h} fill="#ffffff" opacity="0.12" />)
@@ -39,7 +40,7 @@ export function KitchenBackdrop({ live }: B) {
       )}
       {/* window with an exhaust fan */}
       <rect x="1040" y="120" width="300" height="240" rx="10" fill="#bae6fd" stroke="#f8fafc" strokeWidth="16" />
-      <Fan x={1190} y={240} speed={live.fan} s={1.2} />
+      {has(live, 'motor') && <Fan x={1190} y={240} speed={live.fan} s={1.2} />}
       {/* cupboards */}
       <rect x="380" y="100" width="600" height="200" rx="10" fill="#a16207" stroke="#713f12" strokeWidth="6" />
       <line x1="680" y1="100" x2="680" y2="300" stroke="#713f12" strokeWidth="6" />
@@ -82,7 +83,7 @@ export function KitchenBackdrop({ live }: B) {
         </g>
       )}
       {/* sprinkler on the ceiling */}
-      <g transform="translate(640 40)">
+      {has(live, 'pump') && <g transform="translate(640 40)">
         <rect x="-10" y="0" width="20" height="40" fill="#94a3b8" />
         <circle cx="0" cy="48" r="16" fill="#cbd5e1" stroke="#475569" strokeWidth="4" />
         {live.pumping &&
@@ -91,8 +92,8 @@ export function KitchenBackdrop({ live }: B) {
               <animate attributeName="stroke-dashoffset" from="60" to="0" dur="0.4s" repeatCount="indefinite" />
             </path>
           ))}
-      </g>
-      <Siren x={1000} y={360} on={live.sounding} />
+      </g>}
+      {has(live, 'buzzer') && <Siren x={1000} y={360} on={live.sounding} />}
       {live.lights.length > 0 && <circle cx="300" cy="420" r="26" fill={live.lights[0]} stroke="#334155" strokeWidth="5" />}
       <Person x={420} y={840} emoji={fire || gas > 0.5 ? '😱' : '👩‍🍳'} />
       <Bubble x={460} y={720} text={says} w={400} />
@@ -102,8 +103,8 @@ export function KitchenBackdrop({ live }: B) {
 export function KitchenProps({ live, onAct }: P) {
   return (
     <Frame interactive>
-      <Tappable cx={640} cy={440} r={90} label={live.room.flame > 0.3 ? 'Put out 💧' : 'Light 🔥'} onTap={() => onAct({ room: { flame: live.room.flame > 0.3 ? 0 : 1 } })} />
-      <Tappable cx={1100} cy={530} r={60} label={live.room.gas > 0.2 ? 'Close gas' : 'Gas leak 💨'} onTap={() => onAct({ room: { gas: live.room.gas > 0.2 ? 0 : 0.85 } })} />
+      {has(live, 'flame') && <Tappable cx={640} cy={440} r={90} label={live.room.flame > 0.3 ? 'Put out 💧' : 'Light 🔥'} onTap={() => onAct({ room: { flame: live.room.flame > 0.3 ? 0 : 1 } })} />}
+      {has(live, 'gas') && <Tappable cx={1100} cy={530} r={60} label={live.room.gas > 0.2 ? 'Close gas' : 'Gas leak 💨'} onTap={() => onAct({ room: { gas: live.room.gas > 0.2 ? 0 : 0.85 } })} />}
     </Frame>
   )
 }
@@ -131,7 +132,7 @@ export function HouseBackdrop({ live }: B) {
       <rect x={600 - 80 * (1 - open) - 4} y="420" width={80 * (1 - open) + 4} height="140" fill="#bae6fd" stroke="#f8fafc" strokeWidth="6" style={{ transition: 'all 0.5s' }} />
       <text x="520" y="610" fontSize="24" fontWeight="900" textAnchor="middle" fill="#7c2d12">{open > 0.3 ? 'window OPEN' : 'window SHUT'}</text>
       {/* the rain sensor on the sill */}
-      <rect x="610" y="566" width="60" height="16" rx="3" fill="#1e3a8a" />
+      {has(live, 'rain') && <rect x="610" y="566" width="60" height="16" rx="3" fill="#1e3a8a" />}
       {/* second window + clothes line */}
       <rect x="820" y="420" width="140" height="120" fill="#bae6fd" stroke="#f8fafc" strokeWidth="10" />
       <line x1="1080" y1="520" x2="1440" y2="500" stroke="#475569" strokeWidth="4" />
@@ -157,6 +158,7 @@ export function HouseBackdrop({ live }: B) {
 }
 export function HouseProps({ live, onAct }: P) {
   const raining = live.room.rain > 0.2
+  if (!has(live, 'rain')) return null
   return (
     <Frame interactive>
       <Tappable cx={1150} cy={300} r={110} label={raining ? 'Stop rain ☀️' : 'Make rain 🌧️'} onTap={() => onAct({ room: { rain: raining ? 0 : 1 } })}>
@@ -191,18 +193,19 @@ export function DoorBackdrop({ live }: B) {
         <rect x="610" y="490" width="200" height="220" rx="10" fill="#92400e" />
         <circle cx="820" cy="490" r="14" fill="#facc15" stroke="#a16207" strokeWidth="4" />
         {/* the magnet on the door */}
-        <rect x="830" y="300" width="18" height="40" fill="#dc2626" />
+        {has(live, 'reed') && <rect x="830" y="300" width="18" height="40" fill="#dc2626" />}
       </g>
       {/* the magnet switch on the frame */}
-      <rect x="866" y="300" width="22" height="40" fill="#2563eb" />
+      {has(live, 'reed') && <rect x="866" y="300" width="22" height="40" fill="#2563eb" />}
       <text x="1000" y="160" fontSize="36" fontWeight="900" textAnchor="middle" fill="#78350f">{open ? '🚪 OPEN' : '🚪 shut'}</text>
       {/* porch light: glows with the LEDs */}
       <Lamp x={440} y={260} color={live.lights[0] ?? null} level={live.lightLevel} hang={0} />
       {/* doorbell + keypad on the wall */}
-      <rect x="930" y="420" width="70" height="110" rx="10" fill="#334155" />
-      {[0, 1, 2].map((r) => [0, 1, 2].map((c) => <circle key={`${r}-${c}`} cx={948 + c * 17} cy={445 + r * 22} r="7" fill={room.keypadCode ? '#4ade80' : '#cbd5e1'} />))}
-      <circle cx="965" cy="580" r="22" fill="#f8fafc" stroke="#334155" strokeWidth="5" />
-      <Siren x={1060} y={300} on={live.sounding} s={0.8} />
+      {has(live, 'keypad') && <g>
+        <rect x="930" y="420" width="70" height="110" rx="10" fill="#334155" />
+        {[0, 1, 2].map((r) => [0, 1, 2].map((c) => <circle key={`${r}-${c}`} cx={948 + c * 17} cy={445 + r * 22} r="7" fill={room.keypadCode ? '#4ade80' : '#cbd5e1'} />))}
+      </g>}
+      {has(live, 'buzzer') && <Siren x={1060} y={300} on={live.sounding} s={0.8} />}
       {/* doormat + plant */}
       <rect x="590" y="770" width="240" height="40" rx="10" fill="#7c2d12" />
       <text x="1300" y="760" fontSize="120" textAnchor="middle">🌵</text>
@@ -212,6 +215,7 @@ export function DoorBackdrop({ live }: B) {
   )
 }
 export function DoorProps({ live, onAct }: P) {
+  if (!has(live, 'reed')) return null // opening the door by hand is for the magnet switch
   return (
     <Frame interactive>
       <Tappable cx={710} cy={480} r={130} label={live.room.doorOpen ? 'Close door' : 'Open door'} onTap={() => onAct({ room: { doorOpen: !live.room.doorOpen } })} />
@@ -258,7 +262,7 @@ export function MuseumBackdrop({ live }: B) {
           <animateTransform attributeName="transform" type="translate" values="0 0; 300 0" dur="1.5s" repeatCount="indefinite" />
         </text>
       )}
-      <Siren x={800} y={160} on={live.sounding} />
+      {has(live, 'buzzer') && <Siren x={800} y={160} on={live.sounding} />}
       {live.lights.length > 0 && <circle cx="660" cy="160" r="26" fill={live.lights[0]} stroke="#334155" strokeWidth="5" />}
       <Person x={1320} y={840} emoji="👮" />
       <Bubble x={1080} y={720} text={lifted ? (live.sounding ? 'Got you, thief! 🚨' : 'Hey! The treasure!') : 'All safe tonight.'} w={360} right />
@@ -266,6 +270,7 @@ export function MuseumBackdrop({ live }: B) {
   )
 }
 export function MuseumProps({ live, onAct }: P) {
+  if (!has(live, 'tilt')) return null
   return (
     <Frame interactive>
       <Tappable cx={800} cy={460} r={110} label={live.room.tilted ? 'Put it back' : 'Lift the box'} onTap={() => onAct({ room: { tilted: !live.room.tilted } })} />
@@ -299,9 +304,11 @@ export function ParkBackdrop({ live }: B) {
           <rect x="-100" y="-26" width="200" height="30" rx="10" fill="#15803d" stroke="#14532d" strokeWidth="6" />
         </g>
         {/* the IR sensor's eyes on the front */}
-        <rect x="-40" y="30" width="80" height="30" rx="8" fill="#1e3a8a" />
-        <circle cx="-18" cy="45" r="9" fill="#e2e8f0" />
-        <circle cx="18" cy="45" r="9" fill="#111827" />
+        {has(live, 'irsensor') && <g>
+          <rect x="-40" y="30" width="80" height="30" rx="8" fill="#1e3a8a" />
+          <circle cx="-18" cy="45" r="9" fill="#e2e8f0" />
+          <circle cx="18" cy="45" r="9" fill="#111827" />
+        </g>}
       </g>
       <text x="800" y="450" fontSize="30" fontWeight="900" textAnchor="middle" fill="#14532d">{lid > 0.3 ? 'lid OPEN' : 'lid shut'}</text>
       {/* kid with rubbish */}
@@ -314,6 +321,7 @@ export function ParkBackdrop({ live }: B) {
   )
 }
 export function ParkProps({ live, onAct }: P) {
+  if (!has(live, 'irsensor')) return null
   return (
     <Frame interactive>
       <Tappable cx={live.room.obstacle ? 960 : 1220} cy={680} r={90} label={live.room.obstacle ? 'Walk away' : 'Bring rubbish'} onTap={() => onAct({ room: { obstacle: !live.room.obstacle } })} />
@@ -362,15 +370,15 @@ export function GreenhouseBackdrop({ live }: B) {
         </g>
       )}
       {/* hygrometer on the wall */}
-      <g transform="translate(1180 430)">
+      {has(live, 'dht') && <g transform="translate(1180 430)">
         <circle r="62" fill="white" stroke="#0e7490" strokeWidth="8" />
         <text y="-8" fontSize="34" fontWeight="900" textAnchor="middle" fill="#0e7490">{Math.round(room.humidity)}%</text>
         <text y="28" fontSize="26" fontWeight="900" textAnchor="middle" fill="#be123c">{Math.round(room.temp)}°C</text>
-      </g>
-      <Fan x={430} y={460} speed={live.fan} s={0.8} />
+      </g>}
+      {has(live, 'motor') && <Fan x={430} y={460} speed={live.fan} s={0.8} />}
       <Screen x={650} y={400} lines={live.lcd} />
       {live.lights.length > 0 && <circle cx="600" cy="300" r="22" fill={live.lights[0]} stroke="#334155" strokeWidth="5" />}
-      <Siren x={1000} y={300} on={live.sounding} s={0.7} />
+      {has(live, 'buzzer') && <Siren x={1000} y={300} on={live.sounding} s={0.7} />}
       <Person x={1420} y={840} emoji="👩‍🌾" />
       <Bubble x={1080} y={720} text={hum >= 0.7 ? 'Too damp! Plants get mouldy.' : hot > 0.5 ? 'Too hot in here!' : 'Perfect for my flowers 🌸'} w={380} right />
     </Frame>
@@ -379,6 +387,7 @@ export function GreenhouseBackdrop({ live }: B) {
 export function GreenhouseProps({ live, onAct }: P) {
   const humid = live.room.humidity >= 70
   const hot = live.room.temp >= 30
+  if (!has(live, 'dht')) return null
   return (
     <Frame interactive>
       <Tappable cx={520} cy={240} r={70} label={humid ? 'Dry air' : 'Mist 🌫️'} onTap={() => onAct({ room: { humidity: humid ? 45 : 85 } })}>

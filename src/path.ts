@@ -2,7 +2,7 @@ import { MISSIONS } from './missions'
 import { SENSORS_REAL } from './missionsReal'
 import type { LessonData, Mission } from './missions'
 import { DELAY, PINS_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
-import { ANALOG, ARDUINO, CODE, ESP32, MODULES, PROJECTS, RELAYS, TRANSISTORS, VARIABLES } from './lessons2'
+import { ANALOG, ARDUINO, CODE, ESP32, LIGHT_DIVIDER, MODULES, PROJECTS, RELAYS, TRANSISTORS, VARIABLES } from './lessons2'
 import { BUTTONS, MULTIMETER, POTENTIOMETERS, RESISTORS, SENSORS, SERIES_PARALLEL, SWITCHES, VOLTAGE_CURRENT } from './lessons'
 
 // The learning path shown on the menu: building missions and reading lessons, in order.
@@ -48,6 +48,8 @@ export const PATH: PathItem[] = [
   mission('fan'),
   lesson('learn-transistor', TRANSISTORS),
   mission('superswitch'),
+  lesson('learn-light-divider', LIGHT_DIVIDER),
+  mission('streetlight'),
   // Chapter 3: Arduino coding (typing real code)
   lesson('learn-arduino', ARDUINO),
   lesson('learn-sketch', SKETCH),

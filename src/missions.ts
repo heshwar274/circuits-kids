@@ -80,6 +80,7 @@ export type SceneName =
   | 'meterProbe' // measure the battery, LED and resistor
   | 'divider' // slide the wiper to get half the voltage
   | 'ldrSun' // drag the sun up to light the bulb
+  | 'lightDivider' // a light sensor in a divider switches a transistor: lamp ON in the dark
   // push buttons and buzzers
   | 'switchVsButton' // a switch stays ON, a button needs a finger
   | 'buttonSpring' // a button pressed, then springing back (animated)
@@ -743,7 +744,7 @@ export const MISSIONS: Mission[] = [
           text: 'Street lights, phone screens that dim at night, and automatic doors all use sensors like this.',
           scene: 'ldr',
           deeper:
-            'A street light needs the opposite: ON in the dark. Engineers do that with a transistor, a tiny electronic switch that the sensor controls. You will meet transistors later!',
+            'A street light needs the opposite: ON in the dark. Engineers put the sensor in a voltage divider that controls a transistor, a tiny electronic switch. You will build a real street light in Chapter 2!',
         },
       ],
     },

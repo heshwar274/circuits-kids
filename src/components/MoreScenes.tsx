@@ -371,3 +371,75 @@ export function LdrSunScene({ waiting, onDone }: InteractProps) {
     </div>
   )
 }
+
+// ---------- the light divider: a light sensor and a resistor share the voltage ----------
+
+// 9 V → 47 kΩ → middle → light sensor → 0 V. The middle feeds a transistor that lights a lamp.
+// Drag the moon down: the sensor's resistance rises, the middle rises, the lamp comes on.
+export function LightDividerScene({ waiting, onDone }: InteractProps) {
+  const [light, setLight] = useState(0.9)
+  const [done, setDone] = useState(false)
+  const top = 47000
+  const sensor = ldrOhms(light)
+  const middle = (9 * sensor) / (top + sensor) // what the divider gives the B leg
+  const shared = (top * sensor) / (top + sensor)
+  const on = middle > 0.7 && (middle - 0.7) / shared > 0.00005 // enough to switch the transistor on
+  const change = (v: number) => {
+    setLight(v)
+    const s = ldrOhms(v)
+    const m = (9 * s) / (top + s)
+    if (!done && m > 0.7 && (m - 0.7) / ((top * s) / (top + s)) > 0.00005) {
+      setDone(true)
+      onDone()
+    }
+  }
+  const glow = on ? '#fde047' : '#e5e7eb'
+  return (
+    <div className="w-full">
+      <svg viewBox={VIEW} className={svgClass}>
+        <rect x="0" y="0" width="300" height="185" rx="16" fill="#0f172a" style={{ opacity: (1 - light) * 0.4, transition: 'opacity 0.3s' }} />
+        {/* rails */}
+        <path d="M 40 22 H 230" stroke={INK} strokeWidth="3" fill="none" />
+        <path d="M 40 168 H 230" stroke={INK} strokeWidth="3" fill="none" />
+        {/* battery */}
+        <rect x="22" y="70" width="36" height="56" rx="6" fill="#f59e0b" stroke={INK} strokeWidth="3" />
+        <path d="M 40 22 V 70 M 40 126 V 168" stroke={INK} strokeWidth="3" />
+        {label(40, 102, '9 V', 13, INK)}
+        {/* the divider */}
+        <path d="M 110 22 V 40 M 110 76 V 104 M 110 140 V 168" stroke={INK} strokeWidth="3" />
+        <rect x="98" y="40" width="24" height="36" rx="4" fill="#fde68a" stroke={INK} strokeWidth="2.5" />
+        {label(78, 62, '47kΩ', 11, INK)}
+        <circle cx="110" cy="122" r="17" fill="#fb923c" stroke={INK} strokeWidth="2.5" />
+        <path d="M 100 116 h 6 v 6 h 8 v 6 h 6" stroke="#7c2d12" strokeWidth="2.5" fill="none" />
+        {label(150, 140, 'sensor', 11, '#9a3412')}
+        {/* the middle point → B leg */}
+        <circle cx="110" cy="90" r="5" fill="#7c3aed" />
+        <path d="M 110 90 H 176" stroke="#7c3aed" strokeWidth="3" strokeDasharray="5 4" />
+        {/* transistor + lamp */}
+        <circle cx="196" cy="108" r="20" fill="white" stroke={INK} strokeWidth="2.5" />
+        <path d="M 176 90 L 186 100 V 118 M 186 104 L 204 92 V 70 M 186 112 L 204 124 V 168" stroke={INK} strokeWidth="2.5" fill="none" />
+        {label(170, 84, 'B', 10, '#7c3aed')}
+        <path d="M 204 22 V 36" stroke={INK} strokeWidth="3" />
+        <circle cx="204" cy="52" r="26" fill="#fde047" style={{ opacity: on ? 0.35 : 0, transition: 'opacity 0.3s' }} />
+        <circle cx="204" cy="52" r="14" stroke={INK} strokeWidth="2.5" style={{ fill: glow, transition: 'fill 0.3s' }} />
+        {/* meter on the middle point */}
+        <rect x="232" y="118" width="62" height="44" rx="8" fill="#facc15" stroke={INK} strokeWidth="2.5" />
+        <rect x="238" y="123" width="50" height="20" rx="3" fill="#d9f99d" />
+        <text x="263" y="138" fontSize="13" fontWeight="bold" fontFamily="monospace" textAnchor="middle" fill={INK}>
+          {middle.toFixed(1)} V
+        </text>
+        {label(263, 156, 'middle', 10, INK)}
+        {label(150, 182, on ? '🌙 dark: middle HIGH → lamp ON' : '☀️ light: middle LOW → lamp OFF', 12, on ? '#15803d' : '#475569')}
+      </svg>
+      <label
+        className={`mx-auto flex max-w-xs items-center gap-3 rounded-full px-4 py-2 font-extrabold text-amber-700 ${
+          waiting && !done ? 'bg-amber-100 ring-4 ring-amber-400' : 'bg-amber-50'
+        }`}
+      >
+        🌑
+        <input type="range" min={0} max={1} step={0.01} value={light} onChange={(e) => change(Number(e.target.value))} className="w-full cursor-pointer accent-amber-500" />
+        ☀️
+      </label>
+    </div>
+  )
+}
