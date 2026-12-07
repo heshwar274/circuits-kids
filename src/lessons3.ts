@@ -14,7 +14,7 @@ export const SKETCH: LessonData = {
     },
     {
       title: 'Check, then upload',
-      text: 'You type the sketch on the computer. The ✓ Check button looks for mistakes. Then ⬆ Upload sends it down the USB cable into the board, and the board starts running it straight away.',
+      text: 'You type the sketch on the computer. The ✓ Check button looks for mistakes. Then ▶ Start sends it down the USB cable into the board, and the board starts running it straight away.',
       scene: 'codeUpload',
     },
     {

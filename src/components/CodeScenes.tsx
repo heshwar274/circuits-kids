@@ -118,7 +118,7 @@ export function CodeUploadScene() {
       </text>
       <rect x="74" y="112" width="56" height="22" rx="11" fill="#bae6fd" />
       <text x="102" y="127" fontSize="11" fontWeight="bold" fill="#0369a1" textAnchor="middle">
-        ⬆ Upload
+        ▶ Start
       </text>
       {/* USB cable with code bits travelling */}
       <path id="cable" d="M 134 70 C 170 70, 170 100, 206 100" fill="none" stroke="#475569" strokeWidth="6" strokeLinecap="round" />

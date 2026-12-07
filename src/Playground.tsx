@@ -1980,10 +1980,6 @@ export default function Playground() {
                 runtime.step()
                 addFlags(['stepped'])
               }}
-              onUpload={() => {
-                runtime.upload()
-                addFlags(['uploaded'])
-              }}
               onSwitch={current?.code === undefined ? () => setLang('blocks') : undefined}
               onClose={() => setCodeOpen(false)}
             />

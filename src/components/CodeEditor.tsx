@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { BoardType } from '../board'
 import { BOARDS } from '../board'
@@ -136,14 +136,13 @@ type Props = {
   stepping: boolean
   onStepping: (on: boolean) => void
   onStep: () => void
-  onUpload: () => void
   onSwitch?: () => void // back to blocks (Free Build and block missions only)
   onClose: () => void
 }
 
 type Tab = 'code' | 'serial' | 'words' | 'libs'
 
-export default function CodeEditor({ board, code, onChange, view, running, serial, stepping, onStepping, onStep, onUpload, onSwitch, onClose }: Props) {
+export default function CodeEditor({ board, code, onChange, view, running, serial, stepping, onStepping, onStep, onSwitch, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('code')
   const [libWanted, setLibWanted] = useState<string | null>(null) // a library the code asked for
   const area = useRef<HTMLTextAreaElement>(null)
@@ -156,7 +155,6 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   const serialEnd = useRef<HTMLDivElement>(null)
 
   const lines = useMemo(() => colourCode(code), [code])
-  const changedSinceUpload = running && view.uploaded !== null && view.uploaded !== code
 
   // after an edit we made (indent, completion), put the cursor where it belongs
   useLayoutEffect(() => {
@@ -170,6 +168,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   }, [tab, serial])
 
   const edit = (next: string, at: number) => {
+    if (running) return // 🔒 the code is locked while the board runs it
     caret.current = at
     setCursor(at)
     onChange(next)
@@ -178,7 +177,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   // the word being typed just before the cursor, and what it could become
   const before = code.slice(0, cursor)
   const typing = before.match(/[#A-Za-z_][\w.]*$/)?.[0] ?? ''
-  const ideas = tab === 'code' && focused ? suggestions(typing) : []
+  const ideas = tab === 'code' && focused && !running ? suggestions(typing) : []
 
   const complete = (insert: string) => {
     const start = cursor - typing.length
@@ -192,6 +191,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (running) return
     const t = e.currentTarget
     const s = t.selectionStart
     const end = t.selectionEnd
@@ -225,9 +225,38 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   }
   const check = verified?.code === code ? verified : null
 
+  // 🐞 check the code by itself, a moment after the typing stops
+  useEffect(() => {
+    if (running) return
+    const t = setTimeout(() => {
+      const c = compile(code, useCircuit.getState().libraries)
+      setVerified(c.ok ? { code, error: null, warnings: c.warnings } : { code, error: c.error, warnings: [] })
+    }, 600)
+    return () => clearTimeout(t)
+  }, [code, running])
+
+  // put the cursor on the line with the mistake
+  const goToLine = (n: number) => {
+    const t = area.current
+    if (!t) return
+    let at = 0
+    for (let i = 1; i < n; i++) at = code.indexOf('\n', at) + 1
+    const end = code.indexOf('\n', at)
+    t.focus()
+    t.selectionStart = t.selectionEnd = end < 0 ? code.length : end
+    setCursor(t.selectionStart)
+    t.scrollTop = Math.max(0, (n - 3) * LH)
+  }
+
+  // a mistake found while running stays on show after ⏹ Stop, until the code is changed
+  const [stopErr, setStopErr] = useState<{ code: string; error: CodeError } | null>(null)
+  const runErr = view.runError
+  if (running && runErr && stopErr?.error !== runErr) setStopErr({ code, error: runErr })
+  const keptErr = !running && stopErr?.code === code ? stopErr.error : null
+
   // which line to light up, and why
-  const err = view.error ?? view.runError ?? check?.error ?? null
-  const showRun = running && !view.error && view.uploaded === code
+  const err = view.error ?? view.runError ?? keptErr ?? check?.error ?? null
+  const showRun = running && !view.error
   const activeLine = showRun && view.line > 0 ? view.line : 0
   const warnings = (running ? view.warnings : check?.warnings) ?? []
 
@@ -278,16 +307,6 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
               ✓ Check
             </button>
             <button
-              onClick={onUpload}
-              disabled={!running}
-              title={running ? 'Send the new code to the board' : 'Press ▶ Start: it uploads your code'}
-              className={`rounded-full px-3 py-1 text-xs font-extrabold shadow-sm disabled:opacity-40 ${
-                changedSinceUpload ? 'animate-pulse bg-sky-500 text-white' : 'bg-white text-sky-700 hover:bg-sky-50'
-              }`}
-            >
-              ⬆ Upload
-            </button>
-            <button
               onClick={() => onStepping(!stepping)}
               title="Run one line at a time"
               className={`rounded-full px-3 py-1 text-xs font-extrabold shadow-sm ${stepping ? 'bg-yellow-300 text-slate-900' : 'bg-white text-amber-700 hover:bg-amber-50'}`}
@@ -307,7 +326,7 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
 
           {/* the code itself: coloured layer behind a see-through text box */}
           <div className="relative min-h-0 flex-1 overflow-hidden bg-slate-900">
-            <div ref={layer} className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div ref={layer} className={`pointer-events-none absolute inset-0 overflow-hidden ${running ? 'opacity-80' : ''}`}>
               <div style={{ paddingTop: PAD, paddingBottom: PAD }} className="font-mono text-[13px]">
                 {lines.map((parts, i) => {
                   const n = i + 1
@@ -318,18 +337,19 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
                     <div
                       key={i}
                       style={{ height: LH, lineHeight: `${LH}px` }}
-                      className={`flex ${isErr ? 'bg-rose-500/30' : isRun ? (view.waitMs ? 'bg-sky-400/25' : 'bg-yellow-400/30') : isWarn ? 'bg-amber-400/15' : ''}`}
+                      className={`flex ${isErr ? 'bg-rose-500/40 shadow-[inset_3px_0_0_#f43f5e]' : isRun ? (view.waitMs ? 'bg-sky-400/25' : 'bg-yellow-400/30') : isWarn ? 'bg-amber-400/15' : ''}`}
                     >
                       <span className={`w-9 shrink-0 select-none pr-2 text-right ${isErr ? 'text-rose-300' : isRun ? 'text-yellow-300' : 'text-slate-600'}`}>
                         {isErr ? '🐞' : isRun ? '➜' : n}
                       </span>
-                      <span className="whitespace-pre">
+                      <span className={`whitespace-pre ${isErr ? 'underline decoration-rose-400 decoration-wavy underline-offset-4' : ''}`}>
                         {parts.map((p, j) => (
                           <span key={j} className={p.cls}>
                             {p.text}
                           </span>
                         ))}
                       </span>
+                      {isErr && <span className="ml-3 shrink-0 whitespace-pre font-sans text-[11px] font-extrabold text-rose-300">◀ 🐞 fix me</span>}
                     </div>
                   )
                 })}
@@ -338,12 +358,14 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
             <textarea
               ref={area}
               value={code}
+              readOnly={running}
               spellCheck={false}
               autoCapitalize="off"
               autoComplete="off"
               autoCorrect="off"
               wrap="off"
               onChange={(e) => {
+                if (running) return
                 setCursor(e.target.selectionStart)
                 onChange(e.target.value)
               }}
@@ -359,8 +381,15 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
                 }
               }}
               style={{ lineHeight: `${LH}px`, paddingTop: PAD, paddingBottom: PAD, paddingLeft: 36 }}
-              className="absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent font-mono text-[13px] text-transparent caret-yellow-300 outline-none selection:bg-sky-500/40"
+              className={`absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent font-mono text-[13px] text-transparent outline-none selection:bg-sky-500/40 ${
+                running ? 'cursor-default caret-transparent' : 'caret-yellow-300'
+              }`}
             />
+            {running && (
+              <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-slate-700/90 px-3 py-1 text-[11px] font-extrabold text-slate-100 shadow">
+                🔒 Press ⏹ Stop to change your code
+              </div>
+            )}
           </div>
 
           {/* typing suggestions */}
@@ -386,8 +415,22 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
           {/* what is happening: mistakes, the line that just ran, the variables */}
           <div className="max-h-44 overflow-y-auto border-t-2 border-indigo-200 px-2 py-1.5 text-xs">
             {err ? (
-              <Bubble tone="red" title={`🐞 Line ${err.line}`}>
-                {err.msg}
+              <Bubble tone="red" title={`🐞 Mistake on line ${err.line}`}>
+                <span className="block">💡 How to fix it: {err.msg}</span>
+                {(() => {
+                  const fix = fixFor(err, code)
+                  return fix ? (
+                    <span className="mt-1 block">
+                      Try this:{' '}
+                      <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[12px] text-emerald-700">{fix}</code>
+                    </span>
+                  ) : null
+                })()}
+                {!running && (
+                  <button onClick={() => goToLine(err.line)} className="mt-1 mr-1 rounded-full bg-rose-500 px-3 py-1 text-xs font-extrabold text-white shadow hover:bg-rose-600">
+                    ➜ Go to line {err.line}
+                  </button>
+                )}
                 {err.library && (
                   <button
                     onClick={() => {
@@ -399,12 +442,10 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
                     📚 Open Libraries
                   </button>
                 )}
-                {view.runError && <span className="block pt-1 text-rose-500">The board stopped. Fix it, then press ⬆ Upload.</span>}
+                {running && <span className="block pt-1 text-rose-500">The board stopped. Press ⏹ Stop, fix the red line, then press ▶ Start again.</span>}
               </Bubble>
             ) : check && !running ? (
               <Bubble tone="green" title="✓ No mistakes found!">Press ▶ Start to send it to the board.</Bubble>
-            ) : changedSinceUpload ? (
-              <Bubble tone="blue" title="✏️ You changed the code">The board is still running the old code. Press ⬆ Upload to send the new one.</Bubble>
             ) : showRun && view.say ? (
               <Bubble tone={stepping ? 'yellow' : 'slate'} title={view.ran > 0 ? `Line ${view.ran}` : 'Ready'}>
                 {view.say}
@@ -476,6 +517,20 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
       )}
     </div>
   )
+}
+
+// a corrected copy of the broken line, for the mistakes we can fix for sure
+function fixFor(err: CodeError, code: string): string | null {
+  const line = code.split('\n')[err.line - 1]?.trim()
+  if (!line) return null
+  const m = err.msg
+  if (m.startsWith('Every instruction ends with a ;') && !line.endsWith(';')) return line.replace(/\s*\/\/.*$/, '') + ';'
+  if (m.startsWith('These are curly quotes')) return line.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+  const caps = m.match(/write "([^"]+)", not "([^"]+)"/)
+  if (caps) return line.split(caps[2]).join(caps[1])
+  if (m.startsWith('Write Serial with a capital S')) return line.replace(/\bserial\./i, 'Serial.')
+  if (m.startsWith('Careful: there is a ; right after if')) return line.replace(/\)\s*;/, ')')
+  return null
 }
 
 function Bubble({ tone, title, children }: { tone: 'red' | 'green' | 'blue' | 'yellow' | 'slate'; title: string; children: ReactNode }) {

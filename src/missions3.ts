@@ -76,7 +76,7 @@ void loop() {
 }
 `,
     explore: [
-      'Change HIGH to LOW and press ⬆ Upload. What happens?',
+      'Press ⏹ Stop, change HIGH to LOW, then press ▶ Start again. What happens?',
       'Move the LED wire to pin 12. Which numbers in the code must change?',
       'Use LED_BUILTIN instead of 13. Look at the little L light on the board!',
     ],
@@ -103,7 +103,7 @@ void loop() {
       },
       {
         label: 'Run it again in 👣 Step mode',
-        hint: 'In the code panel tap 👣 Step mode, then ⬆ Upload, then “Next line ➜” to run one line at a time.',
+        hint: 'In the code panel tap 👣 Step mode, press ⏹ Stop and ▶ Start again, then “Next line ➜” to run one line at a time.',
         check: (s) => ever(s, 'stepped'),
       },
     ],

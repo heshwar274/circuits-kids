@@ -162,7 +162,7 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
     return () => clearTimeout(timer)
   }, [running, program, boardType, lang])
 
-  // typed code: check it and send it to the board when Start (or ⬆ Upload) is pressed
+  // typed code: check it and send it to the board when Start is pressed
   useEffect(() => {
     let next: CodeView = NO_VIEW
     runner.current = null
