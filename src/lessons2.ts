@@ -120,6 +120,29 @@ export const ARDUINO: LessonData = {
       scene: 'arduino',
     },
     {
+      title: 'Born in a school in Italy',
+      text: 'In 2005, at a design school in the town of Ivrea in Italy, teacher Massimo Banzi and his friends wanted a cheap, easy board so students (not just engineers) could build electronic projects. The boards in shops were too expensive and hard to use, so they made their own!',
+      scene: 'arduino',
+      deeper:
+        'The team was Massimo Banzi, David Cuartielles, Tom Igoe, Gianluca Martino and David Mellis. The name comes from a café in Ivrea, the "Bar di Re Arduino", named after Arduin, a king of Italy about 1000 years ago.',
+    },
+    {
+      title: 'Open for everyone',
+      text: 'Arduino is open source: its drawings and code are free for anyone to see, copy and improve. That is why you can find many boards that work just like an Arduino, made all over the world.',
+      scene: 'arduino',
+    },
+    {
+      title: 'Arduino today',
+      text: 'Millions of Arduino boards are used in schools, homes, art museums, science labs and factories. Today there are many kinds: the small Nano, the big Mega, and newer boards with WiFi built in, just like the ESP32 you will meet later.',
+      scene: 'arduino',
+    },
+    {
+      title: 'What people build',
+      text: 'Robots, 3D printers, weather stations, plant waterers, smart lights, burglar alarms, musical instruments, drones and science experiments: inventors of every age use Arduino to turn ideas into real machines. Soon you will build many of these!',
+      scene: 'arduino',
+      deeper: 'Many of the first home 3D printers were run by an Arduino board. Scientists have even used them in experiments sent up into the sky on weather balloons.',
+    },
+    {
       title: 'Pins: its hands and ears',
       text: 'Along the edges are pins. An OUTPUT pin can turn ON (5 volts) or OFF (0 volts), like a battery you control with code. An INPUT pin can feel if something is ON or OFF.',
       scene: 'arduino',
@@ -150,6 +173,18 @@ export const ARDUINO: LessonData = {
       explain: 'An Arduino Uno pin gives 5 volts when it is ON (HIGH).',
     },
     {
+      question: 'Where was Arduino first made?',
+      options: ['In a design school in Italy', 'In a toy shop in Japan', 'On the Moon'],
+      answer: 0,
+      explain: 'Arduino was born in 2005 at a design school in Ivrea, Italy, so students could build electronics easily.',
+    },
+    {
+      question: 'Arduino is "open source". What does that mean?',
+      options: ['Its designs are free for anyone to see and improve', 'You must open the board with a screwdriver', 'It only works outside'],
+      answer: 0,
+      explain: 'Open source means the drawings and code are shared freely, so anyone can learn from them and make their own.',
+    },
+    {
       question: 'Can a pin run a motor directly?',
       options: ['Yes, easily', 'No, it needs a transistor or relay'],
       answer: 1,
@@ -163,7 +198,7 @@ export const CODE: LessonData = {
   slides: [
     {
       title: 'Every block is a line of code',
-      text: 'You can type code, or snap blocks together. Each block is one line of real Arduino code: the turn-pin-ON block is digitalWrite, the wait block is delay. In the next missions, use whichever you like: tap ✍️ Type in the code panel to switch.',
+      text: 'You can type code, or snap blocks together. Each block is one line of real Arduino code: the turn-pin-ON block is digitalWrite, the wait block is delay. In the next missions, use whichever you like: tap 📄 Code in the code panel to type, or 🧩 Blocks to snap blocks.',
       scene: 'blocks',
     },
     {

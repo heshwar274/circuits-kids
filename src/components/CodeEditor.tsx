@@ -255,7 +255,9 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
   const keptErr = !running && stopErr?.code === code ? stopErr.error : null
 
   // which line to light up, and why
-  const err = view.error ?? view.runError ?? keptErr ?? check?.error ?? null
+  // a page with only comments is a fresh start, not a mistake: no red line, just a friendly tip
+  const blankPage = !code.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim()
+  const err = blankPage && !running ? null : (view.error ?? view.runError ?? keptErr ?? check?.error ?? null)
   const showRun = running && !view.error
   const activeLine = showRun && view.line > 0 ? view.line : 0
   const warnings = (running ? view.warnings : check?.warnings) ?? []
@@ -449,6 +451,8 @@ export default function CodeEditor({ board, code, onChange, view, running, seria
                 )}
                 {running && <span className="block pt-1 text-rose-500">The board stopped. Press ⏹ Stop, fix the red line, then press ▶ Start again.</span>}
               </Bubble>
+            ) : blankPage && !running ? (
+              <Bubble tone="green" title="✍️ Your page is ready!">Start typing. Every sketch begins with  void setup() {'{ }'}  and  void loop() {'{ }'}</Bubble>
             ) : check && !running ? (
               <Bubble tone="green" title="✓ No mistakes found!">Press ▶ Start to send it to the board.</Bubble>
             ) : showRun && view.say ? (

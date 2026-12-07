@@ -272,6 +272,13 @@ function typedFacts(src: string, c: Compiled): string[] {
   c.info.setupWords.forEach((w) => f.push(`typedSetup:${w}`))
   c.info.loopWords.forEach((w) => f.push(`typedLoop:${w}`))
   if (c.info.varInDelay) f.push('typedVarInDelay')
+  // line-by-line typing steps: ON and OFF lines, how many waits, how many boxes, a box used as the pin
+  const plain = src.replace(/\/\/.*$/gm, '')
+  for (const m of plain.matchAll(/digitalWrite\s*\(\s*\w+\s*,\s*(HIGH|LOW)\s*\)\s*;/g)) f.push(`typedWrite:${m[1]}`)
+  const delays = (plain.match(/delay\s*\([^)]*\)\s*;/g) ?? []).length
+  for (let k = 1; k <= delays; k++) f.push(`typedDelay${k}`)
+  for (let k = 1; k <= c.info.globals.length; k++) f.push(`typedGlobals${k}`)
+  if (/pinMode\s*\(\s*[A-Za-z_]\w*\s*,/.test(plain) && !/pinMode\s*\(\s*(LED_BUILTIN|A\d)\s*,/.test(plain)) f.push('typedPinVar')
   if (c.info.globals.length) f.push('typedGlobal')
   // a TMP36 temperature reading in typed code: analogRead, then the "− 0.5 volts, × 100" maths
   if (c.info.words.has('analogRead') && /-\s*0?\.5\b|-\s*500\b/.test(src) && /\*\s*100\b|\/\s*10\b/.test(src)) f.push('code:v:temp')

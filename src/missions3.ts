@@ -1,5 +1,4 @@
 import type { Mission, Status } from './missions'
-import { EMPTY_SKETCH } from './arduino/empty'
 
 // Chapter 3 practicals: type real Arduino code. Some start empty, some start with a 🐞 bug to fix.
 
@@ -63,17 +62,7 @@ export const MISSIONS3: Mission[] = [
     parts: ['arduino', 'led', 'resistor'],
     requireResistor: true,
     code: `// Light up an LED with code!
-
-void setup() {
-  // 1. give pin 13 its job: OUTPUT
-
-  // 2. turn pin 13 ON: HIGH
-
-}
-
-void loop() {
-  // nothing to repeat this time
-}
+// You type the whole sketch yourself.
 `,
     explore: [
       'Press ⏹ Stop, change HIGH to LOW, then press ▶ Start again. What happens?',
@@ -87,13 +76,18 @@ void loop() {
         check: (s) => now(s, 'ledWired'),
       },
       {
+        label: 'Type void setup() { } and void loop() { }',
+        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        check: (s) => now(s, 'typedSetup', 'typedLoop'),
+      },
+      {
         label: 'Type pinMode(13, OUTPUT); in setup',
-        hint: 'Under comment 1, type:  pinMode(13, OUTPUT);  Don’t forget the ; at the end!',
+        hint: 'Inside the { } of setup(), type:  pinMode(13, OUTPUT);  Don’t forget the ; at the end!',
         check: (s) => now(s, 'typedSetup:pinMode'),
       },
       {
         label: 'Type digitalWrite(13, HIGH);',
-        hint: 'Under comment 2, type:  digitalWrite(13, HIGH);',
+        hint: 'On the next line inside setup(), type:  digitalWrite(13, HIGH);',
         check: (s) => now(s, 'typed:digitalWrite'),
       },
       {
@@ -174,7 +168,8 @@ void loop() {
     title: 'Blink in code',
     parts: ['arduino', 'led', 'resistor'],
     requireResistor: true,
-    code: EMPTY_SKETCH,
+    code: `// Blink! Type the whole sketch yourself.
+`,
     explore: [
       'Make it blink twice as fast. Which numbers change?',
       'Make a heartbeat: two quick blinks, then a long wait.',
@@ -187,14 +182,34 @@ void loop() {
         check: (s) => now(s, 'ledWired'),
       },
       {
+        label: 'Type void setup() { } and void loop() { }',
+        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        check: (s) => now(s, 'typedSetup', 'typedLoop'),
+      },
+      {
         label: 'In setup: pinMode(13, OUTPUT);',
         hint: 'Inside the { } of setup(), type:  pinMode(13, OUTPUT);',
         check: (s) => now(s, 'typedSetup:pinMode'),
       },
       {
-        label: 'In loop: ON, wait, OFF, wait',
-        hint: 'Inside loop(), type 4 lines:  digitalWrite(13, HIGH);  delay(1000);  digitalWrite(13, LOW);  delay(1000);',
-        check: (s) => now(s, 'typedLoop:digitalWrite', 'typedLoop:delay'),
+        label: 'In loop: digitalWrite(13, HIGH);',
+        hint: 'Inside the { } of loop(), type:  digitalWrite(13, HIGH);  (light ON)',
+        check: (s) => now(s, 'typedLoop:digitalWrite', 'typedWrite:HIGH'),
+      },
+      {
+        label: 'Next line: delay(1000);',
+        hint: 'Under it, type:  delay(1000);  (wait 1 second with the light ON)',
+        check: (s) => now(s, 'typedLoop:delay', 'typedDelay1'),
+      },
+      {
+        label: 'Next line: digitalWrite(13, LOW);',
+        hint: 'Under it, type:  digitalWrite(13, LOW);  (light OFF)',
+        check: (s) => now(s, 'typedWrite:HIGH', 'typedWrite:LOW'),
+      },
+      {
+        label: 'Last line: delay(1000);',
+        hint: 'Under it, type:  delay(1000);  again (wait 1 second with the light OFF). Then loop() starts again from the top!',
+        check: (s) => now(s, 'typedWrite:LOW', 'typedDelay2'),
       },
       {
         label: 'Press Start: blink 3 times',
@@ -267,23 +282,12 @@ void loop() {
     title: 'Speed in a box',
     parts: ['arduino', 'led', 'resistor'],
     requireResistor: true,
-    code: `// Put the blink speed in a box called wait
-
-void setup() {
-  pinMode(13, OUTPUT);
-}
-
-void loop() {
-  digitalWrite(13, HIGH);
-  delay(1000);
-  digitalWrite(13, LOW);
-  delay(1000);
-}
+    code: `// Speed in a box: type the whole sketch yourself.
 `,
     explore: [
-      'Change wait to 100 and press ⬆ Upload. Zoom!',
-      'Make a second box called ledPin and use it instead of 13 everywhere.',
-      'Watch the 📦 box under the code while it runs.',
+      'Press ⏹ Stop, change wait to 100, then ▶ Start again. Zoom!',
+      'Move the LED wire to pin 12. Now change just ONE number in your code: ledPin = 12.',
+      'Watch the 📦 boxes under the code while it runs.',
     ],
     steps: [
       {
@@ -292,14 +296,34 @@ void loop() {
         check: (s) => now(s, 'ledWired'),
       },
       {
-        label: 'Make a box: int wait = 300;',
-        hint: 'At the very top, above setup(), type:  int wait = 300;',
-        check: (s) => now(s, 'typedGlobal', 'typed:int'),
+        label: 'Type void setup() { } and void loop() { }',
+        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        check: (s) => now(s, 'typedSetup', 'typedLoop'),
       },
       {
-        label: 'Use it: delay(wait);',
-        hint: 'Change both delay(1000); lines to  delay(wait);',
-        check: (s) => now(s, 'typedVarInDelay'),
+        label: 'Box for the pin: int ledPin = 13;',
+        hint: 'Boxes go at the very top, ABOVE void setup(). Click at the start of the page and type:  int ledPin = 13;',
+        check: (s) => now(s, 'typed:int', 'typedGlobals1'),
+      },
+      {
+        label: 'Box for the speed: int wait = 300;',
+        hint: 'On the next line, type:  int wait = 300;',
+        check: (s) => now(s, 'typedGlobals2'),
+      },
+      {
+        label: 'In setup: pinMode(ledPin, OUTPUT);',
+        hint: 'Inside the { } of setup(), type:  pinMode(ledPin, OUTPUT);  The box name means 13!',
+        check: (s) => now(s, 'typedSetup:pinMode', 'typedPinVar'),
+      },
+      {
+        label: 'In loop: ON and wait',
+        hint: 'Inside loop(), type:  digitalWrite(ledPin, HIGH);  then on the next line  delay(wait);',
+        check: (s) => now(s, 'typedWrite:HIGH', 'typedVarInDelay'),
+      },
+      {
+        label: 'Then: OFF and wait',
+        hint: 'Under them, type:  digitalWrite(ledPin, LOW);  then  delay(wait);',
+        check: (s) => now(s, 'typedWrite:LOW', 'typedDelay2', 'typedVarInDelay'),
       },
       {
         label: 'Press Start: blink 3 times',

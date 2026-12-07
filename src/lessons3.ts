@@ -43,6 +43,12 @@ export const SKETCH: LessonData = {
         done: 'Great spotting! Forgetting a ; is the most common mistake, even for grown-up engineers.',
       },
     },
+    {
+      title: 'Notes for people: comments',
+      text: 'Two slashes // start a comment. Everything after // on that line is a note for people, like // turn the light on. The board skips it completely. Comments help you (and your friends) remember what each part of the code does.',
+      scene: 'codeAnatomy',
+      deeper: 'For a longer note over many lines, start it with /* and end it with */. Good engineers write comments so their code is easy to understand months later.',
+    },
   ],
   quiz: [
     {

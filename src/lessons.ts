@@ -360,12 +360,6 @@ export const SWITCHES: LessonData = {
       answer: 0,
       explain: 'In parallel either switch is enough (OR). B gives the electrons a road.',
     },
-    {
-      question: 'Where in a series loop should the switch go?',
-      options: ['Only next to battery +', 'Only next to the LED', 'Anywhere in the loop'],
-      answer: 2,
-      explain: 'A gap anywhere in a series loop stops the whole flow, so the switch can go anywhere.',
-    },
   ],
 }
 

@@ -49,7 +49,7 @@ import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
 import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
-import { PATH, nextLabel } from './path'
+import { CHAPTERS, PATH, nextLabel } from './path'
 import type { Mission, Status } from './missions'
 
 type ShelfCat = 'basics' | 'light' | 'move' | 'control' | 'boards' | 'sensors'
@@ -213,6 +213,7 @@ const wirePath = (pts: Pt[]) => {
 }
 
 const key = (r: TerminalRef) => `${r.partId}:${r.term}`
+const CODE_MIN = 440 // the code area can grow wider than this, never narrower
 
 const formatMilliamps = (amps: number) =>
   amps === Infinity ? 'huge! (no resistor)' : `${(amps * 1000).toFixed(1)} mA`
@@ -397,6 +398,24 @@ export default function Playground() {
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const nextStepIndex = PATH.findIndex((p) => !completed.includes(p.id))
 
+  // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
+  const [picked, setPicked] = useState<number[]>([])
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+  const deletePicked = useCallback(() => {
+    const gone = new Set(picked)
+    useCircuit.setState((st) => {
+      const wiresLeft = st.wires.filter((w) => !gone.has(w.from.partId) && !gone.has(w.to.partId))
+      const keptWires = new Set(wiresLeft.map((w) => w.id))
+      return {
+        parts: st.parts.filter((p) => !gone.has(p.id)),
+        wires: wiresLeft,
+        history: st.history.filter((h) => (h.kind === 'part' ? !gone.has(h.id) : keptWires.has(h.id))),
+        selected: null,
+      }
+    })
+    setPicked([])
+  }, [picked])
+
   // ---------- Delete key removes the selected part or wire ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -405,13 +424,17 @@ export default function Playground() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
-        removeSelected()
+        if (picked.length) deletePicked()
+        else removeSelected()
       }
-      if (e.key === 'Escape') select(null)
+      if (e.key === 'Escape') {
+        select(null)
+        setPicked([])
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [showLesson, removeSelected, select])
+  }, [showLesson, removeSelected, select, picked, deletePicked])
 
   // ---------- run the simulator (Ohm's law lives in sim.ts) ----------
   const room = useCircuit((s) => s.room)
@@ -751,6 +774,9 @@ export default function Playground() {
   const missionHasBoard = !!current?.parts.some((t) => isBoard(t))
   const codeAvailable = sandbox || missionHasBoard || !!boardPart
   const [codeOpen, setCodeOpen] = useState(missionHasBoard)
+  // the code area's width: drag its left edge to widen it; the board shrinks to match
+  const [codeWidth, setCodeWidth] = useState(() => Math.max(CODE_MIN, Number(localStorage.getItem('code-width')) || CODE_MIN))
+  const widthDrag = useRef<{ x: number; w: number } | null>(null)
 
   // ---------- the room's sensors (sliders in the tools corner) ----------
   const has = (t: PartType) => parts.some((p) => p.type === t)
@@ -1116,6 +1142,15 @@ export default function Playground() {
   ) => {
     e.preventDefault()
     e.stopPropagation()
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      // Shift/Ctrl-click: add the part to (or take it out of) the group
+      const single = useCircuit.getState().selected
+      const base = picked.length ? picked : single?.kind === 'part' ? [single.id] : []
+      setPicked(base.includes(id) ? base.filter((x) => x !== id) : [...base, id])
+      select(null)
+      return
+    }
+    setPicked([])
     select({ kind: 'part', id })
     const pt = boardPoint(e)
     drag.current = { id, dx: pt.x - px, dy: pt.y - py, sx: pt.x, sy: pt.y, moved: false }
@@ -1177,6 +1212,8 @@ export default function Playground() {
   }
 
   // ---------- laying wires: tap a dot, tap the board for corners, tap another dot to finish ----------
+  // the little "tap for a corner" tip only helps while kids are learning to wire (chapters 1 and 2)
+  const wireTips = !!current && step >= 0 && step < PATH.findIndex((p) => p.id === CHAPTERS[2].from)
   const finishOrBend = (pt: Pt) => {
     if (!pending) return
     const target = nearestTerminal(pt.x, pt.y, pending.from.partId)
@@ -1458,11 +1495,54 @@ export default function Playground() {
             height="100%"
             fill="url(#grid)"
             opacity={lookAtWorld || hideCircuit ? 0 : showWorld ? 0.35 : 1}
-            onPointerDown={() => {
+            onPointerDown={(e) => {
               select(null)
               setShowSteps(false)
+              setPicked([])
+              if (hideCircuit) return
+              const pt = boardPoint(e)
+              setBox({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y })
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={(e) => {
+              if (!box) return
+              const pt = boardPoint(e)
+              setBox({ ...box, x1: pt.x, y1: pt.y })
+            }}
+            onPointerUp={() => {
+              if (!box) return
+              const [l, r, t, b] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1), Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)]
+              setBox(null)
+              if (r - l < 10 && b - t < 10) return // just a tap
+              const inside = parts.filter((p) => {
+                const q = partBox(p)
+                return q.x < r && q.x + q.w > l && q.y < b && q.y + q.h > t
+              })
+              if (inside.length === 1) select({ kind: 'part', id: inside[0].id })
+              else setPicked(inside.map((p) => p.id))
             }}
           />
+          {/* the box being dragged, and the parts picked */}
+          {box && (
+            <rect
+              x={Math.min(box.x0, box.x1)}
+              y={Math.min(box.y0, box.y1)}
+              width={Math.abs(box.x1 - box.x0)}
+              height={Math.abs(box.y1 - box.y0)}
+              fill="rgba(56,189,248,0.12)"
+              stroke="#38bdf8"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+              pointerEvents="none"
+            />
+          )}
+          {!hideCircuit &&
+            picked.map((id) => {
+              const p = parts.find((q) => q.id === id)
+              if (!p) return null
+              const q = partBox(p)
+              return <rect key={`pick-${id}`} x={q.x - 8} y={q.y - 8} width={q.w + 16} height={q.h + 16} rx="12" fill="rgba(56,189,248,0.1)" stroke="#38bdf8" strokeWidth="3" strokeDasharray="8 5" pointerEvents="none" />
+            })}
 
           {/* the world's tappable things: sun, rain cloud… */}
           {showWorld && world && (
@@ -1738,6 +1818,7 @@ export default function Playground() {
               {pending.bends.map((b, i) => (
                 <circle key={i} cx={b.x} cy={b.y} r="4" fill="#22c55e" pointerEvents="none" />
               ))}
+              {wireTips && (
               <text
                 x={pending.x + 16}
                 y={pending.y - 14}
@@ -1751,6 +1832,7 @@ export default function Playground() {
               >
                 Tap for a corner · tap a dot to finish · Esc to cancel
               </text>
+              )}
             </>
           )}
 
@@ -2024,6 +2106,20 @@ export default function Playground() {
         )}
 
         {/* inspector (top-right) when something is selected */}
+        {picked.length > 0 && !hideCircuit && (
+          <div className="absolute right-3 top-3 z-10 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
+            <p className="font-extrabold text-slate-700">☑️ {picked.length} parts selected</p>
+            <p className="mt-1 text-xs font-bold text-slate-500">Their wires go too. Shift/Ctrl-click a part to add or remove it.</p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => setPicked([])} className="flex-1 rounded-full bg-slate-100 py-2 font-extrabold text-slate-600 hover:bg-slate-200">
+                Cancel
+              </button>
+              <button onClick={deletePicked} className="flex-1 rounded-full bg-rose-100 py-2 font-extrabold text-rose-600 hover:bg-rose-200">
+                🗑️ Delete all
+              </button>
+            </div>
+          </div>
+        )}
         {selected && !hideCircuit && (
           <div ref={inspectorRef} className="absolute right-3 top-3 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
             {selPart?.type === 'led' && (
@@ -2211,6 +2307,7 @@ export default function Playground() {
                 🗑️ Delete
               </button>
             </div>
+            <p className="mt-2 text-[11px] font-bold text-slate-400">Tip: drag a box on the empty board to pick many parts at once.</p>
           </div>
         )}
 
@@ -2323,7 +2420,27 @@ export default function Playground() {
 
       {/* the 🧩 Code panel, beside the board */}
       {codeOpen && (
-        <aside className="hidden w-[440px] shrink-0 md:block">
+        <aside className="relative hidden shrink-0 md:block" style={{ width: codeWidth }}>
+          {/* drag the left edge to make the code wider (never narrower than the start size) */}
+          <div
+            title="Drag to make the code area wider"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              widthDrag.current = { x: e.clientX, w: codeWidth }
+            }}
+            onPointerMove={(e) => {
+              if (!widthDrag.current) return
+              const max = Math.max(CODE_MIN, window.innerWidth - 420) // keep some board visible
+              setCodeWidth(Math.min(max, Math.max(CODE_MIN, widthDrag.current.w + widthDrag.current.x - e.clientX)))
+            }}
+            onPointerUp={() => {
+              widthDrag.current = null
+              localStorage.setItem('code-width', String(codeWidth))
+            }}
+            className="group absolute -left-2.5 top-0 z-20 flex h-full w-3 cursor-ew-resize items-center justify-center"
+          >
+            <span className="h-16 w-1.5 rounded-full bg-indigo-300 transition group-hover:h-24 group-hover:bg-indigo-500" />
+          </div>
           {lang === 'code' ? (
             <CodeEditor
               board={boardType ?? null}
