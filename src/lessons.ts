@@ -85,12 +85,6 @@ export const VOLTAGE_CURRENT: LessonData = {
       answer: 0,
       explain: 'More push (voltage) means more flow (current).',
     },
-    {
-      question: 'Which is the same as 0.02 A?',
-      options: ['2 mA', '20 mA', '200 mA'],
-      answer: 1,
-      explain: 'Multiply by 1000: 0.02 × 1000 = 20 mA. That is the perfect current for an LED!',
-    },
   ],
 }
 
