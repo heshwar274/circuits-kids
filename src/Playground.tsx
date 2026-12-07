@@ -187,9 +187,27 @@ const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
 const MODULE_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS]
 const SNAP_DISTANCE = 24
 
-// a curvy hanging wire between two points
-const wirePath = (x1: number, y1: number, x2: number, y2: number) =>
-  `M ${x1} ${y1} C ${x1} ${y1 + 70}, ${x2} ${y2 + 70}, ${x2} ${y2}`
+// a wire laid along the points the kid tapped: straight lines with softly rounded corners
+type Pt = { x: number; y: number }
+const CORNER = 12
+const wirePath = (pts: Pt[]) => {
+  let d = `M ${pts[0].x} ${pts[0].y}`
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]]
+    const l1 = Math.hypot(b.x - a.x, b.y - a.y)
+    const l2 = Math.hypot(c.x - b.x, c.y - b.y)
+    const r = Math.min(CORNER, l1 / 2, l2 / 2)
+    if (r < 0.5) {
+      d += ` L ${b.x} ${b.y}`
+      continue
+    }
+    const p1 = { x: b.x + ((a.x - b.x) / l1) * r, y: b.y + ((a.y - b.y) / l1) * r }
+    const p2 = { x: b.x + ((c.x - b.x) / l2) * r, y: b.y + ((c.y - b.y) / l2) * r }
+    d += ` L ${p1.x} ${p1.y} Q ${b.x} ${b.y} ${p2.x} ${p2.y}`
+  }
+  const last = pts[pts.length - 1]
+  return d + ` L ${last.x} ${last.y}`
+}
 
 const key = (r: TerminalRef) => `${r.partId}:${r.term}`
 
@@ -361,7 +379,8 @@ export default function Playground() {
   // remembers which part is being dragged and where we grabbed it
   const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
   // a wire the kid is currently dragging out of a terminal
-  const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number } | null>(null)
+  // drag: the finger is still down (let go away from a dot = a corner, then keep tapping)
+  const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number; bends: Pt[]; drag: boolean; sx: number; sy: number } | null>(null)
 
   // ---------- which mission are we on? (-1 = free build) ----------
   const item = PATH[step]
@@ -939,12 +958,26 @@ export default function Playground() {
     if (id !== undefined) setTimeout(() => relocate(id), 30)
   }
 
-  // ---------- dragging wires ----------
+  // ---------- laying wires: tap a dot, tap the board for corners, tap another dot to finish ----------
+  const finishOrBend = (pt: Pt) => {
+    if (!pending) return
+    const target = nearestTerminal(pt.x, pt.y, pending.from.partId)
+    if (target) {
+      addWire(pending.from, target, pending.bends)
+      setPending(null)
+      return
+    }
+    const start = pointOf(pending.from)
+    if (Math.hypot(pt.x - start.x, pt.y - start.y) < 14) return setPending(null) // tapped the start again: cancel
+    setPending({ ...pending, x: pt.x, y: pt.y, bends: [...pending.bends, pt], drag: false })
+  }
+
   const startWire = (e: React.PointerEvent<SVGCircleElement>, from: TerminalRef) => {
     e.preventDefault()
     e.stopPropagation()
     const pt = boardPoint(e)
-    setPending({ from, x: pt.x, y: pt.y })
+    if (pending) return finishOrBend(pt) // already laying a wire: this dot finishes it
+    setPending({ from, x: pt.x, y: pt.y, bends: [], drag: true, sx: pt.x, sy: pt.y })
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
@@ -955,12 +988,19 @@ export default function Playground() {
   }
 
   const endWire = (e: React.PointerEvent) => {
-    if (!pending) return
+    if (!pending?.drag) return
     const pt = boardPoint(e)
-    const target = nearestTerminal(pt.x, pt.y, pending.from.partId)
-    if (target) addWire(pending.from, target)
-    setPending(null)
+    if (Math.hypot(pt.x - pending.sx, pt.y - pending.sy) < 8) return setPending({ ...pending, drag: false }) // just a tap
+    finishOrBend(pt)
   }
+
+  // Esc drops the wire being laid
+  useEffect(() => {
+    if (!pending) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPending(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pending])
 
   const nearTarget = pending ? nearestTerminal(pending.x, pending.y, pending.from.partId) : null
 
@@ -1316,7 +1356,7 @@ export default function Playground() {
           {wires.map((w) => {
             const a = pointOf(w.from)
             const b = pointOf(w.to)
-            const d = wirePath(a.x, a.y, b.x, b.y)
+            const d = wirePath([a, ...(w.bends ?? []), b])
             const isSelected = selected?.kind === 'wire' && selected.id === w.id
             return (
               <g key={w.id}>
@@ -1397,12 +1437,7 @@ export default function Playground() {
           {/* the wire being dragged right now */}
           {pending && (
             <path
-              d={wirePath(
-                pointOf(pending.from).x,
-                pointOf(pending.from).y,
-                pending.x,
-                pending.y
-              )}
+              d={wirePath([pointOf(pending.from), ...pending.bends, { x: pending.x, y: pending.y }])}
               fill="none"
               stroke="#22c55e"
               strokeWidth="5"
@@ -1427,6 +1462,39 @@ export default function Playground() {
                 ↻
               </text>
             </g>
+          )}
+
+          {/* while a wire is being laid: taps on the board make corners */}
+          {pending && !pending.drag && (
+            <>
+              <rect
+                width="100%"
+                height="100%"
+                fill="transparent"
+                style={{ cursor: 'crosshair' }}
+                onPointerMove={moveWire}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  finishOrBend(boardPoint(e))
+                }}
+              />
+              {pending.bends.map((b, i) => (
+                <circle key={i} cx={b.x} cy={b.y} r="4" fill="#22c55e" pointerEvents="none" />
+              ))}
+              <text
+                x={pending.x + 16}
+                y={pending.y - 14}
+                fontSize="12"
+                fontWeight="bold"
+                fill={night ? '#e2e8f0' : '#334155'}
+                stroke={night ? '#0b1026' : '#ffffff'}
+                strokeWidth="3"
+                paintOrder="stroke"
+                pointerEvents="none"
+              >
+                Tap for a corner · tap a dot to finish · Esc to cancel
+              </text>
+            </>
           )}
 
           {/* terminal hot-spots, on top of everything so they are easy to grab */}

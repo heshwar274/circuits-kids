@@ -54,7 +54,8 @@ export type Part = {
 // e.g. 'pos', 'anode', 'a', 'w', a board pin like 'D13', or a module pin like 'vcc'
 export type TerminalName = string
 export type TerminalRef = { partId: number; term: TerminalName }
-export type Wire = { id: number; from: TerminalRef; to: TerminalRef }
+// bends: the corners the kid tapped while laying the wire (board points, in order from → to)
+export type Wire = { id: number; from: TerminalRef; to: TerminalRef; bends?: { x: number; y: number }[] }
 
 // Everything the kid adds is recorded here in order.
 export type HistoryItem = { kind: 'part'; id: number } | { kind: 'wire'; id: number }
@@ -303,7 +304,7 @@ type CircuitState = {
   addPart: (type: PartType) => void
   movePart: (id: number, x: number, y: number) => void
   updatePart: (id: number, patch: Partial<Part>) => void
-  addWire: (from: TerminalRef, to: TerminalRef) => void
+  addWire: (from: TerminalRef, to: TerminalRef, bends?: { x: number; y: number }[]) => void
   removeLast: () => void
   removeSelected: () => void
   select: (selection: Selection | null) => void
@@ -395,7 +396,7 @@ export const useCircuit = create<CircuitState>((set) => ({
       parts: state.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     })),
 
-  addWire: (from, to) =>
+  addWire: (from, to, bends) =>
     set((state) => {
       // no wire from a part to itself
       if (from.partId === to.partId) return {}
@@ -413,7 +414,7 @@ export const useCircuit = create<CircuitState>((set) => ({
       )
       if (exists) return {}
       return {
-        wires: [...state.wires, { id: state.nextId, from, to }],
+        wires: [...state.wires, bends && bends.length ? { id: state.nextId, from, to, bends } : { id: state.nextId, from, to }],
         history: [...state.history, { kind: 'wire', id: state.nextId }],
         nextId: state.nextId + 1,
       }
