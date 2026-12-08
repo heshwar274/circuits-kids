@@ -583,6 +583,11 @@ export const BUTTONS: LessonData = {
       scene: 'switchVsButton',
     },
     {
+      title: 'Meet the buzzer',
+      text: 'A buzzer is a tiny speaker that beeps when electricity flows through it. Like an LED, it has a + side and a − side: the long leg (+) goes towards the battery’s +. Wire it the wrong way round and it stays quiet.',
+      scene: 'buzzer',
+    },
+    {
       title: 'Buttons are everywhere',
       text: 'Doorbells, keyboards, game controllers, lift buttons and the keys on a calculator are all push buttons. Next, you will build a doorbell!',
       scene: 'doorbell',

@@ -365,6 +365,7 @@ export default function Playground() {
   const setRunning = useCircuit((s) => s.setRunning)
   const openLesson = useCircuit((s) => s.openLesson)
   const latched = useCircuit((s) => s.missionLatched)
+  const tested = useCircuit((s) => s.tested)
   const latchMission = useCircuit((s) => s.latchMission)
   const popup = useCircuit((s) => s.completePopup)
   const setPopup = useCircuit((s) => s.setCompletePopup)
@@ -745,12 +746,15 @@ export default function Playground() {
   const doneCount = steps.filter((s) => s.done).length
   const allStepsDone = steps.length > 0 && doneCount === steps.length
   const missionDone = latched
+  // a mission with a board is only finished once its code has really run: the code must be started after the last change
+  const usesBoard = !!current && (current.code !== undefined || !!current.starter || current.parts.some((p) => p in BOARDS))
+  const untested = !latched && allStepsDone && usesBoard && !tested
 
   useEffect(() => {
-    if (!allStepsDone || latched) return
+    if (!allStepsDone || latched || untested) return
     const timer = setTimeout(latchMission, 500)
     return () => clearTimeout(timer)
-  }, [allStepsDone, latched, latchMission])
+  }, [allStepsDone, latched, untested, latchMission])
 
   // give them a few seconds to enjoy it before asking what next
   useEffect(() => {
@@ -955,6 +959,10 @@ export default function Playground() {
     message = `🐞 The board stopped at line ${runtime.view.runError.line}: ${runtime.view.runError.msg}`
   if (running && boardPart && lang === 'code' && !runtime.view.error && runtime.view.weakPins.length && !anyBurnt)
     message = `Hmm, the light is very dim. Pin ${runtime.view.weakPins[0].replace(/^D/, '')} was never made an OUTPUT. Add pinMode(${runtime.view.weakPins[0].replace(/^D/, '')}, OUTPUT); inside setup().`
+  if (running && boardPart && lang === 'code' && !runtime.view.error && runtime.view.floatPins.length && !unpowered) {
+    const pin = runtime.view.floatPins[0].replace(/^D/, '')
+    message = `👻 Pin ${pin} is "floating": nothing holds it HIGH or LOW, so it reads at random. Use pinMode(${pin}, INPUT_PULLUP); and wire the button to GND.`
+  }
   if (unpowered)
     message = `The ${PART_NAMES[unpowered.type]} has no power yet: wire its VCC to the board's ${powerPin} pin and its GND to GND.`
   if (running && sim.baseTooMuch)
@@ -963,6 +971,7 @@ export default function Playground() {
     message = `Too much current from pin ${sim.overloadedPins[0].replace(/^D/, '')}! A pin can only give a little (about 20 mA). LEDs need a resistor; motors need a transistor or a relay.`
   if (running && sim.boardShorted) message = `Short circuit! The board's ${powerPin} pin is joined straight to GND. Take that wire away!`
   if (heldBack && wiringProblem) message = `🔌 Almost! ${wiringProblem.text}`
+  if (untested) message = '✅ Your code looks right! Now press ▶ Start once to test it on the board.'
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
 
   // ---------- 💡 hints: right away for a mistake, after 2 minutes for being stuck ----------
@@ -1264,6 +1273,14 @@ export default function Playground() {
   const [voltMin, setVoltMin] = useState(false) // Volt shrunk to a small icon
   const [showSteps, setShowSteps] = useState(false)
   const nextStepLabel = steps.find((s) => !s.done)?.label
+  // 👻 trace typing: the lines the open step asks for, and the lines of the steps before it
+  const traceNow = (() => {
+    if (!current || current.code === undefined || openStep < 0) return null
+    const list = (t?: string | string[]) => (t === undefined ? [] : Array.isArray(t) ? t : [t])
+    const lines = list(current.steps[openStep].type)
+    if (!lines.length) return null
+    return { lines, before: current.steps.slice(0, openStep).flatMap((x) => list(x.type)), mode: current.trace ?? 'full' }
+  })()
 
   const toggleTheme = () => {
     localStorage.setItem('board-theme', night ? 'day' : 'night')
@@ -2448,6 +2465,8 @@ export default function Playground() {
               onChange={setCode}
               view={runtime.view}
               running={running}
+              onRun={setRunning}
+              trace={traceNow}
               serial={runtime.out.serial}
               stepping={runtime.stepping}
               onStepping={runtime.setStepping}

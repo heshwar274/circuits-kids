@@ -36,6 +36,7 @@ export type Runner = {
   world: World | null
   modes: Map<string, 'out' | 'in' | 'pullup'> // what pinMode said for each pin
   weakPins: Set<string> // written HIGH without pinMode(OUTPUT): only a weak glow
+  floatPins: Set<string> // read while joined to nothing (an INPUT without a pull-up): random HIGH/LOW
   serialOn: boolean
   serialMissed: boolean // printed before Serial.begin
   serialOpen: boolean // the last Serial.print had no new line yet
@@ -92,6 +93,7 @@ export function newRunner(sketch: Sketch, board: BoardType, now: number): Runner
     world: null,
     modes: new Map(),
     weakPins: new Set(),
+    floatPins: new Set(),
     serialOn: false,
     serialMissed: false,
     globals: new Map(),
@@ -398,6 +400,7 @@ function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pa
       const mode = num(a[1])
       r.modes.set(pin, mode === 1 ? 'out' : mode === 2 ? 'pullup' : 'in')
       r.weakPins.delete(pin)
+      if (mode !== 0) r.floatPins.delete(pin)
       if (mode === 2) r.out.drive.set(pin, { mode: 'pullup' })
       else if (mode === 0) r.out.drive.delete(pin)
       else if (r.out.drive.get(pin)?.mode !== 'out') r.out.drive.set(pin, { mode: 'out', duty: 0 })
@@ -433,6 +436,15 @@ function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pa
     }
     case 'digitalRead': {
       const pin = pinOf(r, a[0], line)
+      const mode = r.modes.get(pin)
+      // a plain INPUT joined to nothing "floats": like a real board, it reads HIGH or LOW at random
+      if (mode !== 'pullup' && mode !== 'out' && w.floating?.(pin)) {
+        r.floatPins.add(pin)
+        const tick = Math.floor(r.now / 170)
+        const v = ((Math.sin(tick * 12.9898 + pin.length * 78.233) * 43758.5453) % 1 + 1) % 1 > 0.5 ? 1 : 0
+        r.say = `Pin ${show(pin)} is joined to nothing right now, so it "floats" and reads ${v ? 'HIGH' : 'LOW'} at random. Use INPUT_PULLUP!`
+        return I(v)
+      }
       const v = w.volts(pin) > def.logicV / 2 ? 1 : 0
       r.say = `Pin ${show(pin)} reads ${v ? 'HIGH (1)' : 'LOW (0)'}.`
       return I(v)

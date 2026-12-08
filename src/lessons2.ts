@@ -198,7 +198,7 @@ export const CODE: LessonData = {
   slides: [
     {
       title: 'Every block is a line of code',
-      text: 'You can type code, or snap blocks together. Each block is one line of real Arduino code: the turn-pin-ON block is digitalWrite, the wait block is delay. In the next missions, use whichever you like: tap 📄 Code in the code panel to type, or 🧩 Blocks to snap blocks.',
+      text: 'You can type code, or snap blocks together. Each block is one line of real Arduino code: the turn-pin-ON block is digitalWrite, the wait block is delay. In the next missions, use whichever you like: tap ✍️ Code in the code panel to type, or 🧩 Blocks to snap blocks.',
       scene: 'blocks',
     },
     {

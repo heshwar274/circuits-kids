@@ -188,7 +188,7 @@ export const MISSIONS2: Mission[] = [
     explore: [
       'Change both waits to 0.2 seconds. How fast can it blink?',
       'Look at the board: the little light marked L blinks too. It is wired to pin 13 inside!',
-      'Open the 📄 Code tab. Can you find digitalWrite and delay?',
+      'Open the ✍️ Code tab. Can you find digitalWrite and delay?',
     ],
     steps: [
       {

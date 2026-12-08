@@ -3,6 +3,7 @@ import { PATH } from './path'
 import { BOARDS, boardTerminals } from './board'
 import { EMPTY_PROGRAM } from './program'
 import type { Program } from './program'
+import type { Circuit } from './missions'
 
 import { EMPTY_SKETCH } from './arduino/empty'
 import { savedCode } from './progress'
@@ -294,6 +295,7 @@ type CircuitState = {
   meterOn: boolean // the voltmeter tool is active
   probes: TerminalRef[] // where the meter's red (first) and black (second) probes touch
   flags: string[] // things the kid has done in this mission (e.g. 'onBySwitch')
+  tested: boolean // the board has been started since the code (or blocks) last changed
   missionLatched: boolean // this mission's steps were all done once: it stays complete while exploring
   completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
   room: Room
@@ -331,6 +333,27 @@ type CircuitState = {
   openLesson: () => void
 }
 
+// the flags that survive a change to the code: none, unless the mission keeps some on purpose
+function freshFlags(state: { step: number; flags: string[] }): string[] {
+  const item = PATH[state.step]
+  const keep = item?.kind === 'mission' ? (item.mission.keepFlags ?? []) : []
+  const kept = state.flags.filter((f) => keep.includes(f))
+  return kept.length === state.flags.length ? state.flags : kept
+}
+
+// a mission's ready-made circuit as parts and wires (not in the history, so 🧹 Clear leaves it alone)
+function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wire[]; nextId: number } {
+  if (!c) return { parts: [], wires: [], nextId: 1 }
+  const ids = new Map(c.parts.map((p, i) => [p.key, i + 1]))
+  const parts: Part[] = c.parts.map(({ key, ...p }) => ({ ...p, id: ids.get(key)! }))
+  const end = (leg: string): TerminalRef => {
+    const dot = leg.indexOf('.')
+    return { partId: ids.get(leg.slice(0, dot))!, term: leg.slice(dot + 1) as TerminalRef['term'] }
+  }
+  const wires: Wire[] = c.wires.map((w, i) => ({ id: parts.length + i + 1, from: end(w.from), to: end(w.to), ...(w.bends ? { bends: w.bends } : {}) }))
+  return { parts, wires, nextId: parts.length + wires.length + 1 }
+}
+
 export const useCircuit = create<CircuitState>((set) => ({
   parts: [],
   wires: [],
@@ -344,6 +367,7 @@ export const useCircuit = create<CircuitState>((set) => ({
   completed: [],
   showLesson: false,
   missionLatched: false,
+  tested: false,
   completePopup: 'waiting',
   light: 0.8,
   meterOn: false,
@@ -477,7 +501,7 @@ export const useCircuit = create<CircuitState>((set) => ({
 
   select: (selection) => set({ selected: selection }),
 
-  setRunning: (running) => set({ running }),
+  setRunning: (running) => set(running ? { running, tested: true } : { running }),
 
   // open a path item: a lesson to read, or a mission (or Free Build with -1) on a fresh board
   startStep: (index) =>
@@ -489,6 +513,7 @@ export const useCircuit = create<CircuitState>((set) => ({
             step: index,
             showLesson: false,
             missionLatched: false,
+            tested: false,
             completePopup: 'waiting',
             light: 0.8,
             room: DEFAULT_ROOM,
@@ -502,10 +527,8 @@ export const useCircuit = create<CircuitState>((set) => ({
             meterOn: false,
             probes: [],
             flags: [],
-            parts: [],
-            wires: [],
+            ...buildCircuit(PATH[index]?.kind === 'mission' ? PATH[index].mission.circuit : undefined),
             history: [],
-            nextId: 1,
             selected: null,
             running: false,
           }
@@ -530,12 +553,13 @@ export const useCircuit = create<CircuitState>((set) => ({
 
   setRoom: (patch) => set((state) => ({ room: { ...state.room, ...patch } })),
 
-  setProgram: (program) => set({ program }),
-  setCode: (code) => set({ code }),
+  // new code = a new test: what earlier runs showed no longer counts (only the flags a mission keeps on purpose)
+  setProgram: (program) => set((state) => (program === state.program ? {} : { program, flags: freshFlags(state), tested: state.running })),
+  setCode: (code) => set((state) => (code === state.code ? {} : { code, flags: freshFlags(state), tested: state.running })),
   libraries: [],
   installLibrary: (id) => set((s) => (s.libraries.includes(id) ? s : { libraries: [...s.libraries, id] })),
   removeLibrary: (id) => set((s) => ({ libraries: s.libraries.filter((x) => x !== id) })),
-  setLang: (lang) => set({ lang }),
+  setLang: (lang) => set((state) => (lang === state.lang ? {} : { lang, flags: freshFlags(state), tested: state.running })),
 
   toggleMeter: () => set((state) => ({ meterOn: !state.meterOn, probes: [] })),
 

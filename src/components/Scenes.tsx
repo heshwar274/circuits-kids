@@ -1,3 +1,4 @@
+import { CodeCompareScene, CodeFloatScene, CodeForScene, CodeIfScene, CodeListenScene, CodeSerialScene } from './CodeScenes2'
 import {
   CodeAnatomyScene,
   CodeCaseScene,
@@ -14,6 +15,7 @@ import {
   CodeVariableScene,
 } from './CodeScenes'
 import type { ComponentType } from 'react'
+import { SensorGameScene } from './SensorGames'
 import type { SceneName } from '../missions'
 import { BRANCH, CODE, INK, LANE, LOOP, VIEW } from './sceneGeometry'
 import type { BulbState } from './sceneGeometry'
@@ -376,6 +378,11 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   codeStepBlink: CodeStepBlinkScene,
   codeDelay: CodeDelayScene,
   codeVariable: CodeVariableScene,
+  codeListen: CodeListenScene,
+  codeIf: CodeIfScene,
+  codeCompare: CodeCompareScene,
+  codeFor: CodeForScene,
+  codeSerial: CodeSerialScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -412,11 +419,13 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   codePinMode: CodePinModeScene,
   codeMs: CodeMsScene,
   codeTypes: CodeTypesScene,
+  codeFloat: CodeFloatScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }
 
 export default function Scene({ name, interact = NO_INTERACT }: { name: SceneName; interact?: InteractProps }) {
+  if (name.startsWith('game:')) return <SensorGameScene key={name} id={name.slice(5)} {...interact} />
   const Interactive = INTERACTIVE[name]
   if (Interactive) return <Interactive {...interact} />
   const Static = STATIC[name]

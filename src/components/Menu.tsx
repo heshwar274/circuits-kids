@@ -3,6 +3,8 @@ import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { Fragment } from 'react'
 import { CHAPTERS, PATH } from '../path'
+import { BADGES, hasBadge } from '../badges'
+import { BadgeMedal, BadgeShelf } from './Badges'
 
 type MenuProps = {
   completed: string[]
@@ -45,6 +47,10 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
           ⭐ {doneCount} / {PATH.length} done
         </p>
 
+        <div className="mt-4 w-full">
+          <BadgeShelf completed={completed} />
+        </div>
+
         <div className="mt-6 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
           {PATH.map((item, i) => {
             const isLesson = item.kind === 'lesson'
@@ -61,6 +67,13 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
                 <div className={`flex items-center gap-3 sm:col-span-2 ${i > 0 ? 'mt-6' : ''}`}>
                   <span className="text-3xl">{chapter.emoji}</span>
                   <h2 className="text-2xl font-extrabold text-sky-800">{chapter.title}</h2>
+                  <span
+                    title={hasBadge(ci, completed) ? `You earned the ${BADGES[ci].name} badge!` : `Finish this chapter to earn the ${BADGES[ci].name} badge`}
+                    className="flex items-center gap-1 rounded-full bg-white/70 py-0.5 pl-0.5 pr-2 text-xs font-extrabold text-slate-500 shadow-sm"
+                  >
+                    <BadgeMedal badge={BADGES[ci]} locked={!hasBadge(ci, completed)} size={26} />
+                    {hasBadge(ci, completed) ? BADGES[ci].name : '🔒'}
+                  </span>
                   <span className="ml-auto rounded-full bg-white px-3 py-1 text-sm font-extrabold text-amber-700 shadow">
                     ⭐ {chapterItems.filter((p) => completed.includes(p.id)).length} / {chapterItems.length}
                   </span>

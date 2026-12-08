@@ -7,6 +7,7 @@ import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
 import { useAuth } from './auth'
+import { BadgeCelebration } from './components/Badges'
 
 function App() {
   const screen = useCircuit((s) => s.screen)
@@ -28,9 +29,16 @@ function App() {
   }, [item, completeStep])
 
   if (status === 'out') return <Welcome />
+  // 🏅 a party for each chapter finished (one list of celebrated badges per player)
+  const party = <BadgeCelebration key={player?.id ?? 'guest'} />
   if (screen === 'play') return <Playground key={step} />
   if (screen === 'home')
-    return <Home completed={completed} player={player} onClasses={openClasses} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+    return (
+      <>
+        <Home completed={completed} player={player} onClasses={openClasses} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        {party}
+      </>
+    )
 
   return (
     <>
@@ -48,6 +56,7 @@ function App() {
           onFinish={finishLesson}
         />
       )}
+      {party}
     </>
   )
 }

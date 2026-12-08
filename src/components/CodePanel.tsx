@@ -14,6 +14,7 @@ import {
   updateStmt,
 } from '../program'
 import type { CmpOp, Cond, MathOp, Program, Slot, Stmt, StmtType, Value } from '../program'
+import PanelHeader from './PanelHeader'
 
 // ======================================================================
 // The 🧩 Code panel: build a program from blocks, see it as real code, and read the Serial Monitor.
@@ -616,30 +617,18 @@ export default function CodePanel({ board, program, onChange, serial, running, p
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl border-4 border-indigo-300 bg-indigo-50 shadow-lg">
-      <div className="flex items-center gap-1 border-b-2 border-indigo-200 bg-indigo-100 px-2 py-1.5">
-        {(
-          [
-            ['blocks', '🧩 Blocks'],
-            ['code', '📄 Code'],
-            ['serial', '🖥️ Serial'],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            // 📄 Code is where you type: open the typing page (stopped), or just look while it runs
-            onClick={() => (k === 'code' && onTypeCode && !running ? onTypeCode() : setTab(k))}
-            className={`rounded-full px-3 py-1 text-sm font-extrabold ${tab === k ? 'bg-indigo-500 text-white' : 'text-indigo-700 hover:bg-indigo-200'}`}
-          >
-            {label}
-          </button>
-        ))}
-        <span className={`ml-auto text-xs font-extrabold ${running ? 'text-green-600' : 'text-slate-500'}`}>
-          {running ? '● running' : '○ stopped'}
-        </span>
-        <button onClick={onClose} title="Hide the code" className="ml-1 rounded-full px-2 font-extrabold text-slate-500 hover:bg-indigo-200">
-          ✕
-        </button>
-      </div>
+      <PanelHeader
+        tabs={[
+          { id: 'blocks' as const, icon: '🧩', label: 'Blocks' },
+          { id: 'code' as const, icon: '✍️', label: 'Code' },
+          { id: 'serial' as const, icon: '🖥️', label: 'Serial', dot: running && serial.length > 0 },
+        ]}
+        tab={tab}
+        // ✍️ Code is where you type: open the typing page (stopped), or just look while it runs
+        onTab={(k) => (k === 'code' && onTypeCode && !running ? onTypeCode() : setTab(k))}
+        running={running}
+        onClose={onClose}
+      />
 
       {!board && (
         <p className="bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
@@ -700,7 +689,7 @@ export default function CodePanel({ board, program, onChange, serial, running, p
       {tab === 'code' && (
         <div className="min-h-0 flex-1 overflow-auto bg-slate-900 p-3">
           <p className="mb-2 text-xs font-bold text-slate-400">
-            This is the real Arduino code your blocks make. {running && onTypeCode ? 'Press ⏹ Stop, then tap 📄 Code to type your own changes.' : 'You could paste it into the Arduino IDE!'}
+            This is the real Arduino code your blocks make. {running && onTypeCode ? 'Press ⏹ Stop, then tap ✍️ Code to type your own changes.' : 'You could paste it into the Arduino IDE!'}
           </p>
           <pre className="whitespace-pre font-mono text-xs leading-5 text-green-300">{programToCode(program, b, phoneLink)}</pre>
         </div>

@@ -1,7 +1,8 @@
-import type { PartType } from './store'
+import type { Part, PartType } from './store'
 import type { Program } from './program'
 import { MISSIONS2 } from './missions2'
 import { MISSIONS3 } from './missions3'
+import { MISSIONS3B } from './missions3b'
 import { MISSIONS_REAL } from './missionsReal'
 
 // What the app knows about the board right now.
@@ -124,6 +125,13 @@ export type SceneName =
   | 'codeMs' // 1000 milliseconds = 1 second
   | 'codeVariable' // change the box, both delays change
   | 'codeTypes' // int, float and bool boxes
+  | 'codeListen' // hold a button: pin 2 reads HIGH, then LOW (INPUT_PULLUP)
+  | 'codeFloat' // INPUT alone flickers at random; INPUT_PULLUP stays steady
+  | 'codeIf' // pick yes/no: the if part or the else part runs
+  | 'codeCompare' // pick == or =, < or >
+  | 'codeFor' // step through a for loop that counts to 3
+  | 'codeSerial' // print vs println in the Serial Monitor
+  | `game:${string}` // 🎮 a sensor's little game (components/SensorGames.tsx)
 
 export type Slide = {
   title: string
@@ -158,12 +166,21 @@ export type Mission = {
   resistorValues?: number[] // limit the resistor values on offer (first = default)
   meter?: boolean // hand out the voltmeter tool
   explore: string[] // "try this!" ideas once the mission is done
-  steps: { label: string; hint: string; check: (s: Status) => boolean }[]
+  steps: { label: string; hint: string; check: (s: Status) => boolean; type?: string | string[] }[] // type: 👻 the line(s) to type (trace typing)
   lesson: LessonData
   starter?: Program // blocks already in the 🧩 Code panel when the mission starts
   code?: string // a typed-code mission: the code already in the editor when it starts ('' = empty page)
   watch?: Record<string, (s: Status) => boolean> // moments to remember: once true, the name is added to flags
   phone?: 'wifi' | 'bluetooth' // how the ESP32 talks to the phone in this mission
+  trace?: 'full' | 'start' // 👻 ghost letters: the whole line (default) or only its first word
+  keepFlags?: string[] // flags from an earlier run that still count after the code is changed (normally all are wiped)
+  circuit?: Circuit // 🐞 fix-the-bug missions: the circuit is already built when the mission starts
+}
+
+// A ready-made circuit: parts with a short name (key), and wires between "key.leg" ends.
+export type Circuit = {
+  parts: (Omit<Part, 'id'> & { key: string })[]
+  wires: { from: string; to: string; bends?: { x: number; y: number }[] }[]
 }
 
 export const MISSIONS: Mission[] = [
@@ -868,4 +885,5 @@ export const MISSIONS: Mission[] = [
   ...MISSIONS2,
   ...MISSIONS_REAL,
   ...MISSIONS3,
+  ...MISSIONS3B,
 ]

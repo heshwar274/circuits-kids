@@ -14,7 +14,7 @@ type LessonProps = {
   onFinish?: () => void // called once, when the kid reaches the end
 }
 
-type Phase = 'slides' | 'quiz' | 'done'
+type Phase = 'slides' | 'quiz' | 'again' | 'done' // again = no stars: learn it once more, then the quiz again
 type Mode = 'video' | 'read'
 // what Volt is currently saying, and why
 type Line = { kind: 'text' | 'prompt' | 'hint' | 'try' | 'done' | 'quiz'; text: string }
@@ -214,6 +214,12 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
   }
 
   const nextQuestion = () => {
+    if (q === quiz.length - 1 && firstTry === 0) {
+      // not one star: the lesson is not finished yet. Explain every answer, then learn and try again
+      setPhase('again')
+      say('quiz', 'That was tricky! Let’s learn it again together. Read Volt’s tips, then watch the lesson once more and try the quiz again.')
+      return
+    }
     if (q === quiz.length - 1) {
       setPhase('done')
       say('quiz', `Lesson complete! You got ${firstTry} of ${quiz.length} right on the first try.`)
@@ -486,6 +492,40 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
                 {q === quiz.length - 1 ? 'Finish ➜' : 'Next question →'}
               </button>
             )}
+          </div>
+        )}
+
+        {/* ---------- no stars: teach it again, then quiz again ---------- */}
+        {phase === 'again' && (
+          <div className="mt-3 flex flex-col items-center text-center">
+            <Mascot talking={talking} />
+            <h2 className="mt-2 text-3xl font-extrabold text-sky-700">💪 Let’s learn it again together!</h2>
+            <p className="mt-1 text-lg font-bold text-slate-600">No stars this time, and that’s OK. Everyone learns by trying again. Here are the right answers:</p>
+            <ol className="mt-3 grid w-full max-w-xl gap-2 text-left">
+              {quiz.map((item, i) => (
+                <li key={i} className="rounded-2xl border-4 border-amber-200 bg-amber-50 px-4 py-3">
+                  <p className="font-extrabold text-slate-700">
+                    {i + 1}. {item.question}
+                  </p>
+                  <p className="mt-1 text-lg font-extrabold text-green-700">✅ {item.options[item.answer]}</p>
+                  <p className="mt-1 font-bold text-slate-600">💡 {item.explain}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => {
+                  setPhase('slides')
+                  goTo(0)
+                }}
+                className="rounded-full bg-green-500 px-6 py-3 text-lg font-extrabold text-white shadow hover:bg-green-400"
+              >
+                📖 Learn it again
+              </button>
+              <button onClick={startQuiz} className="rounded-full bg-amber-500 px-6 py-3 text-lg font-extrabold text-white shadow hover:bg-amber-400">
+                🧠 I read the tips: quiz again
+              </button>
+            </div>
           </div>
         )}
 

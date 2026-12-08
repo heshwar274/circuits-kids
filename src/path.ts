@@ -1,7 +1,8 @@
 import { MISSIONS } from './missions'
+import { SENSOR_LESSON_BEFORE, SENSOR_LESSONS } from './lessonsSensors'
 import { SENSORS_REAL } from './missionsReal'
 import type { LessonData, Mission } from './missions'
-import { DELAY, PINS_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
+import { DELAY, FOR_CODE, IF_CODE, PINS_CODE, READ_CODE, SERIAL_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
 import { ANALOG, ARDUINO, CODE, ESP32, LIGHT_DIVIDER, MODULES, PROJECTS, RELAYS, TRANSISTORS, VARIABLES } from './lessons2'
 import { BUTTONS, MULTIMETER, POTENTIOMETERS, RESISTORS, SENSORS, SERIES_PARALLEL, SWITCHES, VOLTAGE_CURRENT } from './lessons'
 
@@ -23,7 +24,7 @@ const lesson = (id: string, data: LessonData): PathItem => ({
   lesson: data,
 })
 
-export const PATH: PathItem[] = [
+const BASE_PATH: PathItem[] = [
   mission('glow'),
   lesson('learn-voltage-current', VOLTAGE_CURRENT),
   mission('protect'),
@@ -63,6 +64,21 @@ export const PATH: PathItem[] = [
   lesson('learn-vars-code', VARIABLES_CODE),
   mission('code-variable'),
   mission('bug-name'),
+  lesson('learn-read-code', READ_CODE),
+  mission('code-upside'),
+  mission('bug-ghost'),
+  lesson('learn-if-code', IF_CODE),
+  mission('code-button'),
+  mission('code-night'),
+  mission('bug-equals'),
+  lesson('learn-for-code', FOR_CODE),
+  mission('code-countdown'),
+  mission('code-sos'),
+  mission('bug-forever'),
+  lesson('learn-serial-code', SERIAL_CODE),
+  mission('code-hello'),
+  mission('code-knob'),
+  mission('bug-serial'),
   // Chapter 4: Arduino projects
   lesson('learn-code', CODE),
   mission('blink'),
@@ -114,6 +130,12 @@ export const PATH: PathItem[] = [
   mission('smartplant'),
   mission('btrobot'),
 ]
+
+// 🎮 every sensor gets its own little lesson, just before the first mission that uses it
+export const PATH: PathItem[] = BASE_PATH.flatMap((item) => {
+  const before = SENSOR_LESSON_BEFORE.filter(([, m]) => m === item.id).map(([id]) => lesson(`learn-sensor-${id}`, SENSOR_LESSONS[id]))
+  return [...before, item]
+})
 
 // Chapter headings on the Classes page: each starts at the path item with this id.
 export const CHAPTERS: { title: string; emoji: string; from: string }[] = [

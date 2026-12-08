@@ -156,6 +156,10 @@ export function computeFacts(i: Input): string[] {
   const nums = i.out.serial.map((l) => Number(l.split(' ').pop())).filter((n) => Number.isFinite(n))
   if (i.out.serial.length) f.push('serialPrinted')
   if (nums.length > 1 && Math.max(...nums) - Math.min(...nums) >= 300) f.push('serialRange')
+  // counting up: the last three numbers printed each go up by one
+  const last = nums.slice(-3)
+  if (last.length === 3 && last[1] === last[0] + 1 && last[2] === last[1] + 1) f.push('serialCounting')
+  if (i.out.serial.some((l) => /hello/i.test(l))) f.push('serialHello')
 
   // the room
   if (room.temp >= 30) f.push('hot')
@@ -251,6 +255,8 @@ function codeFacts(v: CodeView, running: boolean): string[] {
   else f.push('codeOk')
   if (info.statements > 0 && !v.runError) f.push('codeRunning')
   if (v.weakPins.length) f.push('weakPin')
+  if (v.floatPins.length) f.push('floatingPin')
+  if (v.inLoop) f.push('inLoop')
   if (v.serialMissed) f.push('serialMissed')
   return f
 }
@@ -275,11 +281,21 @@ function typedFacts(src: string, c: Compiled): string[] {
   // line-by-line typing steps: ON and OFF lines, how many waits, how many boxes, a box used as the pin
   const plain = src.replace(/\/\/.*$/gm, '')
   for (const m of plain.matchAll(/digitalWrite\s*\(\s*\w+\s*,\s*(HIGH|LOW)\s*\)\s*;/g)) f.push(`typedWrite:${m[1]}`)
+  if ((plain.match(/digitalWrite\s*\(\s*\w+\s*,\s*HIGH\s*\)\s*;/g) ?? []).length >= 2) f.push('typedHigh2')
   const delays = (plain.match(/delay\s*\([^)]*\)\s*;/g) ?? []).length
   for (let k = 1; k <= delays; k++) f.push(`typedDelay${k}`)
   for (let k = 1; k <= c.info.globals.length; k++) f.push(`typedGlobals${k}`)
   if (/pinMode\s*\(\s*[A-Za-z_]\w*\s*,/.test(plain) && !/pinMode\s*\(\s*(LED_BUILTIN|A\d)\s*,/.test(plain)) f.push('typedPinVar')
   if (c.info.globals.length) f.push('typedGlobal')
+  // listening and deciding: INPUT_PULLUP, two pin jobs, comparing with == LOW, how many for loops
+  if (/pinMode\s*\(\s*\w+\s*,\s*INPUT_PULLUP\s*\)/.test(plain)) f.push('typedPullup')
+  if ((plain.match(/pinMode\s*\([^)]*\)\s*;/g) ?? []).length >= 2) f.push('typedPinModes2')
+  if (/==\s*LOW\b|\bLOW\s*==/.test(plain)) f.push('typedIsLow')
+  if (/<\s*\d+/.test(plain) && c.info.words.has('if')) f.push('typedLessThan')
+  const fors = (plain.match(/\bfor\s*\(/g) ?? []).length
+  for (let k = 1; k <= fors; k++) f.push(`typedFor${k}`)
+  const prints = (plain.match(/Serial\.println?\s*\(/g) ?? []).length
+  for (let k = 1; k <= prints; k++) f.push(`typedPrint${k}`)
   // a TMP36 temperature reading in typed code: analogRead, then the "− 0.5 volts, × 100" maths
   if (c.info.words.has('analogRead') && /-\s*0?\.5\b|-\s*500\b/.test(src) && /\*\s*100\b|\/\s*10\b/.test(src)) f.push('code:v:temp')
   return f

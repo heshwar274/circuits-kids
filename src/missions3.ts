@@ -1,10 +1,35 @@
-import type { Mission, Status } from './missions'
+import type { Circuit, Mission, Status } from './missions'
 
 // Chapter 3 practicals: type real Arduino code. Some start empty, some start with a 🐞 bug to fix.
 
 const now = (s: Status, ...f: string[]) => f.every((x) => s.facts.includes(x))
 const ever = (s: Status, ...f: string[]) => f.every((x) => s.flags.includes(x))
 const blinks = (s: Status) => s.flags.filter((x) => x.startsWith('blink:')).length
+
+// ---------- ready-made circuits for the 🐞 fix-the-bug missions (only the code needs fixing) ----------
+export const boardOnly: Circuit = { parts: [{ key: 'B', type: 'arduino', x: 120, y: 240 }], wires: [] }
+// pin 13 → resistor → LED → GND
+export const ledCircuit: Circuit = {
+  parts: [
+    { key: 'B', type: 'arduino', x: 120, y: 240 },
+    { key: 'r', type: 'resistor', x: 150, y: 20, ohms: 330 },
+    { key: 'led', type: 'led', x: 60, y: 60, color: 'red' },
+  ],
+  wires: [
+    { from: 'B.D13', to: 'r.b' },
+    { from: 'r.a', to: 'led.anode' },
+    { from: 'led.cathode', to: 'B.GND2' },
+  ],
+}
+// the LED, plus a button from pin 2 to GND
+export const buttonCircuit: Circuit = {
+  parts: [...ledCircuit.parts, { key: 'btn', type: 'button', x: 470, y: 300, pressed: false }],
+  wires: [
+    ...ledCircuit.wires,
+    { from: 'B.D2', to: 'btn.a' },
+    { from: 'btn.b', to: 'B.GND', bends: [{ x: 564, y: 440 }, { x: 225, y: 440 }] },
+  ],
+}
 
 export const MISSIONS3: Mission[] = [
   {
@@ -26,12 +51,14 @@ export const MISSIONS3: Mission[] = [
       },
       {
         label: 'Type void setup() { }',
-        hint: 'Click in the dark code page and type:  void setup() {  then press Enter and type  }  . Spell it exactly, small letters!',
+        type: 'void setup() {',
+        hint: 'Click on an empty line in the dark code page and type over the grey letters:  void setup() {  then press Enter. The } comes by itself! Small letters, exactly.',
         check: (s) => now(s, 'typedSetup'),
       },
       {
         label: 'Type void loop() { }',
-        hint: 'Under it, leave an empty line and type:  void loop() {  Enter, then  }',
+        type: 'void loop() {',
+        hint: 'Click just under the } , press Enter for an empty line, and type:  void loop() {  then Enter.',
         check: (s) => now(s, 'typedSetup', 'typedLoop'),
       },
       {
@@ -77,16 +104,19 @@ export const MISSIONS3: Mission[] = [
       },
       {
         label: 'Type void setup() { } and void loop() { }',
-        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        type: ['void setup() {', 'void loop() {'],
+        hint: 'Every sketch needs its two parts. Type  void setup() {  and press Enter (the } comes by itself). Then click under the } and type  void loop() {  and Enter. Small letters, exactly!',
         check: (s) => now(s, 'typedSetup', 'typedLoop'),
       },
       {
         label: 'Type pinMode(13, OUTPUT); in setup',
+        type: 'pinMode(13, OUTPUT);',
         hint: 'Inside the { } of setup(), type:  pinMode(13, OUTPUT);  Don’t forget the ; at the end!',
         check: (s) => now(s, 'typedSetup:pinMode'),
       },
       {
         label: 'Type digitalWrite(13, HIGH);',
+        type: 'digitalWrite(13, HIGH);',
         hint: 'On the next line inside setup(), type:  digitalWrite(13, HIGH);',
         check: (s) => now(s, 'typed:digitalWrite'),
       },
@@ -97,7 +127,7 @@ export const MISSIONS3: Mission[] = [
       },
       {
         label: 'Run it again in 👣 Step mode',
-        hint: 'In the code panel tap 👣 Step mode, press ⏹ Stop and ▶ Start again, then “Next line ➜” to run one line at a time.',
+        hint: 'In the code panel tap 👣 Step, press ⏹ Stop and ⬆ Upload again, then “Next line ➜” to run one line at a time.',
         check: (s) => ever(s, 'stepped'),
       },
     ],
@@ -131,16 +161,12 @@ void loop() {
       'Put the bug back and look at the 💡 note under the code: the code panel spots it too.',
       'Real Arduinos do exactly this! Without OUTPUT, a pin can only give a tiny trickle.',
     ],
+    circuit: ledCircuit,
     steps: [
-      {
-        label: 'Wire the LED to pin 13',
-        hint: 'Wire pin 13 → resistor → LED → GND.',
-        check: (s) => now(s, 'ledWired'),
-      },
       {
         label: 'Press Start and look closely',
         hint: 'Press ▶ Start. Is the LED bright? Hmm…',
-        check: (s) => ever(s, 'sawDim'),
+        check: (s) => ever(s, 'sawDim') || ever(s, 'fixedDim'),
       },
       {
         label: 'Fix it and ⬆ Upload',
@@ -150,7 +176,7 @@ void loop() {
     ],
     watch: {
       sawDim: (s) => now(s, 'codeRunning', 'weakPin'),
-      fixedDim: (s) => ever(s, 'sawDim') && now(s, 'codeRunning', 'lit', 'kw:pinMode') && !now(s, 'weakPin'),
+      fixedDim: (s) => now(s, 'codeRunning', 'lit', 'kw:pinMode') && !now(s, 'weakPin'),
     },
     lesson: {
       title: 'Bug squashed!',
@@ -183,31 +209,37 @@ void loop() {
       },
       {
         label: 'Type void setup() { } and void loop() { }',
-        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        type: ['void setup() {', 'void loop() {'],
+        hint: 'Every sketch needs its two parts. Type  void setup() {  and press Enter (the } comes by itself). Then click under the } and type  void loop() {  and Enter. Small letters, exactly!',
         check: (s) => now(s, 'typedSetup', 'typedLoop'),
       },
       {
         label: 'In setup: pinMode(13, OUTPUT);',
+        type: 'pinMode(13, OUTPUT);',
         hint: 'Inside the { } of setup(), type:  pinMode(13, OUTPUT);',
         check: (s) => now(s, 'typedSetup:pinMode'),
       },
       {
         label: 'In loop: digitalWrite(13, HIGH);',
+        type: 'digitalWrite(13, HIGH);',
         hint: 'Inside the { } of loop(), type:  digitalWrite(13, HIGH);  (light ON)',
         check: (s) => now(s, 'typedLoop:digitalWrite', 'typedWrite:HIGH'),
       },
       {
         label: 'Next line: delay(1000);',
+        type: 'delay(1000);',
         hint: 'Under it, type:  delay(1000);  (wait 1 second with the light ON)',
         check: (s) => now(s, 'typedLoop:delay', 'typedDelay1'),
       },
       {
         label: 'Next line: digitalWrite(13, LOW);',
+        type: 'digitalWrite(13, LOW);',
         hint: 'Under it, type:  digitalWrite(13, LOW);  (light OFF)',
         check: (s) => now(s, 'typedWrite:HIGH', 'typedWrite:LOW'),
       },
       {
         label: 'Last line: delay(1000);',
+        type: 'delay(1000);',
         hint: 'Under it, type:  delay(1000);  again (wait 1 second with the light OFF). Then loop() starts again from the top!',
         check: (s) => now(s, 'typedWrite:LOW', 'typedDelay2'),
       },
@@ -249,12 +281,8 @@ void loop() {
       'Use 👣 Step mode on the buggy code: look at what happens straight after the LOW line.',
       'Make the ON time short and the OFF time long, like a lighthouse.',
     ],
+    circuit: ledCircuit,
     steps: [
-      {
-        label: 'Wire the LED to pin 13',
-        hint: 'Wire pin 13 → resistor → LED → GND.',
-        check: (s) => now(s, 'ledWired'),
-      },
       {
         label: 'Press Start: is it blinking?',
         hint: 'Press ▶ Start and watch. It stays on! Tip: try 👣 Step mode to see why.',
@@ -287,7 +315,7 @@ void loop() {
     explore: [
       'Press ⏹ Stop, change wait to 100, then ▶ Start again. Zoom!',
       'Move the LED wire to pin 12. Now change just ONE number in your code: ledPin = 12.',
-      'Watch the 📦 boxes under the code while it runs.',
+      'Tap 📦 in the bar under the code to watch the boxes while it runs.',
     ],
     steps: [
       {
@@ -297,37 +325,43 @@ void loop() {
       },
       {
         label: 'Type void setup() { } and void loop() { }',
-        hint: 'Every sketch needs its two parts. Type  void setup() {  press Enter, type  }  . Leave a line, then type  void loop() {  Enter,  }  . Small letters, exactly!',
+        type: ['void setup() {', 'void loop() {'],
+        hint: 'Every sketch needs its two parts. Type  void setup() {  and press Enter (the } comes by itself). Then click under the } and type  void loop() {  and Enter. Small letters, exactly!',
         check: (s) => now(s, 'typedSetup', 'typedLoop'),
       },
       {
         label: 'Box for the pin: int ledPin = 13;',
+        type: 'int ledPin = 13;',
         hint: 'Boxes go at the very top, ABOVE void setup(). Click at the start of the page and type:  int ledPin = 13;',
         check: (s) => now(s, 'typed:int', 'typedGlobals1'),
       },
       {
         label: 'Box for the speed: int wait = 300;',
+        type: 'int wait = 300;',
         hint: 'On the next line, type:  int wait = 300;',
         check: (s) => now(s, 'typedGlobals2'),
       },
       {
         label: 'In setup: pinMode(ledPin, OUTPUT);',
+        type: 'pinMode(ledPin, OUTPUT);',
         hint: 'Inside the { } of setup(), type:  pinMode(ledPin, OUTPUT);  The box name means 13!',
         check: (s) => now(s, 'typedSetup:pinMode', 'typedPinVar'),
       },
       {
         label: 'In loop: ON and wait',
+        type: ['digitalWrite(ledPin, HIGH);', 'delay(wait);'],
         hint: 'Inside loop(), type:  digitalWrite(ledPin, HIGH);  then on the next line  delay(wait);',
         check: (s) => now(s, 'typedWrite:HIGH', 'typedVarInDelay'),
       },
       {
         label: 'Then: OFF and wait',
+        type: ['digitalWrite(ledPin, LOW);', 'delay(wait);'],
         hint: 'Under them, type:  digitalWrite(ledPin, LOW);  then  delay(wait);',
         check: (s) => now(s, 'typedWrite:LOW', 'typedDelay2', 'typedVarInDelay'),
       },
       {
         label: 'Press Start: blink 3 times',
-        hint: 'Press ▶ Start. Look for 📦 wait = 300 under the code!',
+        hint: 'Press ▶ Start. Then tap 📦 under the code to see wait = 300!',
         check: (s) => now(s, 'varInDelay', 'codeRunning') && blinks(s) >= 3,
       },
     ],
@@ -366,12 +400,8 @@ void loop() {
       'Rename the box wait to blinkTime everywhere. Did you catch every one?',
       'Try a name with a space, like blink time. What does ✓ Check say?',
     ],
+    circuit: ledCircuit,
     steps: [
-      {
-        label: 'Wire the LED to pin 13',
-        hint: 'Wire pin 13 → resistor → LED → GND.',
-        check: (s) => now(s, 'ledWired'),
-      },
       {
         label: 'Fix the names until ✓ Check is happy',
         hint: 'Tap ✓ Check and read the red 🐞 note. Capital letters matter: ledPin is not ledpin! There are 2 mistakes.',

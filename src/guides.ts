@@ -127,6 +127,17 @@ export const GUIDES: Record<string, Guide> = {
   'bug-blink': one(0, uno, ledOn('D13')),
   'code-variable': one(0, uno, ledOn('D13')),
   'bug-name': one(0, uno, ledOn('D13')),
+  'code-upside': one(1, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'bug-ghost': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'code-button': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'code-night': one(1, uno, ledOn('D13', 'led', 'r', undefined, 330), lightInto('A0', 'r2')),
+  'bug-equals': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'code-countdown': one(0, uno, ledOn('D13')),
+  'code-sos': one(0, uno, ledOn('D13')),
+  'bug-forever': one(0, uno, ledOn('D13')),
+  'code-hello': one(0, uno),
+  'code-knob': one(0, uno, { roles: { pot: { type: 'pot' } }, nets: [['pot.a', 'B.PWR'], ['pot.b', 'B.GND'], ['pot.w', 'B.A0']] }),
+  'bug-serial': one(0, uno),
 
   // ---------- chapter 4: Arduino with blocks ----------
   blink: one(1, uno, ledOn('D13')),

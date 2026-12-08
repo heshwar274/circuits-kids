@@ -86,3 +86,55 @@ body {
 .help-dash {
   animation: help-dash 1s linear infinite;
 }
+
+/* 🏅 the badge party */
+@keyframes badge-confetti {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(540deg); opacity: 0.7; }
+}
+.badge-confetti {
+  animation: badge-confetti 3s linear infinite;
+}
+@keyframes badge-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.badge-pop {
+  animation: badge-pop 0.45s ease-out both;
+}
+@keyframes badge-spin {
+  0% { transform: rotateY(90deg) scale(0.4); }
+  60% { transform: rotateY(-20deg) scale(1.1); }
+  100% { transform: rotateY(0deg) scale(1); }
+}
+.badge-spin {
+  animation: badge-spin 0.9s 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-confetti { display: none; }
+  .badge-pop, .badge-spin { animation: none; }
+}
+
+/* 👻 trace typing: the ghost letters breathe softly, a line typed right sparkles */
+@keyframes ghost-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.3; }
+}
+.code-ghost {
+  animation: ghost-breathe 2.2s ease-in-out infinite;
+}
+@keyframes code-sparkle {
+  0% { opacity: 0; transform: translateX(-6px) scale(0.6); }
+  15% { opacity: 1; transform: translateX(0) scale(1.15); }
+  30% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.code-sparkle {
+  animation: code-sparkle 1.4s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-ghost, .code-sparkle { animation: none; }
+}

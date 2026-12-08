@@ -105,7 +105,9 @@ export type CodeView = {
   waitMs: number // the board is inside a delay this long
   vars: { name: string; value: string; local: boolean }[]
   weakPins: string[]
+  floatPins: string[]
   serialMissed: boolean
+  inLoop: boolean // setup() has finished and loop() has started
 }
 const NO_VIEW: CodeView = {
   uploaded: null,
@@ -119,6 +121,8 @@ const NO_VIEW: CodeView = {
   waitMs: 0,
   vars: [],
   weakPins: [],
+  floatPins: [],
+  inLoop: false,
   serialMissed: false,
 }
 
@@ -186,7 +190,7 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
   const publish = useCallback((r: Runner) => {
     const v = viewRef.current
     const vars = watchVars(r)
-    const key = (x: CodeView) => `${x.line}|${x.ran}|${x.say}|${x.waitMs}|${x.runError?.msg}|${x.vars.map((a) => a.name + a.value).join()}|${x.weakPins.join()}|${x.serialMissed}`
+    const key = (x: CodeView) => `${x.line}|${x.ran}|${x.say}|${x.waitMs}|${x.runError?.msg}|${x.vars.map((a) => a.name + a.value).join()}|${x.weakPins.join()}|${x.floatPins.join()}|${x.serialMissed}|${x.inLoop}`
     const next: CodeView = {
       ...v,
       line: r.line,
@@ -196,6 +200,8 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
       runError: r.error ? { line: r.errorLine, msg: r.error } : null,
       vars,
       weakPins: [...r.weakPins],
+      floatPins: [...r.floatPins],
+      inLoop: r.loops > 0,
       serialMissed: r.serialMissed,
     }
     if (key(next) === key(v)) return
@@ -204,7 +210,8 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
   }, [])
 
   // what the program can feel: the voltages on the first board's pins, its sensors and the phone
-  const makeWorld = useCallback((type: BoardType, sim: ReturnType<typeof simulate>): World => {
+  // withPullup(pin): the same circuit once more, with a weak pull-up on that pin (to spot a floating input)
+  const makeWorld = useCallback((type: BoardType, sim: ReturnType<typeof simulate>, withPullup?: (pin: string) => ReturnType<typeof simulate>): World => {
     const state = useCircuit.getState()
     const def = BOARDS[type]
     const bp = state.parts.find((p) => isBoard(p.type)) as Part
@@ -223,9 +230,21 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
       if (!s) return 0
       return s.type === 'car' ? carDistance(carRef.current) : state.room.distance
     }
+    const floats = new Map<string, boolean>()
+    const floating = (pin: string) => {
+      if (!withPullup) return false
+      if (!floats.has(pin)) {
+        // it reads LOW now, but a weak pull-up alone lifts it HIGH: nothing holds it, it floats
+        const lifted = withPullup(pin)
+        const up = (lifted.voltageAt({ partId: bp.id, term: pin }) ?? 0) - (lifted.voltageAt({ partId: bp.id, term: 'GND' }) ?? 0)
+        floats.set(pin, volts(pin) < def.logicV / 2 && up > def.logicV / 2)
+      }
+      return floats.get(pin)!
+    }
     return {
       board: type,
       volts,
+      floating,
       sonar,
       analog: (pin) => Math.max(0, Math.min(def.adcMax, Math.round((volts(pin) / def.logicV) * def.adcMax))),
       phoneSwitch: (name) => !!phoneRef.current.switches[name],
@@ -286,7 +305,8 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
           const changed = stepMachine(m, makeWorld(boardType, sim), at)
           if (changed) setOut({ ...m.out, drive: new Map(m.out.drive) })
         } else if (r && boardType && !steppingRef.current) {
-          const changed = runRunner(r, makeWorld(boardType, sim), at)
+          const pull = (pin: string) => simulate(state.parts, state.wires, requireResistor, envNow, new Map(drive).set(pin, { mode: 'pullup' }))
+          const changed = runRunner(r, makeWorld(boardType, sim, pull), at)
           if (changed) setOut({ ...r.out, drive: new Map(r.out.drive) })
           publish(r)
         }
@@ -336,7 +356,8 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
     const state = useCircuit.getState()
     const envNow: Environment = { ...envRef.current, carDistance: carDistance(carRef.current) }
     const sim = simulate(state.parts, state.wires, requireResistor, envNow, r.out.drive)
-    stepRunner(r, makeWorld(boardType, sim), performance.now())
+    const pull = (pin: string) => simulate(state.parts, state.wires, requireResistor, envNow, new Map(r.out.drive).set(pin, { mode: 'pullup' }))
+    stepRunner(r, makeWorld(boardType, sim, pull), performance.now())
     setOut({ ...r.out, drive: new Map(r.out.drive) })
     publish(r)
   }, [boardType, requireResistor, makeWorld, publish])

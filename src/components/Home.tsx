@@ -3,6 +3,7 @@ import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { PATH } from '../path'
 import type { Player } from '../auth'
+import { BadgeShelf } from './Badges'
 
 type HomeProps = {
   completed: string[]
@@ -72,6 +73,10 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
             <span className="text-3xl font-extrabold text-slate-800">Free Build</span>
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
           </button>
+        </div>
+
+        <div className="mt-8 w-full">
+          <BadgeShelf completed={completed} />
         </div>
       </div>
     </div>

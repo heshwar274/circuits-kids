@@ -9,7 +9,7 @@ import { CodeBlock } from './CodeEditor'
 // ======================================================================
 
 // a little Arduino with an LED on pin 13 (on = glowing; level = how bright)
-function LittleBoard({ on, level = 1, volts, label }: { on: boolean; level?: number; volts?: string; label?: string }) {
+export function LittleBoard({ on, level = 1, volts, label }: { on: boolean; level?: number; volts?: string; label?: string }) {
   return (
     <svg viewBox="0 0 150 130" className="h-36 w-40 shrink-0 select-none">
       <rect x="6" y="40" width="110" height="70" rx="8" fill="#00878f" stroke="#005f63" strokeWidth="3" />
@@ -40,8 +40,8 @@ function LittleBoard({ on, level = 1, volts, label }: { on: boolean; level?: num
   )
 }
 
-const Frame = ({ children }: { children: ReactNode }) => <div className="mx-auto flex w-full max-w-xl items-center justify-center gap-3">{children}</div>
-const Say = ({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'red' }) => (
+export const Frame = ({ children }: { children: ReactNode }) => <div className="mx-auto flex w-full max-w-xl items-center justify-center gap-3">{children}</div>
+export const Say = ({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'red' }) => (
   <p
     className={`mx-auto mt-2 max-w-xl rounded-xl px-3 py-1 text-center text-sm font-bold ${
       tone === 'green' ? 'bg-emerald-100 text-emerald-800' : tone === 'red' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'
@@ -50,7 +50,7 @@ const Say = ({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate'
     {children}
   </p>
 )
-const Btn = ({ onClick, children, pulse }: { onClick: () => void; children: ReactNode; pulse?: boolean }) => (
+export const Btn = ({ onClick, children, pulse }: { onClick: () => void; children: ReactNode; pulse?: boolean }) => (
   <button onClick={onClick} className={`rounded-full bg-amber-500 px-4 py-1.5 text-sm font-extrabold text-white shadow hover:bg-amber-400 ${pulse ? 'animate-pulse' : ''}`}>
     {children}
   </button>

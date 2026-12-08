@@ -240,3 +240,227 @@ export const VARIABLES_CODE: LessonData = {
     },
   ],
 }
+
+export const READ_CODE: LessonData = {
+  title: 'digitalRead: pins that listen',
+  slides: [
+    {
+      title: 'Talking and listening',
+      text: 'So far your pins only talked: they sent power OUT to an LED. Now a pin will listen. digitalRead(2) asks pin 2 one question: are you HIGH or LOW? It answers 1 for HIGH or 0 for LOW.',
+      scene: 'codePinMode',
+      formula: 'digitalRead(2)',
+    },
+    {
+      title: 'The pull-up spring',
+      text: 'Give the pin the job INPUT_PULLUP. Inside the board, a tiny "spring" (a big resistor) pulls pin 2 up to 5 volts, so it reads HIGH. Wire a button from pin 2 to GND. Pressing it joins pin 2 to GND, so it reads LOW.',
+      scene: 'codeListen',
+      formula: 'pinMode(2, INPUT_PULLUP);',
+      action: {
+        prompt: 'Hold the button, then let go. Watch what digitalRead says.',
+        hint: 'Press and hold the red button, then let go of it.',
+        done: 'Not pressed = HIGH. Pressed = LOW. Remember: pressed = LOW!',
+      },
+    },
+    {
+      title: 'Type it word by word',
+      text: 'pinMode(2, INPUT_PULLUP); means: pin 2, your job is to LISTEN, and keep yourself HIGH until someone presses. INPUT means listen. PULLUP means "hold me up high". Big letters, and a line _ between the two words!',
+      scene: 'codeListen',
+      formula: 'pinMode(2, INPUT_PULLUP);',
+    },
+    {
+      title: 'Why not just INPUT?',
+      text: 'With plain INPUT and nothing holding the pin, it "floats". Electrical noise in the air makes it read HIGH, then LOW, then HIGH, at random, like a ghost pressing the button! INPUT_PULLUP keeps it steady.',
+      scene: 'codeFloat',
+      deeper: 'Real engineers sometimes use a resistor outside the board (a pull-down to GND, or a pull-up to 5V) with plain INPUT. INPUT_PULLUP uses the one already inside the Arduino, so you need fewer parts.',
+    },
+    {
+      title: 'Copy the answer to the LED',
+      text: 'digitalRead gives back a number, so you can put it straight inside another instruction. digitalWrite(13, digitalRead(2)); copies pin 2 onto pin 13: when pin 2 is HIGH, the LED is ON.',
+      scene: 'codeIntro',
+      formula: 'digitalWrite(13, digitalRead(2));',
+    },
+  ],
+  quiz: [
+    {
+      question: 'With INPUT_PULLUP, what does digitalRead(2) say while the button is pressed?',
+      options: ['HIGH', 'LOW', 'Nothing'],
+      answer: 1,
+      explain: 'The button joins pin 2 to GND, so it reads LOW. Pressed = LOW.',
+    },
+    {
+      question: 'A pin set to INPUT, joined to nothing, will…',
+      options: ['Always read LOW', 'Read HIGH or LOW at random', 'Turn into an OUTPUT'],
+      answer: 1,
+      explain: 'Nothing holds it, so it "floats" and picks up noise. That is why we use INPUT_PULLUP.',
+    },
+    {
+      question: 'Which line lets a button on pin 2 be read safely?',
+      options: ['pinMode(2, OUTPUT);', 'pinMode(2, INPUT_PULLUP);', 'digitalWrite(2, HIGH);'],
+      answer: 1,
+      explain: 'INPUT_PULLUP: the pin listens, and the pull-up keeps it HIGH until the button is pressed.',
+    },
+  ],
+}
+
+export const IF_CODE: LessonData = {
+  title: 'if and else: making choices',
+  slides: [
+    {
+      title: 'The board can decide',
+      text: 'if asks a question. If the answer is TRUE, the instructions inside its { } run. If it is FALSE, they are skipped. else gives the board something to do when the answer is FALSE.',
+      scene: 'codeIf',
+      formula: 'if (question) { … } else { … }',
+      action: {
+        prompt: 'Answer the question both ways: Yes, then No.',
+        hint: 'Tap Yes (LOW), then tap No (HIGH).',
+        done: 'TRUE runs the if part. FALSE runs the else part. Only one of them ever runs!',
+      },
+    },
+    {
+      title: 'Asking questions',
+      text: 'Inside the ( ) you compare two things. == means "is equal to?", != means "is NOT equal to?", < means "smaller than?" and > means "bigger than?".',
+      scene: 'codeCompare',
+      action: {
+        prompt: 'Pick the right line, three times.',
+        hint: 'Asking needs TWO equals signs ==. Small numbers are < .',
+        done: 'Super! Mixing up = and == is a famous bug. You won’t fall for it.',
+      },
+    },
+    {
+      title: 'Sneak peek: analogRead',
+      text: 'digitalRead only says HIGH or LOW. analogRead(A0) measures HOW MUCH voltage is on pin A0, as a number from 0 to 1023. With a light sensor, dark gives a small number and sunshine a big one. Then an if can decide: if (light < 300) it must be night!',
+      scene: 'sensorNumber',
+      formula: 'int light = analogRead(A0);',
+      deeper: 'You will learn all about analogRead later. For now: it turns 0 to 5 volts into a number from 0 to 1023.',
+    },
+  ],
+  quiz: [
+    {
+      question: 'What happens to the else part when the if question is TRUE?',
+      options: ['It runs too', 'It is skipped', 'The board stops'],
+      answer: 1,
+      explain: 'Only one path runs: the if part when TRUE, the else part when FALSE.',
+    },
+    {
+      question: 'Which one ASKS "is x equal to 5?"',
+      options: ['x = 5', 'x == 5', 'x => 5'],
+      answer: 1,
+      explain: 'Two equals signs == ask. One = puts 5 into the box x.',
+    },
+    {
+      question: 'analogRead(A0) gives 120 in the dark and 900 in the sun. Which turns the light on at night?',
+      options: ['if (light > 300)', 'if (light < 300)', 'if (light == 300)'],
+      answer: 1,
+      explain: 'At night the number is small, smaller than 300.',
+    },
+  ],
+}
+
+export const FOR_CODE: LessonData = {
+  title: 'for: repeat a number of times',
+  slides: [
+    {
+      title: 'Don’t copy, repeat!',
+      text: 'loop() repeats forever. But what if you want something exactly 3 times? You could copy the lines 3 times… or use a for loop. It repeats its { } as many times as you say.',
+      scene: 'loopFlow',
+    },
+    {
+      title: 'The three parts of for',
+      text: 'for (int i = 0; i < 3; i++) has three parts, split by ; . int i = 0 makes a counting box that starts at 0. i < 3 is the question asked before every round: keep going while i is smaller than 3. i++ adds 1 to i after every round.',
+      scene: 'codeFor',
+      formula: 'for (int i = 0; i < 3; i++) { … }',
+      action: {
+        prompt: 'Step through the loop until it finishes.',
+        hint: 'Keep tapping Next line and watch the box called i.',
+        done: 'i went 0, 1, 2, and at 3 the question said NO. Three rounds!',
+      },
+    },
+    {
+      title: 'Change one number',
+      text: 'Want 10 flashes instead of 3? Change i < 3 to i < 10. That’s it! A for loop inside setup() runs once at the start; inside loop() it runs again every time loop() comes round.',
+      scene: 'codeVariable',
+      deeper: 'i++ is a short way to write i = i + 1. Programmers call the counting box i, for "index", but any name works.',
+    },
+    {
+      title: 'Careful: ++ or --',
+      text: 'i++ adds 1 to the box each round: 0, 1, 2, 3… and then i < 3 says stop. i-- takes 1 away: 0, -1, -2… it gets smaller and smaller and never reaches 3, so the loop never stops! To count up to a number, use i++.',
+      scene: 'codeFor',
+      formula: 'i++ adds 1,  i-- takes 1 away',
+    },
+  ],
+  quiz: [
+    {
+      question: 'How many times does for (int i = 0; i < 5; i++) repeat?',
+      options: ['4', '5', '6'],
+      answer: 1,
+      explain: 'i is 0, 1, 2, 3, 4: five rounds. At 5 the question i < 5 is false.',
+    },
+    {
+      question: 'What does i++ do?',
+      options: ['Adds 1 to i', 'Makes i zero', 'Doubles i'],
+      answer: 0,
+      explain: 'i++ is short for i = i + 1.',
+    },
+    {
+      question: 'A for loop that blinks 3 times is inside setup(). How many blinks in total?',
+      options: ['3, once at the start', 'Forever', 'None'],
+      answer: 0,
+      explain: 'setup() runs only once, so the loop inside it runs once: 3 blinks.',
+    },
+  ],
+}
+
+export const SERIAL_CODE: LessonData = {
+  title: 'Serial: the board talks back',
+  slides: [
+    {
+      title: 'Messages to your computer',
+      text: 'The USB cable carries messages both ways. Serial.println sends words or numbers from the board to the 🖥️ Serial Monitor on your computer. It is the best way to see what your code is thinking!',
+      scene: 'serial',
+    },
+    {
+      title: 'Open the line first',
+      text: 'Before sending anything, open the line in setup() with Serial.begin(9600); . 9600 is the speed: 9600 signals each second. Forget it, and nothing shows up!',
+      scene: 'codeUpload',
+      formula: 'Serial.begin(9600);',
+    },
+    {
+      title: 'print and println',
+      text: 'Serial.print writes and stays on the same line. Serial.println writes and then starts a new line. Words go inside "quotes"; numbers and boxes don’t.',
+      scene: 'codeSerial',
+      formula: 'Serial.println("Hello!");',
+      action: {
+        prompt: 'Try Serial.print and Serial.println.',
+        hint: 'Tap both buttons a few times.',
+        done: 'print = same line, println = then a new line.',
+      },
+      deeper: 'Serial.print("Knob: "); then Serial.println(knob); makes one tidy line, like Knob: 512.',
+    },
+    {
+      title: 'Counting with a box',
+      text: 'count = count + 1; looks odd, but read it like this: take what is in the box count, add 1, and put the answer back in the box. If count was 4, now it is 5. Do it every loop and the board counts 1, 2, 3…',
+      scene: 'codeVariable',
+      formula: 'count = count + 1;',
+    },
+  ],
+  quiz: [
+    {
+      question: 'What must come first, in setup()?',
+      options: ['Serial.begin(9600);', 'Serial.println();', 'delay(9600);'],
+      answer: 0,
+      explain: 'Serial.begin opens the line to the computer. Without it, nothing appears.',
+    },
+    {
+      question: 'Which one starts a new line after printing?',
+      options: ['Serial.print', 'Serial.println', 'Serial.begin'],
+      answer: 1,
+      explain: 'println = print, then a new LiNe.',
+    },
+    {
+      question: 'How do you print the word Hello?',
+      options: ['Serial.println(Hello);', 'Serial.println("Hello");', 'Serial.println[Hello];'],
+      answer: 1,
+      explain: 'Words go in "quotes". Without quotes, the board thinks Hello is the name of a box.',
+    },
+  ],
+}

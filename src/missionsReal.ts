@@ -42,7 +42,7 @@ export const SENSORS_REAL: LessonData = {
     },
     {
       title: 'Talking sensors',
-      text: 'Some sensors send whole messages: the DHT11 sends temperature and humidity, a remote sends which button, a card reader sends the card number. They each have their own block.',
+      text: 'Some sensors send whole messages: the DHT11 sends temperature and humidity, a remote sends which button, a card reader sends the card number, and a step counter (it feels every shake of your step) sends how many steps. Message sensors use SDA → A4 and SCL → A5, just like the screen. They each have their own block.',
       scene: 'lcd',
     },
     {
