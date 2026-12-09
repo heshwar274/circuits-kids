@@ -415,6 +415,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const checkNow = () => {
     const c = compile(code, useCircuit.getState().libraries)
     setVerified(c.ok ? { code, error: null, warnings: c.warnings } : { code, error: c.error, warnings: [] })
+    setSettled(code) // a ✓ Check by hand shows a mistake straight away
     return c.ok
   }
   const check = verified?.code === code ? verified : null
@@ -432,6 +433,14 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
       const c = compile(code, useCircuit.getState().libraries)
       setVerified(c.ok ? { code, error: null, warnings: c.warnings } : { code, error: c.error, warnings: [] })
     }, 600)
+    return () => clearTimeout(t)
+  }, [code, running])
+
+  // a red mistake only shows after 5 seconds without typing: half-typed lines are not mistakes yet
+  const [settled, setSettled] = useState('')
+  useEffect(() => {
+    if (running) return
+    const t = setTimeout(() => setSettled(code), 5000)
     return () => clearTimeout(t)
   }, [code, running])
 
@@ -457,7 +466,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   // which line to light up, and why
   // a page with only comments is a fresh start, not a mistake: no red line, just a friendly tip
   const blankPage = !code.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim()
-  const rawErr = blankPage && !running ? null : (view.error ?? view.runError ?? keptErr ?? check?.error ?? null)
+  const rawErr = blankPage && !running ? null : (view.error ?? view.runError ?? keptErr ?? (settled === code ? check?.error : null) ?? null)
   // half-typed ghost lines are not mistakes yet: no red while the kid is still typing them
   const err = rawErr && !running && onGhostLine && !tm?.done && (rawErr.line === cursorLine || rawErr.line === cursorLine + 1) ? null : rawErr
   const showRun = running && !view.error

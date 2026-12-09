@@ -3,7 +3,8 @@ import type { FormEvent, ReactNode } from 'react'
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { AVATARS, LocalAccounts, passwordProblem, useAuth, usernameProblem } from '../auth'
+import { AGES, AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, LocalAccounts, ageProblem, consentProblem, emailProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
+import type { SignUpDetails } from '../auth'
 
 // ======================================================================
 // The front door: log in, make a new account, or play as a guest.
@@ -62,6 +63,15 @@ export default function Welcome() {
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [avatar, setAvatar] = useState(AVATARS[0])
+  const [email, setEmail] = useState('')
+  const [age, setAge] = useState(0)
+  const [consent, setConsent] = useState(false)
+  const [grade, setGrade] = useState('')
+  const [experience, setExperience] = useState<SignUpDetails['experience']>('')
+  const [language, setLanguage] = useState(LANGUAGES[0])
+  const [country, setCountry] = useState('')
+  const [school, setSchool] = useState('')
+  const [trainer, setTrainer] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const { login, register, playAsGuest } = useAuth()
@@ -85,14 +95,20 @@ export default function Welcome() {
 
   const nameIssue = usernameProblem(username.trim())
   const pwIssue = passwordProblem(password)
+  const emailIssue = emailProblem(email.trim())
+  const ageIssue = ageProblem(age)
+  const consentIssue = consentProblem(consent)
   const same = password.length > 0 && password === repeat
   const submitRegister = async (e: FormEvent) => {
     e.preventDefault()
     if (nameIssue) return setError(nameIssue)
+    if (ageIssue) return setError(ageIssue)
+    if (emailIssue) return setError(emailIssue)
     if (pwIssue) return setError(pwIssue)
     if (!same) return setError('The two passwords are not the same. Type them again carefully.')
+    if (consentIssue) return setError(consentIssue)
     setBusy(true)
-    const err = await register(username, avatar, password)
+    const err = await register(username, avatar, password, { email, age, consent, grade, experience, language, country, school, trainer })
     setBusy(false)
     setError(err)
   }
@@ -213,6 +229,31 @@ export default function Welcome() {
                 </div>
               </div>
 
+              <Field label="How old are you?">
+                <select value={age} onChange={(e) => setAge(Number(e.target.value))} className={inputClass}>
+                  <option value={0} disabled>
+                    Pick your age
+                  </option>
+                  {AGES.map((a) => (
+                    <option key={a} value={a}>
+                      {a === AGES[AGES.length - 1] ? `${a} or older` : `${a} years`}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Email for your weekly report (ask a grown-up)">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. parent@example.com"
+                  autoComplete="email"
+                  maxLength={80}
+                  className={inputClass}
+                />
+              </Field>
+
               <Field label="Make a password">
                 <PasswordInput value={password} onChange={setPassword} placeholder="at least 6 characters" autoComplete="new-password" />
               </Field>
@@ -220,10 +261,75 @@ export default function Welcome() {
                 <PasswordInput value={repeat} onChange={setRepeat} placeholder="the same password" autoComplete="new-password" />
               </Field>
 
+              <div className="space-y-3 rounded-2xl border-4 border-dashed border-sky-200 p-3">
+                <p className="text-sm font-extrabold text-slate-600">
+                  More about you <span className="font-bold text-slate-400">(you can skip these)</span>
+                </p>
+                <div>
+                  <p className="mb-1 text-sm font-extrabold text-slate-600">Have you made circuits before?</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {EXPERIENCE.map((x) => (
+                      <button
+                        type="button"
+                        key={x.id}
+                        onClick={() => setExperience(experience === x.id ? '' : x.id)}
+                        className={`rounded-2xl border-4 py-2 font-extrabold transition ${
+                          experience === x.id ? 'border-sky-400 bg-sky-100 text-sky-800' : 'border-sky-100 bg-white text-slate-600 hover:border-sky-200'
+                        }`}
+                      >
+                        {x.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Your class">
+                    <select value={grade} onChange={(e) => setGrade(e.target.value)} className={inputClass}>
+                      <option value="">Skip</option>
+                      {GRADES.map((g) => (
+                        <option key={g}>{g}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Country">
+                    <select value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass}>
+                      <option value="">Skip</option>
+                      {COUNTRIES.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <Field label="Language for the weekly email">
+                  <select value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass}>
+                    {LANGUAGES.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="School name">
+                  <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
+                </Field>
+                <Field label="Trainer or teacher's name">
+                  <input value={trainer} onChange={(e) => setTrainer(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
+                </Field>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-4 border-amber-200 bg-amber-50 p-3">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-green-500" />
+                <span className="text-sm font-bold text-amber-900">
+                  <span className="font-extrabold">For a grown-up:</span> I am this child’s parent or guardian. I agree they can make an account, and I am happy to get a
+                  weekly progress email at the address above. (You can stop the emails at any time.)
+                </span>
+              </label>
+
               <ul className="space-y-0.5 rounded-2xl bg-slate-50 px-4 py-2">
                 <Rule ok={!nameIssue}>Name: 3 to 16 letters or numbers, no spaces</Rule>
+                <Rule ok={!ageIssue}>Age picked</Rule>
+                <Rule ok={!emailIssue}>Email looks like name@example.com</Rule>
                 <Rule ok={!pwIssue}>Password: 6 characters or more</Rule>
                 <Rule ok={same}>Both passwords match</Rule>
+                <Rule ok={!consentIssue}>A grown-up ticked the box</Rule>
               </ul>
 
               {error && <p className="rounded-2xl bg-rose-100 px-4 py-2 font-bold text-rose-700">🙈 {error}</p>}

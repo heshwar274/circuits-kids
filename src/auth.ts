@@ -12,7 +12,32 @@ import { setCodeLookup } from './progress'
 export type Player = { id: string; username: string; avatar: string }
 export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[] } // libraries: installed in the player's space
 
-type StoredAccount = Player & { salt: string; hash: string; createdAt: number }
+// details asked at sign-up: the email gets the weekly progress report
+// (consent: a grown-up agreed to the account and the emails; empty text = skipped)
+export type SignUpDetails = {
+  email: string
+  age: number
+  consent: boolean
+  grade: string // school class, '' = skipped
+  experience: '' | 'never' | 'little' | 'yes' // done circuits before?
+  language: string // the weekly email's language
+  country: string
+  school: string // optional
+  trainer: string // optional: the trainer or teacher's name
+}
+type StoredAccount = Player & Partial<SignUpDetails> & { salt: string; hash: string; createdAt: number; consentAt?: number }
+
+export const GRADES = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'Not in school']
+export const EXPERIENCE = [
+  { id: 'never', label: '🌱 Never' },
+  { id: 'little', label: '🔋 A little' },
+  { id: 'yes', label: '⚡ Yes!' },
+] as const
+export const LANGUAGES = ['English', 'हिन्दी Hindi', 'తెలుగు Telugu', 'தமிழ் Tamil', 'ಕನ್ನಡ Kannada', 'മലയാളം Malayalam', 'मराठी Marathi', 'বাংলা Bengali']
+export const COUNTRIES = ['India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates', 'Singapore', 'Other']
+
+// the ages a player can pick (17 means "17 or older")
+export const AGES = Array.from({ length: 13 }, (_, i) => i + 5)
 
 export const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐲', '🤖', '👾', '🚀', '⚡', '🦉', '🐬', '🐝', '🌈']
 
@@ -27,6 +52,17 @@ export function usernameProblem(name: string): string | null {
   if (name.length > 16) return 'Your name can have at most 16 letters.'
   if (!/^[A-Za-z0-9_]+$/.test(name)) return 'Use only letters, numbers and _ (no spaces).'
   return null
+}
+export function emailProblem(email: string): string | null {
+  if (!email) return 'Type an email, so we can send your weekly report.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'That email does not look right. It should look like name@example.com'
+  return null
+}
+export function ageProblem(age: number): string | null {
+  return AGES.includes(age) ? null : 'Pick your age.'
+}
+export function consentProblem(consent: boolean): string | null {
+  return consent ? null : 'Ask a grown-up to read and tick the box that says they agree.'
 }
 export function passwordProblem(pw: string): string | null {
   if (pw.length < 6) return 'Your password needs at least 6 characters.'
@@ -74,14 +110,14 @@ export const LocalAccounts = {
   players(): Player[] {
     return read<StoredAccount[]>(ACCOUNTS_KEY, []).map(toPlayer)
   },
-  async register(username: string, avatar: string, password: string): Promise<Result> {
-    const problem = usernameProblem(username) ?? passwordProblem(password)
+  async register(username: string, avatar: string, password: string, details: SignUpDetails): Promise<Result> {
+    const problem = usernameProblem(username) ?? emailProblem(details.email) ?? ageProblem(details.age) ?? consentProblem(details.consent) ?? passwordProblem(password)
     if (problem) return { ok: false, error: problem }
     const accounts = read<StoredAccount[]>(ACCOUNTS_KEY, [])
     if (accounts.some((a) => a.username.toLowerCase() === username.toLowerCase()))
       return { ok: false, error: `Someone is already called ${username}. Try another name!` }
     const salt = randomId()
-    const account: StoredAccount = { id: randomId(), username, avatar, salt, hash: await hashPassword(password, salt), createdAt: Date.now() }
+    const account: StoredAccount = { id: randomId(), username, avatar, ...details, consentAt: Date.now(), salt, hash: await hashPassword(password, salt), createdAt: Date.now() }
     write(ACCOUNTS_KEY, [...accounts, account])
     return { ok: true, player: toPlayer(account) }
   },
@@ -106,7 +142,7 @@ export const LocalAccounts = {
 type AuthState = {
   status: 'out' | 'in' | 'guest'
   player: Player | null
-  register: (username: string, avatar: string, password: string) => Promise<string | null> // null = it worked
+  register: (username: string, avatar: string, password: string, details: SignUpDetails) => Promise<string | null> // null = it worked
   login: (username: string, password: string) => Promise<string | null>
   playAsGuest: () => void
   logout: () => void
@@ -129,8 +165,14 @@ function startSession(player: Player | null) {
 export const useAuth = create<AuthState>((set) => ({
   status: restored ? 'in' : 'out',
   player: restored,
-  register: async (username, avatar, password) => {
-    const res = await LocalAccounts.register(username.trim(), avatar, password)
+  register: async (username, avatar, password, details) => {
+    const tidy = (t: string) => t.trim().replace(/\s+/g, ' ').slice(0, 60)
+    const res = await LocalAccounts.register(username.trim(), avatar, password, {
+      ...details,
+      email: details.email.trim().toLowerCase(),
+      school: tidy(details.school),
+      trainer: tidy(details.trainer),
+    })
     if (!res.ok) return res.error
     write(SESSION_KEY, res.player.id)
     startSession(res.player)
