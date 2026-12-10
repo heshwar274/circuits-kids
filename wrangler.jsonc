@@ -1,0 +1,9 @@
+// Cloudflare hosting settings: serves the built website from the dist folder.
+{
+  "name": "circuits-kids",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
