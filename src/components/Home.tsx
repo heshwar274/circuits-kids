@@ -6,6 +6,7 @@ import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
 import { useState } from 'react'
+import { useAuth } from '../auth'
 
 type HomeProps = {
   completed: string[]
@@ -20,6 +21,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
   const doneCount = PATH.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
+  const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 
   return (
     <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
@@ -49,6 +51,12 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
         )}
       </div>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
+        {school?.logo && (
+          <div className="mb-3 flex items-center gap-3 rounded-2xl border-4 border-white bg-white/80 py-2 pl-2 pr-5 shadow">
+            <img src={school.logo} alt={`${school.school} logo`} className="h-14 w-14 rounded-xl bg-white object-contain sm:h-16 sm:w-16" />
+            <span className="text-lg font-extrabold text-slate-700 sm:text-xl">{school.school}</span>
+          </div>
+        )}
         <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
 
         <div className="mt-6 flex items-end gap-2">

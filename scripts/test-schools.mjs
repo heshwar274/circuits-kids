@@ -117,5 +117,20 @@ check(owned.status === 200 && owned.data.code, 'owner adds a teacher to school A
 const leave = await kid2('POST', 'account/class', { code: '' })
 check(leave.status === 200 && leave.data.account.class === null, 'student leaves the class')
 
+// 11) school logos: owner adds one, the student sees it, the school changes it
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+const lg = await admin('POST', 'school-logo', { id: sa.id, logo: PNG })
+check(lg.status === 200 && lg.data.logo?.startsWith('/api/logo/'), 'owner adds a school logo')
+const me1 = await kid('GET', 'me')
+check(me1.data.account.class?.logo === lg.data.logo, "student's account has the school logo")
+const img = await fetch(U.replace(/api\/$/, '') + lg.data.logo)
+check(img.status === 200 && img.headers.get('content-type') === 'image/png' && (await img.arrayBuffer()).byteLength > 50, 'the logo picture is served')
+const lg2 = await schoolA('POST', 'school/logo', { logo: PNG })
+check(lg2.status === 200 && lg2.data.logo !== lg.data.logo, 'school changes its logo (new address, so phones update)')
+const badLogo = await schoolA('POST', 'school/logo', { logo: 'data:text/html;base64,PHNjcmlwdD4=' })
+check(badLogo.status === 400, 'a non-picture "logo" is refused')
+const noLogo = await schoolB('POST', 'school/logo', { logo: null })
+check(noLogo.status === 200 && noLogo.data.logo === null, 'school B removes its logo')
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

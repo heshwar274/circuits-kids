@@ -43,18 +43,53 @@ async function makeClass(env: Env, teacherId: string, name: string): Promise<str
   throw new Problem('Could not make a class code. Try again.', 500)
 }
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string }
+// logo: the address of the school's logo picture, or null
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null }
+
+const logoUrl = (schoolId: string, version: number) => `/api/logo/${schoolId}?v=${version}`
 
 // a working class (teacher and school switched on), for a student
 export async function findClass(env: Env, code: string): Promise<ClassInfo | null> {
   if (!code) return null
-  return env.DB.prepare(
-    `SELECT c.code, c.name, s.name AS school, t.name AS teacher
+  const row = await env.DB.prepare(
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo
      FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
      WHERE c.code = ? AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`,
   )
     .bind(code)
-    .first<ClassInfo>()
+    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number }>()
+  if (!row) return null
+  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null }
+}
+
+// ---------- school logos (kept small in the database, sent with a long cache) ----------
+
+const MAX_LOGO = 200_000 // characters of the data: URL (the app shrinks pictures to ~256 px first)
+
+function cleanLogo(v: unknown): string | null {
+  if (v === null || v === '') return null
+  const s = String(v ?? '')
+  if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) throw new Problem('That picture did not work. Use a PNG or JPG logo.')
+  if (s.length > MAX_LOGO) throw new Problem('That logo is too big. Try a smaller picture.')
+  return s
+}
+
+async function saveLogo(env: Env, schoolId: string, raw: unknown) {
+  const logo = cleanLogo(raw)
+  const res = await env.DB.prepare('UPDATE schools SET logo = ?, logo_version = logo_version + 1 WHERE id = ?').bind(logo, schoolId).run()
+  if (!res.meta.changes) throw new Problem('No such school.', 404)
+  const row = await env.DB.prepare('SELECT logo_version FROM schools WHERE id = ?').bind(schoolId).first<{ logo_version: number }>()
+  return { logo: logo ? logoUrl(schoolId, row?.logo_version ?? 0) : null }
+}
+
+// GET /api/logo/<school id>?v=<version>
+export async function serveLogo(env: Env, schoolId: string): Promise<Response> {
+  const row = await env.DB.prepare('SELECT logo FROM schools WHERE id = ?').bind(schoolId).first<{ logo: string | null }>()
+  const m = row?.logo?.match(/^data:(image\/[a-z]+);base64,(.+)$/)
+  if (!m) return new Response('no logo', { status: 404 })
+  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))
+  // the address changes with every new logo (?v=), so browsers may keep it for a year
+  return new Response(bytes, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=31536000, immutable' } })
 }
 
 // for a student's screen: is the code right? (counted, so codes cannot be guessed one by one)
@@ -365,23 +400,30 @@ async function schoolDashboard(req: Request, env: Env): Promise<Response> {
   )
     .bind(Date.now() - 7 * DAY, s.id)
     .all()
-  return json({ school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code }, ...lists, students, now: Date.now() })
+  const logo = await env.DB.prepare('SELECT logo_version, logo IS NOT NULL AS has_logo FROM schools WHERE id = ?').bind(s.id).first<{ logo_version: number; has_logo: number }>()
+  return json({
+    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
+    ...lists,
+    students,
+    now: Date.now(),
+  })
 }
 
 // owner only: make, list and look after school accounts
 async function ownerSchools(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at,
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.logo_version, s.logo IS NOT NULL AS has_logo,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
        (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
      FROM schools s ORDER BY s.created_at DESC`,
-  ).all()
-  return json({ schools: results })
+  ).all<Record<string, unknown> & { id: string; logo_version: number; has_logo: number }>()
+  return json({ schools: results.map(({ has_logo, logo_version, ...s }) => ({ ...s, logo: has_logo ? logoUrl(s.id, logo_version) : null })) })
 }
 
 async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
-  const b = await readBody<{ name: string; contactName: string; email: string }>(req)
+  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string }>(req)
+  const logo = b.logo ? cleanLogo(b.logo) : null
   const name = str(b.name, 80)
   const contact = str(b.contactName, 60)
   const email = str(b.email, 80).toLowerCase()
@@ -391,9 +433,10 @@ async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
   for (let i = 0; i < 5; i++) {
     const joinCode = newCode()
     const res = await env.DB.prepare(
-      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)`,
     )
-      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now())
+      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo)
       .run()
     if (res.meta.changes) return json({ email, password, joinCode })
   }
@@ -461,6 +504,7 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/school/logout': logoutRoute('school'),
   'POST /api/school/password': passwordRoute('school'),
   'GET /api/school/me': schoolDashboard,
+  'POST /api/school/logo': async (req, env) => json(await saveLogo(env, (await current<SchoolRow>(req, env, 'school')).id, (await readBody<{ logo: string | null }>(req)).logo)),
   ...manageRoutes('/api/school', schoolScope),
 }
 
@@ -472,5 +516,9 @@ export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/admin/school-code': ownerSchoolCode,
   'POST /api/admin/school-on': ownerSchoolOn,
   'POST /api/admin/school-delete': ownerDeleteSchool,
+  'POST /api/admin/school-logo': async (req, env) => {
+    const b = await readBody<{ id: string; logo: string | null }>(req)
+    return json(await saveLogo(env, String(b.id), b.logo))
+  },
   ...manageRoutes('/api/admin', async () => ({ schoolId: null })),
 }

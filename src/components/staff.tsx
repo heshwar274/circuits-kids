@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import type { Answer, Approved, ManageApi, StaffClass, StaffTeacher, Student } from '../cloud'
 import { ageLabel } from '../rules'
 import { DAY, teacherWelcome, when } from '../staffText'
+import { shrinkLogo } from '../logo'
 
 // ======================================================================
 // Pieces shared by the grown-up pages: /teacher, /school and /admin.
@@ -425,6 +426,42 @@ export function TeacherManager({
           {!others.length && <p className="text-sm font-semibold text-slate-500">No teachers yet.</p>}
         </div>
       </Card>
+    </div>
+  )
+}
+
+// ---------- school logo: show, upload (shrunk on this device), remove ----------
+
+export function LogoPicker({ logo, onSave, small }: { logo: string | null; onSave: (data: string | null) => Promise<string | null>; small?: boolean }) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const box = small ? 'h-12 w-12' : 'h-20 w-20'
+  const pick = async (file: File | undefined) => {
+    if (!file) return
+    setBusy(true)
+    setError(null)
+    try {
+      setError(await onSave(await shrinkLogo(file)))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className={`flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200`}>
+        {logo ? <img src={logo} alt="School logo" className="h-full w-full object-contain" /> : <span className="text-2xl opacity-40">🏫</span>}
+      </span>
+      <label className={`${btnSoft} cursor-pointer`}>
+        {busy ? 'Uploading…' : logo ? '🖼️ Change logo' : '🖼️ Add logo'}
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+      </label>
+      {logo && !small && (
+        <button onClick={async () => confirm('Remove the logo?') && setError(await onSave(null))} className={btnSoft}>
+          Remove
+        </button>
+      )}
+      {error && <span className="text-sm font-bold text-rose-700">{error}</span>}
     </div>
   )
 }

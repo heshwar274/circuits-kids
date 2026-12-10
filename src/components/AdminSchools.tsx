@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { OwnerSchools, adminManage } from '../cloud'
 import type { SchoolRow, StaffClass, StaffTeacher } from '../cloud'
-import { Card, CopyButton, Message, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import { Card, CopyButton, LogoPicker, Message, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import { shrinkLogo } from '../logo'
 import { when } from '../staffText'
 
 // ======================================================================
@@ -18,6 +19,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [error, setError] = useState<string | null>(null)
   const [passOn, setPassOn] = useState<string | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '' })
+  const [newLogo, setNewLogo] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
 
   const load = useCallback(async () => {
@@ -72,9 +74,10 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            void act(OwnerSchools.add(adminKey, form), (a: { email: string; password: string; joinCode: string }) => {
+            void act(OwnerSchools.add(adminKey, { ...form, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
               setPassOn(schoolWelcome({ ...a, name: form.name }))
               setForm({ name: '', contactName: '', email: '' })
+              setNewLogo(null)
             })
           }}
           className="mb-4 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4"
@@ -83,11 +86,39 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           <input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="contact person" className={input} />
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="school login email" className={input} />
           <button className={btnMain}>➕ Make school account</button>
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-600 sm:col-span-4">
+            {newLogo ? <img src={newLogo} alt="" className="h-10 w-10 rounded-lg bg-white object-contain ring-1 ring-slate-200" /> : '🖼️'}
+            {newLogo ? 'Logo ready (tap to change)' : 'School logo (optional, can be added later)'}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                if (!f) return
+                try {
+                  setNewLogo(await shrinkLogo(f))
+                } catch (err) {
+                  setError((err as Error).message)
+                }
+              }}
+            />
+          </label>
         </form>
 
         <div className="space-y-2">
           {schools.map((s) => (
             <div key={s.id} className={`flex flex-wrap items-center gap-2 rounded-xl p-3 ring-1 ${s.status === 'off' ? 'bg-slate-50 opacity-70 ring-slate-200' : 'ring-slate-200'}`}>
+              <LogoPicker
+                small
+                logo={s.logo}
+                onSave={async (logo) => {
+                  const res = await OwnerSchools.setLogo(adminKey, s.id, logo)
+                  if (!res.ok) return res.error
+                  void load()
+                  return null
+                }}
+              />
               <div className="mr-auto">
                 <p className="font-extrabold text-slate-800">
                   {s.name} {s.status === 'off' && <span className="text-sm text-rose-600">(switched off)</span>}

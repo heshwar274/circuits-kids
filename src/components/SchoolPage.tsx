@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SchoolApi, schoolManage } from '../cloud'
 import type { SchoolHome } from '../cloud'
-import { Card, ChangePassword, Code, CopyButton, LoginBox, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
+import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
 
 // ======================================================================
 // 🏫 /school: the school's own account (made by the owner).
@@ -92,6 +92,19 @@ export default function SchoolPage() {
         <p className="mt-2 text-sm font-semibold text-slate-500">
           Teachers type this code when they ask for an account. Their request then waits below for you to approve. Do not give it to students: students use their class code.
         </p>
+      </Card>
+
+      <Card title="🖼️ School logo">
+        <LogoPicker
+          logo={school.logo}
+          onSave={async (logo) => {
+            const res = await SchoolApi.setLogo(logo)
+            if (!res.ok) return res.error
+            void load()
+            return null
+          }}
+        />
+        <p className="mt-2 text-sm font-semibold text-slate-500">Your students see this logo on their Home screen (after they join a class with its code).</p>
       </Card>
 
       <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} />

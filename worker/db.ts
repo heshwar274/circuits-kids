@@ -66,7 +66,9 @@ const SCHEMA = [
     password TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active',
     created_at INTEGER NOT NULL,
-    last_seen_at INTEGER
+    last_seen_at INTEGER,
+    logo TEXT,
+    logo_version INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS school_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -112,7 +114,11 @@ const SCHEMA = [
 ]
 
 // columns added after a table was first made (ALTER fails harmlessly when the column is already there)
-const LATER_COLUMNS = ['ALTER TABLE players ADD COLUMN class_code TEXT']
+const LATER_COLUMNS = [
+  'ALTER TABLE players ADD COLUMN class_code TEXT',
+  'ALTER TABLE schools ADD COLUMN logo TEXT',
+  'ALTER TABLE schools ADD COLUMN logo_version INTEGER NOT NULL DEFAULT 0',
+]
 
 let ready: Promise<void> | null = null
 

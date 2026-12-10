@@ -5,7 +5,7 @@
 
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null }
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null }
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
@@ -138,7 +138,7 @@ export type StaffTeacher = {
 }
 export type TeacherHome = { teacher: { name: string; email: string; school: string }; classes: StaffClass[]; students: Student[]; now: number }
 export type SchoolHome = {
-  school: { name: string; contactName: string; email: string; joinCode: string }
+  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null }
   teachers: StaffTeacher[]
   classes: StaffClass[]
   students: Student[]
@@ -153,6 +153,7 @@ export type SchoolRow = {
   status: 'active' | 'off'
   created_at: number
   last_seen_at: number | null
+  logo: string | null
   teachers: number
   waiting: number
   students: number
@@ -175,6 +176,7 @@ export const SchoolApi = {
   logout: () => call<{ ok: true }>('POST', 'school/logout', {}),
   me: () => call<SchoolHome>('GET', 'school/me'),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'school/password', { old, password }),
+  setLogo: (logo: string | null) => call<{ logo: string | null }>('POST', 'school/logo', { logo }),
 }
 
 // approving and looking after teachers: the same actions for a school (its cookie) and the owner (admin key)
@@ -206,7 +208,8 @@ export const adminManage = (key: string) => manageApi((path, body) => adminCall(
 export const OwnerSchools = {
   list: (key: string) => adminCall<{ schools: SchoolRow[] }>(key, 'GET', 'schools'),
   teachers: (key: string) => adminCall<{ teachers: StaffTeacher[]; classes: StaffClass[] }>(key, 'GET', 'teachers'),
-  add: (key: string, b: { name: string; contactName: string; email: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
+  setLogo: (key: string, id: string, logo: string | null) => adminCall<{ logo: string | null }>(key, 'POST', 'school-logo', { id, logo }),
+  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
   newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
   newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),

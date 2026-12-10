@@ -12,7 +12,7 @@ import type { Env } from './env'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
-import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, findClass, tidyCode } from './teachers'
+import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, findClass, serveLogo, tidyCode } from './teachers'
 import type { ClassInfo } from './teachers'
 
 const COOKIE = 'ck_session'
@@ -429,6 +429,11 @@ export default {
     const origin = req.headers.get('Origin')
     if (req.method !== 'GET' && origin && origin !== url.origin && url.pathname !== '/api/unsubscribe') return json({ error: 'Not allowed.' }, 403)
 
+    const logo = req.method === 'GET' && url.pathname.match(/^\/api\/logo\/([a-f0-9]{1,40})$/)
+    if (logo) {
+      await ensureSchema(env.DB)
+      return serveLogo(env, logo[1])
+    }
     const route = ROUTES[`${req.method} ${url.pathname}`]
     if (!route) return json({ error: 'Not found.' }, 404)
     try {

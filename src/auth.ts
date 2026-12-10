@@ -17,6 +17,7 @@ export * from './rules'
 export type { Account } from './cloud'
 
 const SESSION_KEY = 'ck-cloud-session' // the logged-in player (so a page refresh keeps them in)
+const ACCOUNT_KEY = 'ck-cloud-account' // their email choice + class (so the school logo shows at once)
 const KNOWN_KEY = 'ck-known-players' // players who logged in on this device ("Tap your picture")
 const cacheKey = (id: string) => `ck-cloud-progress-${id}`
 const dirtyKey = (id: string) => `ck-cloud-unsent-${id}` // progress not sent to the cloud yet
@@ -186,6 +187,7 @@ export const useAuth = create<AuthState>((set, get) => {
     write(cacheKey(s.player.id), progress)
     remember(s.player)
     fillBoard(progress, true)
+    write(ACCOUNT_KEY, s.account)
     set({ status: 'in', player: s.player, account: s.account, syncing: 'saved' })
     if (unsent) scheduleSave(0)
   }
@@ -193,7 +195,7 @@ export const useAuth = create<AuthState>((set, get) => {
   return {
     status: restored ? 'in' : 'out',
     player: restored,
-    account: null,
+    account: restored ? read<Account | null>(ACCOUNT_KEY, null) : null,
     syncing: restored && read<boolean>(dirtyKey(restored.id), false) ? 'waiting' : 'saved',
 
     register: async (username, avatar, password, details) => {
@@ -247,7 +249,10 @@ export const useAuth = create<AuthState>((set, get) => {
       signOutHere()
     },
 
-    setAccount: (account) => set({ account }),
+    setAccount: (account) => {
+      write(ACCOUNT_KEY, account)
+      set({ account })
+    },
 
     // the account is gone from the cloud: forget it on this device too
     accountDeleted: () => {
@@ -266,6 +271,7 @@ export const useAuth = create<AuthState>((set, get) => {
 function signOutHere() {
   clearTimeout(saveTimer)
   forget(SESSION_KEY)
+  forget(ACCOUNT_KEY)
   progress = empty()
   useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved' })
   fillBoard(progress, true)
@@ -361,6 +367,7 @@ if (restored) {
       remember(res.data.player)
       write(SESSION_KEY, res.data.player)
       fillBoard(progress, false)
+      write(ACCOUNT_KEY, res.data.account)
       useAuth.setState({ player: res.data.player, account: res.data.account })
       if (unsent) scheduleSave(0)
     } else if (res.status === 401) {
