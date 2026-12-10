@@ -1,37 +1,37 @@
 # Circuit Kids: what to do next
 
-_Saved on 10 December 2026. Pick up from here._
+_Saved on 11 December 2026. Pick up from here._
 
 ---
 
-## ⭐ Latest (10 December 2026): the website is LIVE
+## ⭐ Latest (11 December 2026): cloud accounts + schools are LIVE
 
 **https://circuits-kids.heshwarece.workers.dev**: Cloudflare (Workers), connected to github.com/heshwar274/circuits-kids.
-Every push to `master` updates it in 1–2 minutes. 3D parts + phone website are committed and work on a real phone.
-Own domain: buy later on Cloudflare → project **Settings → Domains & Routes → Custom domain** (keep the project name `circuits-kids`).
-
-### ☁️ Cloud accounts + 🏫 schools: BUILT, waiting to go live
-Commits `5c2c98f` (accounts) and the schools commit after it. Tested on this computer (`npm run test:schools`: 25 checks).
-**To go live** (once): `! npx wrangler login` → Claude creates the D1 database and puts its id in `wrangler.jsonc`
-→ `! npx wrangler secret put ADMIN_PASSWORD` (you choose it) → Claude sets `APP_SECRET` → push.
+Every push to `master` updates it in 1–2 minutes. Live commits up to `70461a6`.
+Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSWORD`, `APP_SECRET` (both Type **Secret**).
 
 | Who | Page | Can do |
 |---|---|---|
-| Owner (you) | `/admin` | all players · make school accounts (password + school code) · approve/manage any teacher |
+| Owner (you) | `/admin` | all players · make school accounts (password + school code + logo) · approve/manage any teacher |
 | School | `/school` | share the school code with teachers · approve teacher requests · new passwords · add classes · switch teachers off · see all its students |
 | Teacher | `/teacher` | ask for an account with the school code · see own classes + codes · see own students' progress |
-| Student | sign-up / ⚙️ My account | type a class code (optional), join later, leave |
+| Student | sign-up / ⚙️ My account | type a class code (optional), join later, leave · school logo on Home |
 
-Nobody but the owner sees parents' emails. Wrong codes / passwords are rate-limited.
-Emails (forgot password, weekly report) switch on with a domain + Resend key (`RESEND_API_KEY`, `MAIL_FROM` secrets).
-Still to add later: teacher weekly class summary email; privacy page contact email (`src/components/Privacy.tsx`).
+"Done" messages (school/teacher passwords, codes) have **📧 Send with Gmail** / **✉️ Email app** buttons: they open a ready email from your own email; you press Send.
 
-### After that
-1. 📲 **Installable app (PWA)**: "Add to Home screen" icon, opens full screen, works offline.
-2. ⚡ Faster first load: split the 970 kB code file.
-3. Split `src/Playground.tsx` (now ~2,800 lines) into smaller files.
-4. Chapter 3 keywords 9–12.
-5. Real board, Phase 1 (Chrome/Edge on a computer only, not phones).
+### Lessons from going live
+- `npx wrangler login` can't reach this PC's localhost → use `npx wrangler login --device`.
+- `! npx wrangler secret put …` in the Claude chat saves an **empty** value. Add secrets in the Cloudflare dashboard: Workers & Pages → circuits-kids → Settings → Variables and Secrets → + Add → **Type: Secret** (a Text variable gets deleted on deploy; `keep_vars: true` now guards against that).
+
+### Next plan (agreed order)
+1. **You:** test the whole flow on the live site (/admin → test school → /teacher request → /school approve → kid signs up with class code → logo on Home → kid shows for teacher), on Android and an iPhone. Ask your friend to log in once so the old account moves to the cloud.
+2. **Stay logged in on iPhones**: Safari wipes site data after 7 days unused → on open, ask the server "still logged in?" and continue automatically. ← **start here next session**
+3. 📲 **Installable app (PWA)**: "Add to Home screen" icon, opens full screen, works with weak internet.
+4. ⚡ Faster first load: split the 970 kB code file.
+5. 🌐 **Own domain + emails** when bought: see `my_learn.doc` section 16 (domain → custom domain → SITE_URL/redirect/title → hello@ forwarding → Resend + `RESEND_API_KEY`/`MAIL_FROM` secrets → SSL Full strict). Then the teacher weekly class summary email, and the privacy page contact email (`src/components/Privacy.tsx`).
+6. Chapter 3 keywords 9–12.
+7. Split `src/Playground.tsx` (~2,800 lines) into smaller files.
+8. Real board, Phase 1 (Chrome/Edge on a computer only, not phones).
 
 ---
 
