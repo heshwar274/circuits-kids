@@ -17,6 +17,8 @@
       "database_id": "35ace5f0-0213-4e57-a2cc-0ba689dd1a17"
     }
   ],
+  // keep variables added in the Cloudflare dashboard when we push (otherwise each deploy removes them)
+  "keep_vars": true,
   "vars": {
     "SITE_URL": "https://circuits-kids.heshwarece.workers.dev"
   },
