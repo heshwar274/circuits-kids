@@ -4,6 +4,8 @@ import { useScreenTheme } from '../theme'
 import { PATH } from '../path'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
+import MyAccount from './MyAccount'
+import { useState } from 'react'
 
 type HomeProps = {
   completed: string[]
@@ -17,6 +19,7 @@ type HomeProps = {
 export default function Home({ completed, player, onClasses, onFreeBuild, onLogout }: HomeProps) {
   const doneCount = PATH.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
+  const [account, setAccount] = useState(false)
 
   return (
     <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
@@ -29,6 +32,9 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-100 text-2xl">{player.avatar}</span>
               <span className="font-extrabold text-slate-700">{player.username}</span>
             </span>
+            <button onClick={() => setAccount(true)} title="My account" aria-label="My account" className="rounded-full bg-white px-3 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
+              ⚙️
+            </button>
             <button onClick={onLogout} className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
               🚪 Log out
             </button>
@@ -78,7 +84,11 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
         <div className="mt-8 w-full">
           <BadgeShelf completed={completed} />
         </div>
+        <a href="/privacy" target="_blank" rel="noreferrer" className="mt-6 text-xs font-extrabold text-slate-500 underline">
+          🛡️ Privacy
+        </a>
       </div>
+      {account && <MyAccount onClose={() => setAccount(false)} />}
     </div>
   )
 }

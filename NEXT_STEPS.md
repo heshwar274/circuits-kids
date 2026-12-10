@@ -1,49 +1,45 @@
 # Circuit Kids: what to do next
 
-_Saved on 6 December 2026. Pick up from here._
+_Saved on 10 December 2026. Pick up from here._
 
 ---
 
-## ⭐ Latest (10 December 2026): start here tomorrow
+## ⭐ Latest (10 December 2026): the website is LIVE
 
-### Built, NOT committed yet (waiting for your check)
-| What | Where |
-|---|---|
-| 🧊 **3D look for every part**: light from the top-left, shine, thick edges, metal legs, socket dots, shadows, round wires | `src/components/shade3d.tsx` + all part drawings |
-| 📱 **Phone website (all 9 fixes)**: Code panel slides up on phones · pinch / ➕ ➖ 🔍 zoom · short top bar with ⚙️ · steps as a full-width card · part settings at the bottom · 🧰 tools button · swipe shelf · badge row · no overlaps | `src/useBoardView.ts`, `src/useScreen.ts`, `src/Playground.tsx` and a few screens |
+**https://circuits-kids.heshwarece.workers.dev**: Cloudflare (Workers), connected to github.com/heshwar274/circuits-kids.
+Every push to `master` updates it in 1–2 minutes. 3D parts + phone website are committed and work on a real phone.
+Own domain: buy later on Cloudflare → project **Settings → Domains & Routes → Custom domain** (keep the project name `circuits-kids`).
 
-Decided: **no 3D worlds** (parts only). Phone plan: **phone website now → installable app (PWA) next → app stores maybe later.**
+### Next task: ☁️ Cloud accounts (plan, waiting for your OK)
+Today an account lives only in one browser: you can't see sign-ups, and progress doesn't follow the kid to another device.
+Everything stays on Cloudflare (free tier is plenty): the same `circuits-kids` Worker gets a small server part
+(`/api/...`) and a **D1 database**. `src/auth.ts` was built for this swap, so the screens barely change.
 
-### Problem to solve first: the phone can't open the dev site
-On the phone, `http://192.168.1.12:5173` shows **"This site can't provide a secure connection"**. The phone wants **https**, and the dev server only speaks http.
+**Database (D1)**
+- `players`: name (unique, any case), avatar, email, age, consent time, class, experience, language, country, school, trainer, password hash, created / last seen
+- `progress`: one row per player: finished missions, saved code per mission, libraries, badges seen
+- `sessions`: login tokens (kept in a secure cookie, stay logged in ~60 days)
 
-**Fix (needs your OK; Claude was blocked from doing it without it):**
-1. Stop the dev server.
-2. Tell Claude: **"yes, add https"**. Claude will:
-   - install the dev-only tool `@vitejs/plugin-basic-ssl`
-   - add it to `vite.config.ts` with `server: { host: true }`
+**Steps, one at a time, each checked by you before the next**
+| # | What | You'll see |
+|---|---|---|
+| 1 | Server + database: sign up, log in, log out, load / save progress. Passwords scrambled strongly on the server (PBKDF2). Too many wrong passwords → short wait. `npm run dev` runs the server too. | Works on your computer |
+| 2 | App uses the cloud: sign up once, log in on any phone or computer, progress follows. A copy is kept on the device so a short Wi-Fi drop loses nothing. "Who's playing?" lists players who logged in on this device. Guest mode stays. | Pushed live |
+| 3 | Old accounts move over by themselves: logging in with an account that only exists on this device copies it (with its stars and code) to the cloud. | Your friend's account isn't lost |
+| 4 | 🔐 Admin page `/admin` (your secret password): sign-ups, ages, countries, last seen, missions done. | You can see who joined |
+| 5 | 🛡️ Privacy page + "Delete my account" in settings (needed now that kids' emails are stored on a server). | Linked from sign-up |
+| Later | Forgot password + weekly report email (needs an email service). Until then you can reset a password from the admin page. | |
 
-   Or type it yourself: `! npm i -D @vitejs/plugin-basic-ssl`, then ask Claude to edit `vite.config.ts`.
-3. Start again: `npm run dev`
-4. On the phone (same Wi-Fi) open **`https://192.168.1.12:5173`**. The first time it says "Your connection is not private": tap **Advanced → Proceed**. That's normal for a dev computer.
-5. If it then loads forever: Windows Firewall is blocking it. Allow **Node.js** on **Private networks** (Windows asks when the server starts, or Claude can give the steps).
+**What you'll need to do (once, ~5 min, Claude guides):** run `! npx wrangler login` (opens a browser to allow it),
+then Claude creates the database and you pick the admin password.
 
-Your PC's Wi-Fi address was `192.168.1.12` on 10 Dec. If it changes, run `ipconfig` and look for the `192.168.1.x` line.
-
-### Then check on the phone
-- [ ] Pinch zoom, ➕ ➖ 🔍, drag one finger on the empty board to move around
-- [ ] Lay a wire (tap a dot, tap another dot)
-- [ ] A code mission (e.g. 29 "Your first sketch"): 🧩 Code opens the slide-up sheet; 🔌 See the board; ▲ Bigger
-- [ ] Free Build: swipe the shelf rows
-- [ ] Turn the phone sideways
-- [ ] The 3D-looking parts
-- [ ] Tell Claude what to fix → then **commit** the 3D parts and the phone work
+**Change to note:** player names become unique across the whole world, not per device ("Someone is already called Sam").
 
 ### After that
 1. 📲 **Installable app (PWA)**: "Add to Home screen" icon, opens full screen, works offline.
-2. Split `src/Playground.tsx` (now ~2,800 lines) into smaller files.
-3. Chapter 3 keywords 9–12.
-4. Weekly email: cloud backend.
+2. ⚡ Faster first load: split the 970 kB code file.
+3. Split `src/Playground.tsx` (now ~2,800 lines) into smaller files.
+4. Chapter 3 keywords 9–12.
 5. Real board, Phase 1 (Chrome/Edge on a computer only, not phones).
 
 ---

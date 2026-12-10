@@ -2,89 +2,30 @@ import { create } from 'zustand'
 import { useCircuit } from './store'
 import { PATH } from './path'
 import { setCodeLookup } from './progress'
+import { Cloud } from './cloud'
+import type { Account, Session, Upload } from './cloud'
+import type { Player, Progress, SignUpDetails } from './rules'
 
 // ======================================================================
 // Player accounts: register, log in, and keep each player's stars and code.
-// For now everything is kept in this browser (localStorage). The functions are async,
-// so a cloud service (Firebase, Supabase…) can replace LocalAccounts later without touching the pages.
+// Accounts live in the cloud (worker/ + Cloudflare D1), so a player can log in on any phone or computer.
+// A copy of the progress stays on this device: a short internet drop loses nothing, it is sent later.
+// Accounts made before the cloud (kept only in this browser) move to the cloud by themselves at login.
 // ======================================================================
 
-export type Player = { id: string; username: string; avatar: string }
-export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[] } // libraries: installed in the player's space
+export * from './rules'
+export type { Account } from './cloud'
 
-// details asked at sign-up: the email gets the weekly progress report
-// (consent: a grown-up agreed to the account and the emails; empty text = skipped)
-export type SignUpDetails = {
-  email: string
-  age: number
-  consent: boolean
-  grade: string // school class, '' = skipped
-  experience: '' | 'never' | 'little' | 'yes' // done circuits before?
-  language: string // the weekly email's language
-  country: string
-  school: string // optional
-  trainer: string // optional: the trainer or teacher's name
-}
-type StoredAccount = Player & Partial<SignUpDetails> & { salt: string; hash: string; createdAt: number; consentAt?: number }
+const SESSION_KEY = 'ck-cloud-session' // the logged-in player (so a page refresh keeps them in)
+const KNOWN_KEY = 'ck-known-players' // players who logged in on this device ("Tap your picture")
+const cacheKey = (id: string) => `ck-cloud-progress-${id}`
+const dirtyKey = (id: string) => `ck-cloud-unsent-${id}` // progress not sent to the cloud yet
+// before the cloud: accounts and progress kept only in this browser
+const OLD_ACCOUNTS_KEY = 'ck-accounts'
+const oldProgressKey = (id: string) => `ck-progress-${id}`
+const oldBadgesKey = (id: string) => `ck-badges-seen-${id}`
 
-export const GRADES = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'Not in school']
-export const EXPERIENCE = [
-  { id: 'never', label: '🌱 Never' },
-  { id: 'little', label: '🔋 A little' },
-  { id: 'yes', label: '⚡ Yes!' },
-] as const
-export const LANGUAGES = ['English', 'हिन्दी Hindi', 'తెలుగు Telugu', 'தமிழ் Tamil', 'ಕನ್ನಡ Kannada', 'മലയാളം Malayalam', 'मराठी Marathi', 'বাংলা Bengali']
-export const COUNTRIES = ['India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates', 'Singapore', 'Other']
-
-// the ages a player can pick (17 means "17 or older")
-export const AGES = Array.from({ length: 13 }, (_, i) => i + 5)
-
-export const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐲', '🤖', '👾', '🚀', '⚡', '🦉', '🐬', '🐝', '🌈']
-
-const ACCOUNTS_KEY = 'ck-accounts'
-const SESSION_KEY = 'ck-session'
-const progressKey = (id: string) => `ck-progress-${id}`
-
-// ---------- rules, with kind messages ----------
-
-export function usernameProblem(name: string): string | null {
-  if (name.length < 3) return 'Your name needs at least 3 letters.'
-  if (name.length > 16) return 'Your name can have at most 16 letters.'
-  if (!/^[A-Za-z0-9_]+$/.test(name)) return 'Use only letters, numbers and _ (no spaces).'
-  return null
-}
-export function emailProblem(email: string): string | null {
-  if (!email) return 'Type an email, so we can send your weekly report.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'That email does not look right. It should look like name@example.com'
-  return null
-}
-export function ageProblem(age: number): string | null {
-  return AGES.includes(age) ? null : 'Pick your age.'
-}
-export function consentProblem(consent: boolean): string | null {
-  return consent ? null : 'Ask a grown-up to read and tick the box that says they agree.'
-}
-export function passwordProblem(pw: string): string | null {
-  if (pw.length < 6) return 'Your password needs at least 6 characters.'
-  return null
-}
-
-// ---------- scrambling passwords (so they are never stored as plain text) ----------
-
-async function hashPassword(password: string, salt: string): Promise<string> {
-  const data = new TextEncoder().encode(`${salt}:${password}`)
-  if (globalThis.crypto?.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', data)
-    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-  }
-  // (old browsers on plain http have no crypto.subtle: a simple scramble instead)
-  let h = 2166136261
-  data.forEach((b) => (h = Math.imul(h ^ b, 16777619)))
-  return `f${(h >>> 0).toString(16)}`
-}
-const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-
-// ---------- the account storage (local for now) ----------
+// ---------- reading and writing this device's storage ----------
 
 const read = <T,>(key: string, fallback: T): T => {
   try {
@@ -98,40 +39,104 @@ const write = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    // storage full or blocked: nothing we can do
+    // storage full or blocked: the cloud still has it
+  }
+}
+const forget = (key: string) => {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // nothing to do
   }
 }
 
-const toPlayer = (a: StoredAccount): Player => ({ id: a.id, username: a.username, avatar: a.avatar })
-type Result = { ok: true; player: Player } | { ok: false; error: string }
+const empty = (): Progress => ({ completed: [], codes: {}, libraries: [], badgesSeen: [] })
 
-export const LocalAccounts = {
-  // players who have used this computer (for the "Who's playing?" picker)
-  players(): Player[] {
-    return read<StoredAccount[]>(ACCOUNTS_KEY, []).map(toPlayer)
+// join two copies of the same player's progress: no star is lost; `mine` wins for code typed on both
+function joinProgress(theirs: Progress, mine: Progress): Progress {
+  return {
+    completed: [...new Set([...theirs.completed, ...mine.completed])],
+    codes: { ...theirs.codes, ...mine.codes },
+    libraries: mine.libraries ?? theirs.libraries ?? [],
+    badgesSeen: [...new Set([...(theirs.badgesSeen ?? []), ...(mine.badgesSeen ?? [])])],
+  }
+}
+
+const titleOf = (id: string) => PATH.find((p) => p.id === id)?.title ?? id
+
+// ---------- accounts from before the cloud ----------
+
+type OldAccount = Player & Partial<SignUpDetails> & { salt: string; hash: string }
+
+// the old (browser-only) password scramble, to check the password before moving the account
+async function oldHash(password: string, salt: string): Promise<string> {
+  const data = new TextEncoder().encode(`${salt}:${password}`)
+  if (globalThis.crypto?.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', data)
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  let h = 2166136261
+  data.forEach((b) => (h = Math.imul(h ^ b, 16777619)))
+  return `f${(h >>> 0).toString(16)}`
+}
+
+const oldAccounts = () => read<OldAccount[]>(OLD_ACCOUNTS_KEY, [])
+const findOld = (username: string) => oldAccounts().find((a) => a.username.toLowerCase() === username.trim().toLowerCase())
+
+function oldProgressOf(a: OldAccount): Progress {
+  const p = read<Progress>(oldProgressKey(a.id), empty())
+  return { ...p, badgesSeen: [...new Set([...(p.badgesSeen ?? []), ...read<string[]>(oldBadgesKey(a.id), [])])] }
+}
+
+// try to move a browser-only account to the cloud (only when its password is right)
+async function moveOldAccount(a: OldAccount, password: string): Promise<{ session?: Session; error?: string }> {
+  if ((await oldHash(password, a.salt)) !== a.hash) return { error: 'That password is not right. Try again!' }
+  const progress = oldProgressOf(a)
+  const upload: Upload = { progress, titles: Object.fromEntries(progress.completed.map((id) => [id, titleOf(id)])), total: PATH.length }
+  const details: Partial<SignUpDetails> = {
+    email: a.email ?? '',
+    age: a.age,
+    consent: a.consent,
+    grade: a.grade,
+    experience: a.experience,
+    language: a.language,
+    country: a.country,
+    school: a.school,
+    trainer: a.trainer,
+  }
+  const res = await Cloud.register(a.username, a.avatar, password, details, upload)
+  if (!res.ok)
+    return {
+      error:
+        res.code === 'taken'
+          ? `Another player now has the name ${a.username}. Make a new account with a different name. (Your stars from before stay saved on this device.)`
+          : res.error,
+    }
+  // moved: this device does not need its own copy any more
+  write(OLD_ACCOUNTS_KEY, oldAccounts().filter((x) => x.id !== a.id))
+  forget(oldBadgesKey(a.id))
+  // (the old progress copy is kept a little longer, just in case)
+  return { session: res.data }
+}
+
+// ---------- players remembered on this device ----------
+
+function remember(p: Player) {
+  const known = read<Player[]>(KNOWN_KEY, []).filter((k) => k.id !== p.id && k.username.toLowerCase() !== p.username.toLowerCase())
+  write(KNOWN_KEY, [p, ...known].slice(0, 12))
+}
+
+export const KnownPlayers = {
+  // for the "Tap your picture" list: cloud players seen here, plus accounts still waiting to move
+  list(): Player[] {
+    const known = read<Player[]>(KNOWN_KEY, [])
+    const waiting = oldAccounts()
+      .filter((a) => !known.some((k) => k.username.toLowerCase() === a.username.toLowerCase()))
+      .map((a) => ({ id: a.id, username: a.username, avatar: a.avatar }))
+    return [...known, ...waiting]
   },
-  async register(username: string, avatar: string, password: string, details: SignUpDetails): Promise<Result> {
-    const problem = usernameProblem(username) ?? emailProblem(details.email) ?? ageProblem(details.age) ?? consentProblem(details.consent) ?? passwordProblem(password)
-    if (problem) return { ok: false, error: problem }
-    const accounts = read<StoredAccount[]>(ACCOUNTS_KEY, [])
-    if (accounts.some((a) => a.username.toLowerCase() === username.toLowerCase()))
-      return { ok: false, error: `Someone is already called ${username}. Try another name!` }
-    const salt = randomId()
-    const account: StoredAccount = { id: randomId(), username, avatar, ...details, consentAt: Date.now(), salt, hash: await hashPassword(password, salt), createdAt: Date.now() }
-    write(ACCOUNTS_KEY, [...accounts, account])
-    return { ok: true, player: toPlayer(account) }
-  },
-  async login(username: string, password: string): Promise<Result> {
-    const account = read<StoredAccount[]>(ACCOUNTS_KEY, []).find((a) => a.username.toLowerCase() === username.trim().toLowerCase())
-    if (!account) return { ok: false, error: `There is no player called ${username || '…'} on this computer yet. Make a new account!` }
-    if ((await hashPassword(password, account.salt)) !== account.hash) return { ok: false, error: 'That password is not right. Try again!' }
-    return { ok: true, player: toPlayer(account) }
-  },
-  load(id: string): Progress {
-    return read<Progress>(progressKey(id), { completed: [], codes: {} })
-  },
-  save(id: string, progress: Progress) {
-    write(progressKey(id), progress)
+  forget(id: string) {
+    write(KNOWN_KEY, read<Player[]>(KNOWN_KEY, []).filter((k) => k.id !== id))
   },
 }
 
@@ -142,91 +147,249 @@ export const LocalAccounts = {
 type AuthState = {
   status: 'out' | 'in' | 'guest'
   player: Player | null
+  account: Account | null // email + weekly email choice (null until the cloud answers)
+  syncing: 'saved' | 'saving' | 'waiting' // waiting = no internet: progress is kept on this device for now
   register: (username: string, avatar: string, password: string, details: SignUpDetails) => Promise<string | null> // null = it worked
   login: (username: string, password: string) => Promise<string | null>
+  resetWithCode: (username: string, code: string, password: string) => Promise<string | null>
   playAsGuest: () => void
-  logout: () => void
+  logout: () => Promise<void>
+  setAccount: (a: Account) => void
+  accountDeleted: () => void
 }
 
-// the saved session survives a page refresh
-const restored = (() => {
-  const id = read<string | null>(SESSION_KEY, null)
-  return id ? LocalAccounts.players().find((p) => p.id === id) ?? null : null
-})()
+let progress: Progress = empty()
+let applying = false // true while the store is filled from saved progress (that is not a change to save)
 
-let progress: Progress = restored ? LocalAccounts.load(restored.id) : { completed: [], codes: {} }
-
-// put a player's stars on the board, or clear them
-function startSession(player: Player | null) {
-  progress = player ? LocalAccounts.load(player.id) : { completed: [], codes: {} }
-  useCircuit.setState({ completed: progress.completed.filter((id) => PATH.some((p) => p.id === id)), libraries: progress.libraries ?? [], screen: 'home', step: -1 })
+function fillBoard(p: Progress, alsoGoHome: boolean) {
+  applying = true
+  useCircuit.setState({
+    completed: p.completed.filter((id) => PATH.some((x) => x.id === id)),
+    libraries: p.libraries ?? [],
+    ...(alsoGoHome ? { screen: 'home' as const, step: -1 } : {}),
+  })
+  applying = false
 }
 
-export const useAuth = create<AuthState>((set) => ({
-  status: restored ? 'in' : 'out',
-  player: restored,
-  register: async (username, avatar, password, details) => {
-    const tidy = (t: string) => t.trim().replace(/\s+/g, ' ').slice(0, 60)
-    const res = await LocalAccounts.register(username.trim(), avatar, password, {
-      ...details,
-      email: details.email.trim().toLowerCase(),
-      school: tidy(details.school),
-      trainer: tidy(details.trainer),
-    })
-    if (!res.ok) return res.error
-    write(SESSION_KEY, res.player.id)
-    startSession(res.player)
-    set({ status: 'in', player: res.player })
-    return null
+// the saved session survives a page refresh (checked with the cloud just after the page opens)
+const restored = read<Player | null>(SESSION_KEY, null)
+if (restored) progress = read<Progress>(cacheKey(restored.id), empty())
+
+export const useAuth = create<AuthState>((set, get) => {
+  // a player is now logged in: keep the session, join with anything unsent on this device, fill the board
+  function begin(s: Session) {
+    const unsent = read<boolean>(dirtyKey(s.player.id), false)
+    const local = read<Progress | null>(cacheKey(s.player.id), null)
+    progress = unsent && local ? joinProgress(s.progress, local) : s.progress
+    sentCompleted = new Set(s.progress.completed)
+    write(SESSION_KEY, s.player)
+    write(cacheKey(s.player.id), progress)
+    remember(s.player)
+    fillBoard(progress, true)
+    set({ status: 'in', player: s.player, account: s.account, syncing: 'saved' })
+    if (unsent) scheduleSave(0)
+  }
+
+  return {
+    status: restored ? 'in' : 'out',
+    player: restored,
+    account: null,
+    syncing: restored && read<boolean>(dirtyKey(restored.id), false) ? 'waiting' : 'saved',
+
+    register: async (username, avatar, password, details) => {
+      const tidy = (t: string) => t.trim().replace(/\s+/g, ' ').slice(0, 60)
+      const res = await Cloud.register(username.trim(), avatar, password, {
+        ...details,
+        email: details.email.trim().toLowerCase(),
+        school: tidy(details.school),
+        trainer: tidy(details.trainer),
+      })
+      if (!res.ok) return res.error
+      begin(res.data)
+      return null
+    },
+
+    login: async (username, password) => {
+      if (get().player) await flushSave()
+      const res = await Cloud.login(username.trim(), password)
+      if (res.ok) {
+        begin(res.data)
+        return null
+      }
+      // not in the cloud yet, but saved on this device from before? move it now
+      const old = res.code === 'no-player' ? findOld(username) : undefined
+      if (old) {
+        const moved = await moveOldAccount(old, password)
+        if (moved.error) return moved.error
+        begin(moved.session!)
+        return null
+      }
+      return res.error
+    },
+
+    resetWithCode: async (username, code, password) => {
+      const res = await Cloud.reset(username.trim(), code.trim(), password)
+      if (!res.ok) return res.error
+      begin(res.data)
+      return null
+    },
+
+    // (forget the player first, so their saved stars are never overwritten by the empty board)
+    playAsGuest: () => {
+      progress = empty()
+      set({ status: 'guest', player: null, account: null })
+      fillBoard(progress, true)
+    },
+
+    logout: async () => {
+      await flushSave()
+      void Cloud.logout()
+      signOutHere()
+    },
+
+    setAccount: (account) => set({ account }),
+
+    // the account is gone from the cloud: forget it on this device too
+    accountDeleted: () => {
+      const p = get().player
+      if (p) {
+        forget(cacheKey(p.id))
+        forget(dirtyKey(p.id))
+        KnownPlayers.forget(p.id)
+      }
+      signOutHere()
+    },
+  }
+})
+
+// back to the front door on this device (anything unsent stays here and is sent after the next login)
+function signOutHere() {
+  clearTimeout(saveTimer)
+  forget(SESSION_KEY)
+  progress = empty()
+  useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved' })
+  fillBoard(progress, true)
+}
+
+// ---------- saving to the cloud ----------
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+let sentCompleted = new Set<string>(progress.completed) // finished steps the cloud already knows
+let saving: Promise<void> | null = null
+
+function scheduleSave(delay = 1500) {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => void flushSave(), delay)
+}
+
+async function flushSave(): Promise<void> {
+  clearTimeout(saveTimer)
+  const player = useAuth.getState().player
+  if (!player || !read<boolean>(dirtyKey(player.id), false)) return
+  if (saving) await saving // one save at a time
+  saving = (async () => {
+    useAuth.setState({ syncing: 'saving' })
+    const titles = Object.fromEntries(progress.completed.filter((id) => !sentCompleted.has(id)).map((id) => [id, titleOf(id)]))
+    const sent = progress
+    const res = await Cloud.save({ progress: sent, titles, total: PATH.length })
+    if (useAuth.getState().player?.id !== player.id) return // logged out meanwhile
+    if (res.ok) {
+      sentCompleted = new Set(res.data.progress.completed)
+      // stars finished on another device appear here too
+      if (progress === sent) {
+        progress = joinProgress(res.data.progress, progress)
+        write(cacheKey(player.id), progress)
+        forget(dirtyKey(player.id))
+        if (progress.completed.length !== useCircuit.getState().completed.length) fillBoard(progress, false)
+      }
+      useAuth.setState({ syncing: progress === sent ? 'saved' : 'saving' })
+    } else if (res.status === 401) {
+      // logged out on the server (e.g. password changed elsewhere): keep the copy, ask to log in again
+      signOutHere()
+    } else {
+      useAuth.setState({ syncing: 'waiting' })
+      scheduleSave(30_000) // try again in a while
+    }
+  })()
+  try {
+    await saving
+  } finally {
+    saving = null
+  }
+}
+
+// back online, or the page is being hidden/closed: send what is waiting
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => void flushSave())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushSave()
+  })
+}
+
+function changed() {
+  const player = useAuth.getState().player
+  if (!player) return
+  write(cacheKey(player.id), progress)
+  write(dirtyKey(player.id), true)
+  scheduleSave()
+}
+
+// ---------- badges already celebrated (saved with the progress) ----------
+
+export const BadgesSeen = {
+  get: (): string[] => progress.badgesSeen ?? [],
+  add(name: string) {
+    if (progress.badgesSeen?.includes(name)) return
+    progress = { ...progress, badgesSeen: [...(progress.badgesSeen ?? []), name] }
+    changed()
   },
-  login: async (username, password) => {
-    const res = await LocalAccounts.login(username, password)
-    if (!res.ok) return res.error
-    write(SESSION_KEY, res.player.id)
-    startSession(res.player)
-    set({ status: 'in', player: res.player })
-    return null
-  },
-  // (forget the player first, so their saved stars are never overwritten by the empty board)
-  playAsGuest: () => {
-    set({ status: 'guest', player: null })
-    startSession(null)
-  },
-  logout: () => {
-    localStorage.removeItem(SESSION_KEY)
-    set({ status: 'out', player: null })
-    startSession(null)
-  },
-}))
+}
 
 // ---------- keep saving while a logged-in player plays ----------
 
-if (restored) useCircuit.setState({ completed: progress.completed, libraries: progress.libraries ?? [] })
+if (restored) {
+  fillBoard(progress, false)
+  // check the session with the cloud and pick up stars from other devices
+  void Cloud.me().then((res) => {
+    const st = useAuth.getState()
+    if (st.player?.id !== restored.id) return
+    if (res.ok) {
+      const unsent = read<boolean>(dirtyKey(restored.id), false)
+      progress = unsent ? joinProgress(res.data.progress, progress) : res.data.progress
+      sentCompleted = new Set(res.data.progress.completed)
+      write(cacheKey(restored.id), progress)
+      remember(res.data.player)
+      write(SESSION_KEY, res.data.player)
+      fillBoard(progress, false)
+      useAuth.setState({ player: res.data.player, account: res.data.account })
+      if (unsent) scheduleSave(0)
+    } else if (res.status === 401) {
+      signOutHere() // the login ran out: log in again (the unsent copy is kept and sent after login)
+    }
+    // no internet: keep playing with this device's copy
+  })
+}
 
 // the key a mission's code is saved under
 const missionKey = (step: number) => (step === -1 ? 'free' : PATH[step]?.id ?? 'free')
 
 setCodeLookup((key) => (useAuth.getState().status === 'in' ? progress.codes[key] : undefined))
 
-let saveTimer: ReturnType<typeof setTimeout> | undefined
 useCircuit.subscribe((state, prev) => {
-  const player = useAuth.getState().player
-  if (!player) return
-  let changed = false
+  if (applying || !useAuth.getState().player) return
+  let dirty = false
   if (state.completed !== prev.completed) {
-    progress = { ...progress, completed: state.completed }
-    changed = true
+    progress = { ...progress, completed: [...new Set([...progress.completed, ...state.completed])] }
+    dirty = true
   }
   if (state.libraries !== prev.libraries) {
     progress = { ...progress, libraries: state.libraries }
-    changed = true
+    dirty = true
   }
   // typed code is saved per mission, a moment after the typing stops
   if (state.code !== prev.code && state.screen === 'play' && state.step === prev.step) {
     progress = { ...progress, codes: { ...progress.codes, [missionKey(state.step)]: state.code } }
-    changed = true
+    dirty = true
   }
-  if (!changed) return
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => LocalAccounts.save(player.id, progress), 400)
+  if (dirty) changed()
 })

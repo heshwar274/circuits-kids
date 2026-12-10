@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars for testing on this computer (never commit .dev.vars).
+ADMIN_PASSWORD=test-admin
+APP_SECRET=any-long-random-text
+SITE_URL=http://localhost:5173
+# RESEND_API_KEY=re_...
+# MAIL_FROM=Circuit Kids <hello@yourdomain.com>

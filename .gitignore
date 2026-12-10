@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cloudflare: local test database and secrets
+.wrangler
+.dev.vars*
+!.dev.vars.example

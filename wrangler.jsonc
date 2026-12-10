@@ -1,9 +1,26 @@
-// Cloudflare hosting settings: serves the built website from the dist folder.
+// Cloudflare settings: the website files (dist) + the small server in worker/ + the D1 database.
 {
   "name": "circuits-kids",
+  "main": "./worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // only /api/... wakes the server; every other file is sent straight away (free, and fast)
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "circuits-kids-db",
+      "database_id": "LOCAL-ONLY-REPLACE-AFTER-wrangler-d1-create"
+    }
+  ],
+  "vars": {
+    "SITE_URL": "https://circuits-kids.heshwarece.workers.dev"
+  },
+  // weekly progress email: Mondays 03:30 UTC = 9:00 in India
+  "triggers": { "crons": ["30 3 * * 1"] },
+  "observability": { "enabled": true }
 }

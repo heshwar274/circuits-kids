@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react'
+
+// ======================================================================
+// 🛡️ The privacy page (/privacy), written for parents, in plain words.
+// ======================================================================
+
+// TODO(owner): put the email address parents can write to here, e.g. 'hello@yourdomain.com'
+export const CONTACT_EMAIL = ''
+
+const UPDATED = '10 December 2026'
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl bg-white p-5 shadow">
+      <h2 className="mb-2 text-xl font-extrabold text-sky-800">{title}</h2>
+      <div className="space-y-2 text-base font-semibold leading-relaxed text-slate-700">{children}</div>
+    </section>
+  )
+}
+
+export default function Privacy() {
+  const contact = CONTACT_EMAIL ? (
+    <a href={`mailto:${CONTACT_EMAIL}`} className="font-extrabold text-sky-700 underline">
+      {CONTACT_EMAIL}
+    </a>
+  ) : (
+    'the Circuit Kids team (ask the teacher or person who shared Circuit Kids with you)'
+  )
+  return (
+    <div className="min-h-dvh bg-sky-100 px-4 py-8">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <a href="/" className="font-extrabold text-sky-700 underline">
+          ← Back to Circuit Kids
+        </a>
+        <h1 className="text-3xl font-extrabold text-sky-700 sm:text-4xl">🛡️ Privacy at Circuit Kids</h1>
+        <p className="font-bold text-slate-600">For parents and guardians. Last changed {UPDATED}.</p>
+
+        <Part title="What we save">
+          <p>When a child makes an account, a grown-up gives us:</p>
+          <ul className="list-disc pl-6">
+            <li>a <b>player name</b> (we ask for a made-up name, not a real full name) and a picture (an emoji)</li>
+            <li>the child's <b>age</b> and a <b>grown-up's email address</b></li>
+            <li>if you choose to: school class, country, experience, email language, school name, trainer's name</li>
+            <li>a <b>password</b>, stored only in scrambled form (we can never read it)</li>
+          </ul>
+          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries and the code they typed.</p>
+          <p>We do <b>not</b> use advertising, we do not sell or share the details with anyone, and there is no chat between children.</p>
+        </Part>
+
+        <Part title="Why">
+          <ul className="list-disc pl-6">
+            <li>so the child can log in on any phone or computer and carry on where they stopped</li>
+            <li>to send the grown-up a <b>weekly progress email</b> (only if you agreed; you can stop it any time)</li>
+            <li>to send a code when a password is forgotten</li>
+            <li>to see, in total, how many children use Circuit Kids and which lessons need to be better</li>
+          </ul>
+        </Part>
+
+        <Part title="Where it is kept, and who can see it">
+          <p>
+            The details are kept on <b>Cloudflare</b> (a large, secure web company) and sent only over a secure (https) connection. Only the Circuit Kids
+            owner can see the list of accounts. Emails are sent through an email service that only receives the address and the email itself.
+          </p>
+          <p>The game also keeps a copy of the progress on your own device, so a short internet drop loses nothing.</p>
+        </Part>
+
+        <Part title="Your choices">
+          <ul className="list-disc pl-6">
+            <li><b>Stop the weekly email:</b> the link at the bottom of every email, or ⚙️ My account in the game.</li>
+            <li><b>Change the email or password:</b> ⚙️ My account.</li>
+            <li>
+              <b>Delete everything:</b> ⚙️ My account → Delete my account. This removes the account, the email, the progress and the code at once, for ever.
+            </li>
+            <li>To see the details we hold, or for any question: write to {contact}.</li>
+          </ul>
+        </Part>
+
+        <Part title="Playing as a guest">
+          <p>Guests can play everything without giving us anything. Nothing is saved, and nothing is sent to us.</p>
+        </Part>
+      </div>
+    </div>
+  )
+}

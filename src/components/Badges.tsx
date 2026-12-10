@@ -3,7 +3,7 @@ import { BADGES, chapterItems, chapterSummary, earnedBadges, hasBadge } from '..
 import type { Badge } from '../badges'
 import { CHAPTERS } from '../path'
 import { useCircuit } from '../store'
-import { useAuth } from '../auth'
+import { BadgesSeen, useAuth } from '../auth'
 import Mascot from './Mascot'
 
 // ======================================================================
@@ -72,17 +72,10 @@ export function BadgeShelf({ completed }: { completed: string[] }) {
 
 // ---------- the party ----------
 
-const seenKey = (playerId: string) => `ck-badges-seen-${playerId}`
 const guestSeen: string[] = [] // guests: only until the page closes
 
-function readSeen(playerId: string | null): string[] {
-  if (!playerId) return [...guestSeen]
-  try {
-    return JSON.parse(localStorage.getItem(seenKey(playerId)) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
+// players: saved with their progress in the cloud, so a new device doesn't celebrate again
+const readSeen = (playerId: string | null): string[] => (playerId ? BadgesSeen.get() : [...guestSeen])
 
 // ta-da! a little rising tune (quiet, and silent when the sound is muted)
 function fanfare() {
@@ -132,7 +125,7 @@ export function BadgeCelebration() {
 
   const close = (thenClasses = false) => {
     const next = [...seen, badge.name]
-    if (player) localStorage.setItem(seenKey(player.id), JSON.stringify(next))
+    if (player) BadgesSeen.add(badge.name)
     else guestSeen.push(badge.name)
     setSeen(next)
     if (thenClasses && screen !== 'menu') openClasses()

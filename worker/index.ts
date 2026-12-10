@@ -1,0 +1,462 @@
+// ======================================================================
+// The Circuit Kids server (a Cloudflare Worker).
+// It answers /api/... (accounts, saved progress, admin) and hands every other address
+// to the website files. Once a week (see "crons" in wrangler.jsonc) it sends the progress emails.
+// ======================================================================
+
+import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, ageGroupOf, ageProblem, consentProblem, emailProblem, passwordProblem, usernameProblem } from '../src/rules'
+import type { Progress, SignUpDetails } from '../src/rules'
+import { allowTry, clearTries, ensureSchema } from './db'
+import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
+import type { Env } from './env'
+import { esc, layout, mailReady, sendMail } from './mail'
+import { sendWeeklyReports } from './weekly'
+
+const DAY = 24 * 60 * 60 * 1000
+const SESSION_DAYS = 60
+const COOKIE = 'ck_session'
+const MAX_PROGRESS_BYTES = 900_000
+
+// ---------- small helpers ----------
+
+class Problem extends Error {
+  status: number
+  code: string
+  constructor(message: string, status = 400, code = '') {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } })
+
+async function readBody<T>(req: Request): Promise<T> {
+  const text = await req.text()
+  if (text.length > MAX_PROGRESS_BYTES + 20_000) throw new Problem('That is too much to save at once.', 413)
+  try {
+    return (text ? JSON.parse(text) : {}) as T
+  } catch {
+    throw new Problem('Something went wrong sending that. Try again.')
+  }
+}
+
+const str = (v: unknown, max = 60) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '')
+const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | '' => (list.includes(v as T) ? (v as T) : '')
+const ip = (req: Request) => req.headers.get('CF-Connecting-IP') ?? 'local'
+
+function cookieToken(req: Request): string | null {
+  const m = (req.headers.get('Cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`))
+  return m ? m[1] : null
+}
+
+function sessionCookie(req: Request, token: string | null): string {
+  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : ''
+  return token
+    ? `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`
+    : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`
+}
+
+type PlayerRow = {
+  id: string
+  username: string
+  avatar: string
+  email: string | null
+  password: string
+  weekly_email: number
+}
+
+const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
+const accountInfo = (p: PlayerRow) => ({ email: p.email ?? '', weeklyEmail: !!p.weekly_email })
+
+async function newSession(env: Env, playerId: string): Promise<string> {
+  const token = randomToken()
+  const now = Date.now()
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), playerId, now + SESSION_DAYS * DAY),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
+  ])
+  return token
+}
+
+async function currentPlayer(req: Request, env: Env): Promise<PlayerRow> {
+  const token = cookieToken(req)
+  if (!token) throw new Problem('Please log in again.', 401)
+  const row = await env.DB.prepare(
+    `SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`,
+  )
+    .bind(await sha256(token), Date.now())
+    .first<PlayerRow>()
+  if (!row) throw new Problem('Please log in again.', 401)
+  return row
+}
+
+// ---------- saved progress ----------
+
+function cleanProgress(raw: unknown): Progress {
+  const p = (raw ?? {}) as Partial<Progress>
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length <= 80))] : [])
+  const codes: Record<string, string> = {}
+  if (p.codes && typeof p.codes === 'object')
+    for (const [k, v] of Object.entries(p.codes)) if (typeof v === 'string' && k.length <= 80) codes[k] = v.slice(0, 60_000)
+  return { completed: ids(p.completed), codes, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen) }
+}
+
+const emptyProgress = (): Progress => ({ completed: [], codes: {}, libraries: [], badgesSeen: [] })
+
+async function loadProgress(env: Env, playerId: string): Promise<Progress> {
+  const row = await env.DB.prepare('SELECT data FROM progress WHERE player_id = ?').bind(playerId).first<{ data: string }>()
+  if (!row) return emptyProgress()
+  try {
+    return cleanProgress(JSON.parse(row.data))
+  } catch {
+    return emptyProgress()
+  }
+}
+
+// Stars are never lost: finished steps and celebrated badges are joined with what is already saved,
+// and code typed on another device is kept unless this device has its own code for that mission.
+async function saveProgress(env: Env, playerId: string, incoming: Progress, titles: Record<string, string>, total: number, finishedAt: number) {
+  const old = await loadProgress(env, playerId)
+  const merged: Progress = {
+    completed: [...new Set([...old.completed, ...incoming.completed])],
+    codes: { ...old.codes, ...incoming.codes },
+    libraries: incoming.libraries,
+    badgesSeen: [...new Set([...(old.badgesSeen ?? []), ...(incoming.badgesSeen ?? [])])],
+  }
+  const data = JSON.stringify(merged)
+  if (data.length > MAX_PROGRESS_BYTES) throw new Problem('Your saved code is too big. Delete some old code first.', 413)
+  const fresh = merged.completed.filter((id) => !old.completed.includes(id))
+  const now = Date.now()
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO progress (player_id, data, done_count, total_steps, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, done_count = excluded.done_count,
+       total_steps = CASE WHEN excluded.total_steps > 0 THEN excluded.total_steps ELSE progress.total_steps END, updated_at = excluded.updated_at`,
+    ).bind(playerId, data, merged.completed.length, total > 0 ? Math.min(total, 10_000) : 0, now),
+    ...fresh.map((id) =>
+      env.DB.prepare('INSERT OR IGNORE INTO finished (player_id, step_id, title, at) VALUES (?, ?, ?, ?)').bind(playerId, id, str(titles[id], 80) || id, finishedAt),
+    ),
+    env.DB.prepare('UPDATE players SET last_seen_at = ? WHERE id = ?').bind(now, playerId),
+  ])
+  return merged
+}
+
+// ---------- accounts ----------
+
+type RegisterBody = {
+  username: string
+  avatar: string
+  password: string
+  details: Partial<SignUpDetails>
+  // moving an account that was saved only on one device: details may be missing, progress comes along
+  moved?: boolean
+  progress?: Progress
+  titles?: Record<string, string>
+  total?: number
+}
+
+async function register(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<RegisterBody>(req)
+  const username = str(b.username, 20)
+  const d = b.details ?? {}
+  const email = str(d.email, 80).toLowerCase()
+  const moved = b.moved === true
+  const age = moved ? (ageGroupOf(Number(d.age)) ?? 0) : Number(d.age)
+  const consent = d.consent === true
+  const password = typeof b.password === 'string' ? b.password : ''
+
+  const problem =
+    usernameProblem(username) ??
+    passwordProblem(password) ??
+    (moved ? (email ? emailProblem(email) : null) : (emailProblem(email) ?? ageProblem(age) ?? consentProblem(consent)))
+  if (problem) throw new Problem(problem)
+  if (password.length > 200) throw new Problem('That password is too long.')
+  if (!(await allowTry(env.DB, `signup:${ip(req)}`, 30, 60 * 60 * 1000)) && !moved)
+    throw new Problem('Lots of new accounts were made from here just now. Please wait an hour and try again.', 429)
+
+  const taken = await env.DB.prepare('SELECT 1 FROM players WHERE username_key = ?').bind(username.toLowerCase()).first()
+  if (taken) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
+
+  const id = randomId()
+  const now = Date.now()
+  try {
+    await env.DB.prepare(
+      `INSERT INTO players (id, username, username_key, avatar, email, age, consent_at, grade, experience, language, country, school, trainer,
+        password, weekly_email, created_at, last_seen_at, moved_from_device)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        username,
+        username.toLowerCase(),
+        AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0],
+        email || null,
+        ageGroupOf(age),
+        consent ? now : null,
+        oneOf(d.grade, GRADES) || null,
+        oneOf(d.experience, EXPERIENCE.map((x) => x.id)) || null,
+        oneOf(d.language, LANGUAGES) || null,
+        oneOf(d.country, COUNTRIES) || null,
+        str(d.school) || null,
+        str(d.trainer) || null,
+        await hashPassword(password),
+        moved && email && consent ? 1 : 0,
+        now,
+        now,
+        moved ? 1 : 0,
+      )
+      .run()
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
+    throw e
+  }
+
+  // a moved account brings its stars (finished before today: not counted in this week's report)
+  const progress = b.progress ? await saveProgress(env, id, cleanProgress(b.progress), b.titles ?? {}, Number(b.total) || 0, 0) : emptyProgress()
+  const token = await newSession(env, id)
+  const player = { id, username, avatar: AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0] }
+  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent) } }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+}
+
+async function login(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ username: string; password: string }>(req)
+  const username = str(b.username, 20)
+  const key = `login:${username.toLowerCase()}`
+  if (!(await allowTry(env.DB, key, 8, 15 * 60 * 1000)))
+    throw new Problem('Too many wrong tries. Take a break and try again in 15 minutes.', 429)
+  const p = await env.DB.prepare('SELECT * FROM players WHERE username_key = ?').bind(username.toLowerCase()).first<PlayerRow>()
+  if (!p) throw new Problem(`There is no player called ${username || '…'} yet. Make a new account!`, 404, 'no-player')
+  if (!(await checkPassword(String(b.password ?? ''), p.password))) throw new Problem('That password is not right. Try again!', 401, 'wrong-password')
+  await clearTries(env.DB, key)
+  const token = await newSession(env, p.id)
+  await env.DB.prepare('UPDATE players SET last_seen_at = ? WHERE id = ?').bind(Date.now(), p.id).run()
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+}
+
+async function logout(req: Request, env: Env): Promise<Response> {
+  const token = cookieToken(req)
+  if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, null) })
+}
+
+async function me(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  await env.DB.prepare('UPDATE players SET last_seen_at = ? WHERE id = ?').bind(Date.now(), p.id).run()
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) })
+}
+
+async function putProgress(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const b = await readBody<{ progress: Progress; titles?: Record<string, string>; total?: number }>(req)
+  const merged = await saveProgress(env, p.id, cleanProgress(b.progress), b.titles ?? {}, Number(b.total) || 0, Date.now())
+  return json({ progress: merged })
+}
+
+async function changePassword(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const b = await readBody<{ old: string; password: string }>(req)
+  if (!(await checkPassword(String(b.old ?? ''), p.password))) throw new Problem('Your old password is not right.', 401)
+  const problem = passwordProblem(String(b.password ?? ''))
+  if (problem) throw new Problem(problem)
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET password = ? WHERE id = ?').bind(await hashPassword(b.password), p.id),
+    // log out every other device
+    env.DB.prepare('DELETE FROM sessions WHERE player_id = ? AND token_hash != ?').bind(p.id, await sha256(cookieToken(req) ?? '')),
+  ])
+  return json({ ok: true })
+}
+
+async function setEmail(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const b = await readBody<{ email?: string; weeklyEmail?: boolean }>(req)
+  const email = b.email === undefined ? (p.email ?? '') : str(b.email, 80).toLowerCase()
+  if (email) {
+    const problem = emailProblem(email)
+    if (problem) throw new Problem(problem)
+  }
+  const weekly = b.weeklyEmail === undefined ? !!p.weekly_email : b.weeklyEmail === true
+  await env.DB.prepare('UPDATE players SET email = ?, weekly_email = ? WHERE id = ?').bind(email || null, weekly && email ? 1 : 0, p.id).run()
+  return json({ account: { email, weeklyEmail: weekly && !!email } })
+}
+
+async function deleteAccount(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const b = await readBody<{ password: string }>(req)
+  if (!(await checkPassword(String(b.password ?? ''), p.password))) throw new Problem('That password is not right.', 401)
+  await removePlayer(env, p.id)
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, null) })
+}
+
+async function removePlayer(env: Env, id: string) {
+  await env.DB.batch(
+    ['sessions', 'progress', 'finished', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+  )
+}
+
+// ---------- forgot password (needs email) ----------
+
+async function forgot(req: Request, env: Env): Promise<Response> {
+  if (!mailReady(env)) return json({ mail: false })
+  const b = await readBody<{ username: string }>(req)
+  const username = str(b.username, 20)
+  if (!(await allowTry(env.DB, `forgot:${ip(req)}`, 10, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
+  const p = await env.DB.prepare('SELECT * FROM players WHERE username_key = ?').bind(username.toLowerCase()).first<PlayerRow>()
+  // the answer is the same whether the name exists or not, so nobody can find out who plays
+  if (p?.email) {
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
+    await env.DB.prepare('INSERT OR REPLACE INTO reset_codes (player_id, code_hash, expires_at, tries) VALUES (?, ?, ?, 0)')
+      .bind(p.id, await sha256(`${p.id}:${code}`), Date.now() + 30 * 60 * 1000)
+      .run()
+    await sendMail(env, {
+      to: p.email,
+      subject: `Circuit Kids: code to change ${p.username}'s password`,
+      text: `Someone asked to change the password for ${p.username} on Circuit Kids.\n\nThe code is: ${code}\n\nIt works for 30 minutes. If you did not ask for this, you can ignore this email.`,
+      html: layout(
+        `A new password for ${esc(p.username)} ${esc(p.avatar)}`,
+        `<p>Someone asked to change the password for <b>${esc(p.username)}</b>. Type this code in Circuit Kids:</p>
+         <p style="font-size:34px;font-weight:bold;letter-spacing:6px;color:#16a34a;margin:16px 0">${code}</p>
+         <p>It works for 30 minutes. If you did not ask for this, you can ignore this email.</p>`,
+      ),
+    })
+  }
+  return json({ mail: true })
+}
+
+async function resetWithCode(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ username: string; code: string; password: string }>(req)
+  const wrong = new Problem('That code is not right, or it is too old. Ask for a new code.', 400)
+  const p = await env.DB.prepare('SELECT * FROM players WHERE username_key = ?').bind(str(b.username, 20).toLowerCase()).first<PlayerRow>()
+  if (!p) throw wrong
+  const row = await env.DB.prepare('SELECT code_hash, expires_at, tries FROM reset_codes WHERE player_id = ?').bind(p.id).first<{ code_hash: string; expires_at: number; tries: number }>()
+  if (!row || row.expires_at < Date.now() || row.tries >= 5) throw wrong
+  if (!sameText(await sha256(`${p.id}:${str(b.code, 10)}`), row.code_hash)) {
+    await env.DB.prepare('UPDATE reset_codes SET tries = tries + 1 WHERE player_id = ?').bind(p.id).run()
+    throw wrong
+  }
+  const problem = passwordProblem(String(b.password ?? ''))
+  if (problem) throw new Problem(problem)
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET password = ? WHERE id = ?').bind(await hashPassword(b.password), p.id),
+    env.DB.prepare('DELETE FROM reset_codes WHERE player_id = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(p.id),
+  ])
+  await clearTries(env.DB, `login:${p.username.toLowerCase()}`)
+  const token = await newSession(env, p.id)
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+}
+
+// ---------- "stop the weekly email" link ----------
+
+async function unsubscribe(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url)
+  const id = url.searchParams.get('p') ?? ''
+  const ok = !!env.APP_SECRET && sameText(url.searchParams.get('s') ?? '', await sign(env.APP_SECRET, `unsub:${id}`))
+  if (ok) await env.DB.prepare('UPDATE players SET weekly_email = 0 WHERE id = ?').bind(id).run()
+  // one-click unsubscribe from the mail app (POST) needs no page
+  if (req.method === 'POST') return new Response(ok ? 'ok' : 'bad link', { status: ok ? 200 : 400 })
+  const html = ok
+    ? layout('Done: no more weekly emails', '<p>We will not send the weekly progress email any more. You can switch it back on in Circuit Kids under ⚙️ My account.</p>')
+    : layout('That link did not work', '<p>Please log in to Circuit Kids and switch off the weekly email under ⚙️ My account.</p>')
+  return new Response(html, { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+}
+
+// ---------- admin (for the owner) ----------
+
+async function requireAdmin(req: Request, env: Env) {
+  if (!env.ADMIN_PASSWORD) throw new Problem('The admin page is switched off. Set ADMIN_PASSWORD first.', 403, 'admin-off')
+  if (!(await allowTry(env.DB, `admin:${ip(req)}`, 60, 15 * 60 * 1000))) throw new Problem('Too many tries. Wait 15 minutes.', 429)
+  const given = req.headers.get('X-Admin-Key') ?? ''
+  if (!sameText(await sha256(given), await sha256(env.ADMIN_PASSWORD))) throw new Problem('That admin password is not right.', 401, 'admin-wrong')
+}
+
+async function adminPlayers(env: Env): Promise<Response> {
+  const weekAgo = Date.now() - 7 * DAY
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.username, p.avatar, p.email, p.age, p.grade, p.experience, p.language, p.country, p.school, p.trainer,
+       p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at,
+       COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
+       (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?) AS done_this_week
+     FROM players p LEFT JOIN progress g ON g.player_id = p.id ORDER BY p.created_at DESC`,
+  )
+    .bind(weekAgo)
+    .all()
+  return json({ players: results, mail: mailReady(env), now: Date.now() })
+}
+
+async function adminResetPassword(req: Request, env: Env): Promise<Response> {
+  const { id } = await readBody<{ id: string }>(req)
+  const p = await env.DB.prepare('SELECT id, username FROM players WHERE id = ?').bind(String(id)).first<{ id: string; username: string }>()
+  if (!p) throw new Problem('No such player.', 404)
+  // easy to read out to a child: word + number
+  const words = ['spark', 'volt', 'robot', 'laser', 'magnet', 'rocket', 'buzzer', 'switch', 'motor', 'circuit']
+  const temp = `${words[crypto.getRandomValues(new Uint8Array(1))[0] % words.length]}${100 + (crypto.getRandomValues(new Uint16Array(1))[0] % 900)}`
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET password = ? WHERE id = ?').bind(await hashPassword(temp), p.id),
+    env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(p.id),
+  ])
+  await clearTries(env.DB, `login:${p.username.toLowerCase()}`)
+  return json({ password: temp })
+}
+
+async function adminDelete(req: Request, env: Env): Promise<Response> {
+  const { id } = await readBody<{ id: string }>(req)
+  await removePlayer(env, String(id))
+  return json({ ok: true })
+}
+
+async function adminSendWeekly(env: Env): Promise<Response> {
+  if (!mailReady(env)) throw new Problem('Email is not set up yet (RESEND_API_KEY and MAIL_FROM).')
+  return json(await sendWeeklyReports(env))
+}
+
+// ---------- the front door ----------
+
+type Route = (req: Request, env: Env) => Promise<Response>
+const ROUTES: Record<string, Route> = {
+  'POST /api/register': register,
+  'POST /api/login': login,
+  'POST /api/logout': logout,
+  'GET /api/me': me,
+  'PUT /api/progress': putProgress,
+  'POST /api/account/password': changePassword,
+  'POST /api/account/email': setEmail,
+  'POST /api/account/delete': deleteAccount,
+  'POST /api/forgot': forgot,
+  'POST /api/reset': resetWithCode,
+  'GET /api/unsubscribe': unsubscribe,
+  'POST /api/unsubscribe': unsubscribe,
+  'GET /api/health': async (_req, env) => json({ ok: true, mail: mailReady(env) }),
+  'GET /api/admin/players': async (req, env) => (await requireAdmin(req, env), adminPlayers(env)),
+  'POST /api/admin/reset-password': async (req, env) => (await requireAdmin(req, env), adminResetPassword(req, env)),
+  'POST /api/admin/delete': async (req, env) => (await requireAdmin(req, env), adminDelete(req, env)),
+  'POST /api/admin/send-weekly': async (req, env) => (await requireAdmin(req, env), adminSendWeekly(env)),
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url)
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req)
+
+    // only our own pages may call the server (stops other websites using a logged-in kid's cookie)
+    const origin = req.headers.get('Origin')
+    if (req.method !== 'GET' && origin && origin !== url.origin && url.pathname !== '/api/unsubscribe') return json({ error: 'Not allowed.' }, 403)
+
+    const route = ROUTES[`${req.method} ${url.pathname}`]
+    if (!route) return json({ error: 'Not found.' }, 404)
+    try {
+      await ensureSchema(env.DB)
+      return await route(req, env)
+    } catch (e) {
+      if (e instanceof Problem) return json({ error: e.message, code: e.code }, e.status)
+      console.error(e)
+      return json({ error: 'Oops, the server had a problem. Try again in a minute.' }, 500)
+    }
+  },
+
+  // every Monday morning (India time): the weekly progress emails
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(ensureSchema(env.DB).then(() => sendWeeklyReports(env)).then((r) => console.log('weekly report', r)))
+  },
+} satisfies ExportedHandler<Env>

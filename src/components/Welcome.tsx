@@ -3,14 +3,15 @@ import type { FormEvent, ReactNode } from 'react'
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { AGES, AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, LocalAccounts, ageProblem, consentProblem, emailProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
+import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGUAGES, ageProblem, consentProblem, emailProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
 import type { SignUpDetails } from '../auth'
+import { Cloud } from '../cloud'
 
 // ======================================================================
 // The front door: log in, make a new account, or play as a guest.
 // ======================================================================
 
-type Tab = 'login' | 'register'
+type Tab = 'login' | 'register' | 'forgot'
 
 const inputClass =
   'w-full rounded-2xl border-4 border-sky-200 bg-white px-4 py-2.5 text-lg font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-sky-400'
@@ -57,7 +58,7 @@ const Rule = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
 )
 
 export default function Welcome() {
-  const players = LocalAccounts.players()
+  const [players] = useState(() => KnownPlayers.list())
   const [tab, setTab] = useState<Tab>(players.length ? 'login' : 'register')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -74,7 +75,9 @@ export default function Welcome() {
   const [trainer, setTrainer] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const { login, register, playAsGuest } = useAuth()
+  const [code, setCode] = useState('')
+  const [forgotStage, setForgotStage] = useState<'ask' | 'code' | 'no-mail'>('ask')
+  const { login, register, playAsGuest, resetWithCode } = useAuth()
   const dark = useScreenTheme((s) => s.dark)
 
   const switchTab = (t: Tab) => {
@@ -82,6 +85,31 @@ export default function Welcome() {
     setError(null)
     setPassword('')
     setRepeat('')
+    setCode('')
+    setForgotStage('ask')
+  }
+
+  // forgot password: 1) send a code to the grown-up's email  2) type the code + a new password
+  const askForCode = async (e: FormEvent) => {
+    e.preventDefault()
+    if (usernameProblem(username.trim())) return setError('Type your player name first.')
+    setBusy(true)
+    const res = await Cloud.forgot(username.trim())
+    setBusy(false)
+    if (!res.ok) return setError(res.error)
+    setError(null)
+    setForgotStage(res.data.mail ? 'code' : 'no-mail')
+  }
+  const submitNewPassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(code.trim())) return setError('The code has 6 numbers. Look in the email.')
+    const issue = passwordProblem(password)
+    if (issue) return setError(issue)
+    if (password !== repeat) return setError('The two passwords are not the same. Type them again carefully.')
+    setBusy(true)
+    const err = await resetWithCode(username, code, password)
+    setBusy(false)
+    setError(err)
   }
 
   const submitLogin = async (e: FormEvent) => {
@@ -124,7 +152,9 @@ export default function Welcome() {
         <div className="mt-4 flex items-end gap-2">
           <Mascot happy={tab === 'register' ? same && !nameIssue : !!picked} />
           <p className="mb-10 max-w-xs rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
-            {tab === 'login'
+            {tab === 'forgot'
+              ? "No worries! Let's get you a new password."
+              : tab === 'login'
               ? picked
                 ? `Welcome back, ${picked.username}! Type your password.`
                 : "Hi! I'm Volt. Who's playing today?"
@@ -144,14 +174,68 @@ export default function Welcome() {
               <button
                 key={t}
                 onClick={() => switchTab(t)}
-                className={`rounded-full py-2 text-lg font-extrabold transition ${tab === t ? 'bg-sky-500 text-white shadow' : 'text-sky-700 hover:bg-sky-200'}`}
+                className={`rounded-full py-2 text-lg font-extrabold transition ${tab === t || (tab === 'forgot' && t === 'login') ? 'bg-sky-500 text-white shadow' : 'text-sky-700 hover:bg-sky-200'}`}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          {tab === 'login' ? (
+          {tab === 'forgot' ? (
+            forgotStage === 'no-mail' ? (
+              <div className="space-y-4">
+                <p className="rounded-2xl bg-amber-50 px-4 py-3 font-bold text-amber-900">
+                  📮 Email codes are not switched on yet. Ask your grown-up to message the Circuit Kids team: they can give you a new password straight away.
+                </p>
+                <button type="button" onClick={() => switchTab('login')} className="w-full rounded-full bg-sky-500 py-3 text-xl font-extrabold text-white shadow-lg hover:bg-sky-400">
+                  ← Back to log in
+                </button>
+              </div>
+            ) : forgotStage === 'ask' ? (
+              <form onSubmit={askForCode} className="space-y-4">
+                <p className="font-bold text-slate-600">We'll send a 6-number code to the email a grown-up gave when your account was made.</p>
+                <Field label="Your player name">
+                  <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. SparkyMaya" autoComplete="username" className={inputClass} />
+                </Field>
+                {error && <p className="rounded-2xl bg-rose-100 px-4 py-2 font-bold text-rose-700">🙈 {error}</p>}
+                <button type="submit" disabled={busy} className="w-full rounded-full bg-green-500 py-3 text-xl font-extrabold text-white shadow-lg transition hover:bg-green-400 active:scale-95 disabled:opacity-60">
+                  {busy ? 'Sending…' : '📧 Send me a code'}
+                </button>
+                <button type="button" onClick={() => switchTab('login')} className="w-full text-center text-sm font-extrabold text-sky-600 underline">
+                  ← Back to log in
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={submitNewPassword} className="space-y-4">
+                <p className="font-bold text-slate-600">
+                  If <b>{username.trim()}</b> has an email, a code is on its way. Ask your grown-up to look (also in the spam folder).
+                </p>
+                <Field label="The 6-number code">
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="123456"
+                    className={`${inputClass} tracking-[0.4em]`}
+                  />
+                </Field>
+                <Field label="New password">
+                  <PasswordInput value={password} onChange={setPassword} placeholder="at least 6 characters" autoComplete="new-password" />
+                </Field>
+                <Field label="Type it again">
+                  <PasswordInput value={repeat} onChange={setRepeat} placeholder="the same password" autoComplete="new-password" />
+                </Field>
+                {error && <p className="rounded-2xl bg-rose-100 px-4 py-2 font-bold text-rose-700">🙈 {error}</p>}
+                <button type="submit" disabled={busy} className="w-full rounded-full bg-green-500 py-3 text-xl font-extrabold text-white shadow-lg transition hover:bg-green-400 active:scale-95 disabled:opacity-60">
+                  {busy ? 'Saving…' : 'Save my new password ⚡'}
+                </button>
+                <button type="button" onClick={() => setForgotStage('ask')} className="w-full text-center text-sm font-extrabold text-sky-600 underline">
+                  No email? Send the code again
+                </button>
+              </form>
+            )
+          ) : tab === 'login' ? (
             <form onSubmit={submitLogin} className="space-y-4">
               {players.length > 0 && (
                 <div>
@@ -182,6 +266,9 @@ export default function Welcome() {
               <Field label="Password">
                 <PasswordInput value={password} onChange={setPassword} placeholder="your secret password" autoComplete="current-password" />
               </Field>
+              <button type="button" onClick={() => switchTab('forgot')} className="-mt-2 text-sm font-extrabold text-sky-600 underline">
+                Forgot your password?
+              </button>
               {error && <p className="rounded-2xl bg-rose-100 px-4 py-2 font-bold text-rose-700">🙈 {error}</p>}
               <button
                 type="submit"
@@ -210,39 +297,20 @@ export default function Welcome() {
                 />
               </Field>
 
-              <div>
-                <p className="mb-2 text-sm font-extrabold text-slate-600">Pick your picture</p>
-                <div className="grid grid-cols-8 gap-1.5">
-                  {AVATARS.map((a) => (
-                    <button
-                      type="button"
-                      key={a}
-                      onClick={() => setAvatar(a)}
-                      aria-label={`Picture ${a}`}
-                      className={`flex aspect-square items-center justify-center rounded-2xl border-4 text-2xl transition hover:scale-110 ${
-                        avatar === a ? 'border-sky-400 bg-sky-100 scale-110' : 'border-transparent bg-slate-50'
-                      }`}
-                    >
-                      {a}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <Field label="How old are you?">
                 <select value={age} onChange={(e) => setAge(Number(e.target.value))} className={inputClass}>
                   <option value={0} disabled>
-                    Pick your age
+                    Pick how old you are
                   </option>
-                  {AGES.map((a) => (
-                    <option key={a} value={a}>
-                      {a === AGES[AGES.length - 1] ? `${a} or older` : `${a} years`}
+                  {AGE_GROUPS.map((g) => (
+                    <option key={g.from} value={g.from}>
+                      {g.label}
                     </option>
                   ))}
                 </select>
               </Field>
 
-              <Field label="Email for your weekly report (ask a grown-up)">
+              <Field label="A grown-up's email (ask a grown-up)">
                 <input
                   type="email"
                   value={email}
@@ -265,6 +333,24 @@ export default function Welcome() {
                 <p className="text-sm font-extrabold text-slate-600">
                   More about you <span className="font-bold text-slate-400">(you can skip these)</span>
                 </p>
+                <div>
+                  <p className="mb-2 text-sm font-extrabold text-slate-600">Pick your picture <span className="font-bold text-slate-400">(or keep 🦊)</span></p>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {AVATARS.map((a) => (
+                      <button
+                        type="button"
+                        key={a}
+                        onClick={() => setAvatar(a)}
+                        aria-label={`Picture ${a}`}
+                        className={`flex aspect-square items-center justify-center rounded-2xl border-4 text-2xl transition hover:scale-110 ${
+                          avatar === a ? 'border-sky-400 bg-sky-100 scale-110' : 'border-transparent bg-slate-50'
+                        }`}
+                      >
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   <p className="mb-1 text-sm font-extrabold text-slate-600">Have you made circuits before?</p>
                   <div className="grid grid-cols-3 gap-2">
@@ -300,7 +386,7 @@ export default function Welcome() {
                     </select>
                   </Field>
                 </div>
-                <Field label="Language for the weekly email">
+                <Field label="Your language">
                   <select value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass}>
                     {LANGUAGES.map((l) => (
                       <option key={l}>{l}</option>
@@ -318,8 +404,11 @@ export default function Welcome() {
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-4 border-amber-200 bg-amber-50 p-3">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-green-500" />
                 <span className="text-sm font-bold text-amber-900">
-                  <span className="font-extrabold">For a grown-up:</span> I am this child’s parent or guardian. I agree they can make an account, and I am happy to get a
-                  weekly progress email at the address above. (You can stop the emails at any time.)
+                  <span className="font-extrabold">For a grown-up:</span> I am this child’s parent or guardian. I agree they can make an account
+                  with the email above.{' '}
+                  <a href="/privacy" target="_blank" rel="noreferrer" className="font-extrabold text-sky-700 underline">
+                    How we keep these details safe
+                  </a>
                 </span>
               </label>
 
@@ -352,8 +441,11 @@ export default function Welcome() {
           🎒 Just play as a guest
         </button>
         <p className="mt-2 max-w-sm text-center text-xs font-bold text-slate-500">
-          Guests can play everything, but stars and code are not saved. Accounts are saved on this computer only.
+          Guests can play everything, but stars and code are not saved. With an account you can log in on any phone or computer.
         </p>
+        <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 text-xs font-extrabold text-slate-500 underline">
+          🛡️ Privacy
+        </a>
       </div>
     </div>
   )
