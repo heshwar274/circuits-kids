@@ -1,5 +1,6 @@
 import { LED_COLORS } from '../store'
 import type { LedColor } from '../store'
+import { BallPath, MetalLeg, SheenRect, Term } from './shade3d'
 
 type LEDProps = {
   x: number
@@ -27,8 +28,11 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
       )}
 
       {/* legs */}
-      <line x1="20" y1="69" x2="20" y2="135" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" />
-      <line x1="40" y1="69" x2="40" y2="120" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" />
+      <MetalLeg x1={20} y1={69} x2={20} y2={135} />
+      <MetalLeg x1={40} y1={69} x2={40} y2={120} />
+
+      {/* the flange's thickness, peeking out below it */}
+      <rect x="4" y="66" width="52" height="8" rx="3" fill="#1f2937" />
 
       {/* base flange */}
       <rect
@@ -41,6 +45,7 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
         stroke="#1f2937"
         strokeWidth="3"
       />
+      <SheenRect x={4} y={62} w={52} h={8} rx={3} />
 
       {/* dome body (dark) */}
       <path
@@ -64,9 +69,14 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
         </g>
       )}
 
-      {/* shine */}
+      {/* round glass: bright top-left, darker bottom-right, so the dome bulges out */}
+      <BallPath d={dome} opacity={on ? 0.55 : 0.9} />
+      {/* shine: a big soft streak and a small sharp spark */}
       {!burnt && (
-        <ellipse cx="22" cy="28" rx="5" ry="9" fill="white" opacity={on ? 0.35 + 0.4 * brightness : 0.3} />
+        <>
+          <ellipse cx="21" cy="30" rx="5" ry="12" fill="white" opacity={on ? 0.35 + 0.4 * brightness : 0.4} />
+          <circle cx="23" cy="19" r="2.6" fill="white" opacity="0.9" />
+        </>
       )}
 
       {/* cartoon smoke puffs when burnt */}
@@ -115,8 +125,8 @@ export default function LED({ x, y, color = 'red', brightness = 0, burnt = false
       </text>
 
       {/* terminals */}
-      <circle cx="20" cy="135" r="7" fill="white" stroke="#dc2626" strokeWidth="3" />
-      <circle cx="40" cy="120" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={20} y={135} color="#dc2626" />
+      <Term x={40} y={120} />
     </g>
   )
 }

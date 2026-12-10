@@ -36,12 +36,19 @@ export function BadgeMedal({ badge, locked = false, size = 64 }: { badge: Badge;
 // all eight badges in a row: earned ones in colour, the rest locked
 export function BadgeShelf({ completed }: { completed: string[] }) {
   const count = earnedBadges(completed).length
+  // phones: one short row you swipe sideways; tap "See names" for the full shelf
+  const [open, setOpen] = useState(false)
   return (
     <div className="w-full rounded-3xl border-4 border-white bg-white/70 px-4 py-3 shadow">
-      <p className="mb-2 text-center text-lg font-extrabold text-sky-800">
-        🏅 My badges <span className="text-amber-600">{count} / {BADGES.length}</span>
-      </p>
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="mb-2 flex items-center justify-center gap-3">
+        <p className="text-center text-lg font-extrabold text-sky-800">
+          🏅 My badges <span className="text-amber-600">{count} / {BADGES.length}</span>
+        </p>
+        <button onClick={() => setOpen(!open)} className="rounded-full bg-sky-100 px-3 py-0.5 text-sm font-extrabold text-sky-700 sm:hidden">
+          {open ? 'Less ▲' : 'See names ▼'}
+        </button>
+      </div>
+      <div className={`flex gap-3 sm:flex-wrap sm:justify-center ${open ? 'flex-wrap justify-center' : 'no-scrollbar flex-nowrap overflow-x-auto'}`}>
         {BADGES.map((b) => {
           const got = hasBadge(b.chapter, completed)
           const items = chapterItems(b.chapter)
@@ -50,11 +57,11 @@ export function BadgeShelf({ completed }: { completed: string[] }) {
             <div
               key={b.name}
               title={got ? `${b.name}: you finished ${CHAPTERS[b.chapter].title}!` : `Finish ${CHAPTERS[b.chapter].title} to unlock (${done} / ${items.length} done)`}
-              className={`flex w-24 flex-col items-center text-center ${got ? '' : 'opacity-80'}`}
+              className={`flex shrink-0 flex-col items-center text-center sm:w-24 ${open ? 'w-24' : 'w-14'} ${got ? '' : 'opacity-80'}`}
             >
               <BadgeMedal badge={b} locked={!got} size={56} />
-              <span className={`mt-1 text-xs font-extrabold leading-tight ${got ? 'text-slate-800' : 'text-slate-400'}`}>{b.name}</span>
-              {!got && <span className="text-[10px] font-bold text-slate-400">Chapter {b.chapter + 1}</span>}
+              <span className={`mt-1 text-xs font-extrabold leading-tight sm:block ${open ? 'block' : 'hidden'} ${got ? 'text-slate-800' : 'text-slate-400'}`}>{b.name}</span>
+              {!got && <span className={`text-[10px] font-bold text-slate-400 sm:block ${open ? 'block' : 'hidden'}`}>Chapter {b.chapter + 1}</span>}
             </div>
           )
         })}

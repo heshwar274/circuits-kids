@@ -116,10 +116,10 @@ export default function Welcome() {
   const picked = players.find((p) => p.username.toLowerCase() === username.trim().toLowerCase())
 
   return (
-    <div className={`h-screen overflow-y-auto bg-gradient-to-b from-sky-200 to-sky-100 px-4 py-8 ${dark ? 'screen-dark' : ''}`}>
+    <div className={`h-dvh overflow-y-auto bg-gradient-to-b from-sky-200 to-sky-100 px-4 pb-8 pt-16 sm:pt-8 ${dark ? 'screen-dark' : ''}`}>
       <ThemeButton className="fixed right-4 top-4 z-10" />
       <div className="mx-auto flex max-w-xl flex-col items-center">
-        <h1 className="text-5xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
+        <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
 
         <div className="mt-4 flex items-end gap-2">
           <Mascot happy={tab === 'register' ? same && !nameIssue : !!picked} />

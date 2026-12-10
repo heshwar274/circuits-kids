@@ -1,3 +1,5 @@
+import { MetalLeg, Rim, Term } from './shade3d'
+
 type BuzzerProps = {
   x: number
   y: number
@@ -24,8 +26,8 @@ export default function Buzzer({ x, y, loudness = 0 }: BuzzerProps) {
         })}
 
       {/* legs: + on the left, − on the right */}
-      <line x1="32" y1="72" x2="32" y2="104" stroke="#6b7280" strokeWidth="4" />
-      <line x1="58" y1="72" x2="58" y2="104" stroke="#6b7280" strokeWidth="4" />
+      <MetalLeg x1={32} y1={72} x2={32} y2={104} />
+      <MetalLeg x1={58} y1={72} x2={58} y2={104} />
       <text x="20" y="98" fontSize="16" fontWeight="bold" fill="#dc2626" textAnchor="middle">+</text>
       <text x="71" y="98" fontSize="18" fontWeight="bold" fill="#1f2937" textAnchor="middle">−</text>
 
@@ -34,9 +36,15 @@ export default function Buzzer({ x, y, loudness = 0 }: BuzzerProps) {
         {on && (
           <animateTransform attributeName="transform" type="translate" values="-1 0;1 0;-1 0" dur="0.08s" repeatCount="indefinite" />
         )}
+        {/* a tall round can: its side shows below the top */}
+        <Rim cx={45} cy={45} r={34} fill="#000" depth={7} />
         <circle cx="45" cy="45" r="34" fill="#1f2937" stroke="#111827" strokeWidth="3" />
+        <circle cx="45" cy="45" r="34" fill="url(#g3-sheen)" opacity="0.8" pointerEvents="none" />
         <circle cx="45" cy="45" r="24" fill="none" stroke="#475569" strokeWidth="2" />
+        <circle cx="45" cy="46" r="24" fill="none" stroke="white" strokeWidth="1" opacity="0.2" />
+        <circle cx="45" cy="45" r="7" fill="url(#g3-dent)" />
         <circle cx="45" cy="45" r="6" fill={on ? '#fbbf24' : '#0f172a'} stroke="#475569" strokeWidth="2" />
+        <path d="M 22 28 A 30 30 0 0 1 40 15" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" opacity="0.35" />
         <text x="45" y="26" fontSize="11" fontWeight="bold" fill="#f87171" textAnchor="middle">+</text>
       </g>
 
@@ -50,8 +58,8 @@ export default function Buzzer({ x, y, loudness = 0 }: BuzzerProps) {
       )}
 
       {/* terminals */}
-      <circle cx="32" cy="104" r="7" fill="white" stroke="#dc2626" strokeWidth="3" />
-      <circle cx="58" cy="104" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={32} y={104} color="#dc2626" />
+      <Term x={58} y={104} color="#2563eb" />
     </g>
   )
 }

@@ -1,3 +1,5 @@
+import { Ball, MetalLeg, Rim, Slab, Term } from './shade3d'
+
 type PushButtonProps = {
   x: number
   y: number
@@ -10,11 +12,11 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* wire leads */}
-      <line x1="6" y1="40" x2="26" y2="40" stroke="#6b7280" strokeWidth="4" />
-      <line x1="74" y1="40" x2="94" y2="40" stroke="#6b7280" strokeWidth="4" />
+      <MetalLeg x1={6} y1={40} x2={26} y2={40} />
+      <MetalLeg x1={74} y1={40} x2={94} y2={40} />
 
       {/* square base with four little feet */}
-      <rect x="24" y="18" width="52" height="44" rx="4" fill="#1f2937" stroke="#000" strokeWidth="2" />
+      <Slab x={24} y={18} w={52} h={44} rx={4} fill="#2b3544" edge="#000" depth={6} />
       <rect x="27" y="21" width="46" height="38" rx="3" fill="none" stroke="#cbd5e1" strokeWidth="2.5" />
       {[
         [30, 24],
@@ -22,12 +24,17 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
         [30, 56],
         [70, 56],
       ].map(([cx, cy]) => (
-        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.5" fill="#94a3b8" />
+        <g key={`${cx}-${cy}`}>
+          <circle cx={cx} cy={cy} r="2.5" fill="#94a3b8" />
+          <circle cx={cx - 0.7} cy={cy - 0.7} r="1" fill="white" opacity="0.8" />
+        </g>
       ))}
 
       {/* the round cap: pressed = pushed down and glowing green */}
       {pressed && <circle cx="50" cy="40" r="19" fill="#4ade80" opacity="0.45" />}
-      <circle cx="50" cy="41" r="15" fill="#0f172a" />
+      <circle cx="50" cy="41" r="16" fill="#0f172a" />
+      {/* the cap is a tall round plunger: its side shows below it until you push it down */}
+      {!pressed && <Rim cx={50} cy={38} r={15} fill="#991b1b" depth={5} />}
       <circle
         cx="50"
         cy={pressed ? 42 : 38}
@@ -37,7 +44,8 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
         strokeWidth="2.5"
         style={{ transition: 'all 0.08s' }}
       />
-      {!pressed && <ellipse cx="45" cy="33" rx="5" ry="3" fill="white" opacity="0.6" />}
+      <Ball cx={50} cy={pressed ? 42 : 38} r={pressed ? 13 : 15} />
+      {!pressed && <ellipse cx="45" cy="32" rx="5" ry="3" fill="white" opacity="0.7" />}
 
       {/* PUSH / PRESSED label */}
       <text
@@ -57,8 +65,8 @@ export default function PushButton({ x, y, pressed = false, rotation = 0 }: Push
       </text>
 
       {/* terminals */}
-      <circle cx="6" cy="40" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="94" cy="40" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={6} y={40} color="#2563eb" />
+      <Term x={94} y={40} color="#2563eb" />
     </g>
   )
 }

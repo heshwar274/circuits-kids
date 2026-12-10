@@ -1,3 +1,5 @@
+import { Ball, MetalLeg, Rim, Slab, Term } from './shade3d'
+
 type PotProps = {
   x: number
   y: number
@@ -11,20 +13,23 @@ export default function Potentiometer({ x, y, knob = 0.5, rotation = 0 }: PotPro
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* leads: two ends and the wiper in the middle */}
-      <line x1="6" y1="30" x2="24" y2="30" stroke="#6b7280" strokeWidth="4" />
-      <line x1="76" y1="30" x2="94" y2="30" stroke="#6b7280" strokeWidth="4" />
-      <line x1="50" y1="54" x2="50" y2="74" stroke="#6b7280" strokeWidth="4" />
+      <MetalLeg x1={6} y1={30} x2={24} y2={30} />
+      <MetalLeg x1={76} y1={30} x2={94} y2={30} />
+      <MetalLeg x1={50} y1={54} x2={50} y2={74} />
 
       {/* body */}
-      <rect x="22" y="6" width="56" height="48" rx="6" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="2.5" />
+      <Slab x={22} y={6} w={56} h={48} rx={6} fill="#1d4ed8" edge="#1e3a8a" sw={2.5} depth={6} />
       <circle cx="50" cy="30" r="21" fill="#cbd5e1" stroke="#64748b" strokeWidth="2" />
       {Array.from({ length: 18 }).map((_, i) => (
         <line key={i} x1="50" y1="11" x2="50" y2="15" stroke="#111827" strokeWidth="2" transform={`rotate(${i * 20} 50 30)`} />
       ))}
 
       {/* the knob, pointing where the wiper is */}
+      {/* the knob stands up: its side shows below it */}
+      <Rim cx={50} cy={30} r={17} fill="#000" depth={5} />
       <circle cx="50" cy="30" r="17" fill="#1f2937" stroke="#000" strokeWidth="2" />
       <circle cx="50" cy="30" r="12" fill="#334155" />
+      <Ball cx={50} cy={30} r={17} />
       <line
         x1="50"
         y1="30"
@@ -55,9 +60,9 @@ export default function Potentiometer({ x, y, knob = 0.5, rotation = 0 }: PotPro
       </text>
 
       {/* terminals: a, b and the wiper */}
-      <circle cx="6" cy="30" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="94" cy="30" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="50" cy="74" r="7" fill="white" stroke="#7c3aed" strokeWidth="3" />
+      <Term x={6} y={30} color="#2563eb" />
+      <Term x={94} y={30} color="#2563eb" />
+      <Term x={50} y={74} color="#7c3aed" />
     </g>
   )
 }

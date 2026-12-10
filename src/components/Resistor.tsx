@@ -1,4 +1,7 @@
 import { formatOhms } from '../store'
+import { MetalLeg, SheenPath, Term } from './shade3d'
+
+const BODY = 'M 30 6 Q 20 6 20 20 Q 20 34 30 34 Q 36 34 38 30 H 62 Q 64 34 70 34 Q 80 34 80 20 Q 80 6 70 6 Q 64 6 62 10 H 38 Q 36 6 30 6 Z'
 
 type ResistorProps = {
   x: number
@@ -42,8 +45,8 @@ export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorPro
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* wire leads */}
-      <line x1="6" y1="20" x2="24" y2="20" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" />
-      <line x1="76" y1="20" x2="94" y2="20" stroke="#9ca3af" strokeWidth="4" strokeLinecap="round" />
+      <MetalLeg x1={6} y1={20} x2={24} y2={20} />
+      <MetalLeg x1={76} y1={20} x2={94} y2={20} />
 
       {/* body */}
       <defs>
@@ -53,8 +56,10 @@ export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorPro
           <stop offset="1" stopColor="#b8956a" />
         </linearGradient>
       </defs>
+      {/* its round underside, a little darker, peeking out below */}
+      <path d={BODY} transform="translate(0 3)" fill="#8a6a45" stroke="#1f2937" strokeWidth="2.5" />
       <path
-        d="M 30 6 Q 20 6 20 20 Q 20 34 30 34 Q 36 34 38 30 H 62 Q 64 34 70 34 Q 80 34 80 20 Q 80 6 70 6 Q 64 6 62 10 H 38 Q 36 6 30 6 Z"
+        d={BODY}
         fill="url(#res-body)"
         stroke="#1f2937"
         strokeWidth="2.5"
@@ -66,8 +71,9 @@ export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorPro
       <rect x="52" y="11" width="5" height="18" fill={multiplier} />
       <rect x="68" y="7.5" width="4" height="25" fill="#ca8a04" />
 
-      {/* glossy highlight */}
-      <rect x="26" y="10" width="48" height="3" rx="1.5" fill="white" opacity="0.45" />
+      {/* round body: light on top, shadow underneath, and a shiny streak */}
+      <SheenPath d={BODY} opacity={0.9} />
+      <rect x="26" y="10" width="48" height="3" rx="1.5" fill="white" opacity="0.55" />
 
       {/* value label */}
       <text
@@ -87,8 +93,8 @@ export default function Resistor({ x, y, ohms = 330, rotation = 0 }: ResistorPro
       </text>
 
       {/* terminals */}
-      <circle cx="6" cy="20" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="94" cy="20" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={6} y={20} />
+      <Term x={94} y={20} />
     </g>
   )
 }

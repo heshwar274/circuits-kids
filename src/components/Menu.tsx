@@ -26,7 +26,7 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
   const dark = useScreenTheme((s) => s.dark)
 
   return (
-    <div className={`h-screen overflow-y-auto bg-sky-100 px-6 py-8 ${dark ? 'screen-dark' : ''}`}>
+    <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
         <div className="flex w-full items-center justify-between">
           <button onClick={onHome} className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">

@@ -19,7 +19,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
   const dark = useScreenTheme((s) => s.dark)
 
   return (
-    <div className={`h-screen overflow-y-auto bg-sky-100 px-6 py-8 ${dark ? 'screen-dark' : ''}`}>
+    <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
       {/* who is playing */}
       <div className="mx-auto mb-2 flex max-w-4xl items-center justify-end gap-2">
         <ThemeButton className="mr-auto" />
@@ -43,7 +43,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
         )}
       </div>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
-        <h1 className="text-5xl font-extrabold text-sky-700">Circuit Kids ⚡</h1>
+        <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
 
         <div className="mt-6 flex items-end gap-2">
           <Mascot happy={doneCount === PATH.length} />

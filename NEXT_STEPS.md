@@ -4,6 +4,50 @@ _Saved on 6 December 2026. Pick up from here._
 
 ---
 
+## ⭐ Latest (10 December 2026): start here tomorrow
+
+### Built, NOT committed yet (waiting for your check)
+| What | Where |
+|---|---|
+| 🧊 **3D look for every part**: light from the top-left, shine, thick edges, metal legs, socket dots, shadows, round wires | `src/components/shade3d.tsx` + all part drawings |
+| 📱 **Phone website (all 9 fixes)**: Code panel slides up on phones · pinch / ➕ ➖ 🔍 zoom · short top bar with ⚙️ · steps as a full-width card · part settings at the bottom · 🧰 tools button · swipe shelf · badge row · no overlaps | `src/useBoardView.ts`, `src/useScreen.ts`, `src/Playground.tsx` and a few screens |
+
+Decided: **no 3D worlds** (parts only). Phone plan: **phone website now → installable app (PWA) next → app stores maybe later.**
+
+### Problem to solve first: the phone can't open the dev site
+On the phone, `http://192.168.1.12:5173` shows **"This site can't provide a secure connection"**. The phone wants **https**, and the dev server only speaks http.
+
+**Fix (needs your OK; Claude was blocked from doing it without it):**
+1. Stop the dev server.
+2. Tell Claude: **"yes, add https"**. Claude will:
+   - install the dev-only tool `@vitejs/plugin-basic-ssl`
+   - add it to `vite.config.ts` with `server: { host: true }`
+
+   Or type it yourself: `! npm i -D @vitejs/plugin-basic-ssl`, then ask Claude to edit `vite.config.ts`.
+3. Start again: `npm run dev`
+4. On the phone (same Wi-Fi) open **`https://192.168.1.12:5173`**. The first time it says "Your connection is not private": tap **Advanced → Proceed**. That's normal for a dev computer.
+5. If it then loads forever: Windows Firewall is blocking it. Allow **Node.js** on **Private networks** (Windows asks when the server starts, or Claude can give the steps).
+
+Your PC's Wi-Fi address was `192.168.1.12` on 10 Dec. If it changes, run `ipconfig` and look for the `192.168.1.x` line.
+
+### Then check on the phone
+- [ ] Pinch zoom, ➕ ➖ 🔍, drag one finger on the empty board to move around
+- [ ] Lay a wire (tap a dot, tap another dot)
+- [ ] A code mission (e.g. 29 "Your first sketch"): 🧩 Code opens the slide-up sheet; 🔌 See the board; ▲ Bigger
+- [ ] Free Build: swipe the shelf rows
+- [ ] Turn the phone sideways
+- [ ] The 3D-looking parts
+- [ ] Tell Claude what to fix → then **commit** the 3D parts and the phone work
+
+### After that
+1. 📲 **Installable app (PWA)**: "Add to Home screen" icon, opens full screen, works offline.
+2. Split `src/Playground.tsx` (now ~2,800 lines) into smaller files.
+3. Chapter 3 keywords 9–12.
+4. Weekly email: cloud backend.
+5. Real board, Phase 1 (Chrome/Edge on a computer only, not phones).
+
+---
+
 ## 0. Where things stand right now
 
 | What | State |

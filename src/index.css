@@ -138,3 +138,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .code-ghost, .code-sparkle { animation: none; }
 }
+
+/* rows you swipe sideways on phones (the shelf): no scrollbar in the way */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

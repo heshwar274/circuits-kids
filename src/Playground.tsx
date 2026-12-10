@@ -14,6 +14,9 @@ import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
 import { NewSensorPart } from './components/NewSensors'
+import { Shade3dDefs } from './components/shade3d'
+import { useBoardView } from './useBoardView'
+import { usePhone, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
 import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor } from './sensors'
@@ -346,6 +349,10 @@ function RoomSlider(props: {
 const roundButton =
   'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-lg shadow hover:bg-slate-100'
 
+// the ➕ ➖ 🔍 buttons on the board
+const zoomButton =
+  'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-white/90 text-lg shadow-md hover:bg-white active:scale-95'
+
 export default function Playground() {
   const parts = useCircuit((s) => s.parts)
   const wires = useCircuit((s) => s.wires)
@@ -402,6 +409,24 @@ export default function Playground() {
   // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
   const [picked, setPicked] = useState<number[]>([])
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+
+  // ---------- 🔍 zoom and move around the board (pinch, mouse wheel, ➕ ➖ 🔍) ----------
+  const boardView = useBoardView(svgRef, () => {
+    // a second finger came down: whatever the first finger was doing stops
+    drag.current = null
+    setBox(null)
+    setPending((p) => (p?.drag ? null : p))
+  })
+  const { view, viewRef, fit } = boardView
+  const tf = `translate(${view.x} ${view.y}) scale(${view.s})` // board units → screen
+
+  // ---------- 📱 phones: upright (narrow) or sideways (short) ----------
+  const phone = usePhone()
+  const short = useShortScreen()
+  const compact = phone || short
+  const [menuOpen, setMenuOpen] = useState(false) // ⚙️ sound / theme / full screen, on phones
+  const [toolsOpen, setToolsOpen] = useState(false) // 🧰 the tools corner, folded away on upright phones
+  const [codeTall, setCodeTall] = useState(false) // the code sheet: half the screen, or nearly all of it
   const deletePicked = useCallback(() => {
     const gone = new Set(picked)
     useCircuit.setState((st) => {
@@ -777,7 +802,8 @@ export default function Playground() {
   // ---------- the 🧩 Code panel ----------
   const missionHasBoard = !!current?.parts.some((t) => isBoard(t))
   const codeAvailable = sandbox || missionHasBoard || !!boardPart
-  const [codeOpen, setCodeOpen] = useState(missionHasBoard)
+  // on a phone the code covers the shelf, so it starts closed there (open it with 🧩 Code)
+  const [codeOpen, setCodeOpen] = useState(() => missionHasBoard && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
   // the code area's width: drag its left edge to widen it; the board shrinks to match
   const [codeWidth, setCodeWidth] = useState(() => Math.max(CODE_MIN, Number(localStorage.getItem('code-width')) || CODE_MIN))
   const widthDrag = useRef<{ x: number; w: number } | null>(null)
@@ -1114,10 +1140,8 @@ export default function Playground() {
   const resistorChoices = current?.resistorValues ?? RESISTOR_VALUES
 
   // ---------- helpers ----------
-  const boardPoint = (e: React.PointerEvent) => {
-    const rect = svgRef.current!.getBoundingClientRect()
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top }
-  }
+  // where a finger or the mouse is, in board units (zoom and scroll taken out)
+  const boardPoint = (e: React.PointerEvent) => boardView.toWorld(e.clientX, e.clientY)
 
   const pointOf = (r: TerminalRef) => {
     const part = parts.find((p) => p.id === r.partId)!
@@ -1310,37 +1334,86 @@ export default function Playground() {
   const pillRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
 
-  const relocate = useCallback((onlyId?: number) => {
+  // keepInView: also bring the part back if it is outside the part of the board you can see
+  const relocate = useCallback((onlyId?: number, keepInView = false) => {
     const svg = svgRef.current
     if (!svg) return
     const board = svg.getBoundingClientRect()
+    // work in board units, measured from the top-left corner you can see right now (zoom and scroll taken out)
+    const v = viewRef.current
+    const ox = -v.x / v.s
+    const oy = -v.y / v.s
+    const W = board.width / v.s
+    const H = board.height / v.s
     const zones: Rect[] = []
     for (const ref of [voltRef, ohmRef, inspectorRef, pillRef, toolsRef]) {
       if (!ref.current) continue
       const b = ref.current.getBoundingClientRect()
-      zones.push(grow({ x: b.left - board.left, y: b.top - board.top, w: b.width, h: b.height }, 8))
+      zones.push(grow({ x: (b.left - board.left) / v.s, y: (b.top - board.top) / v.s, w: b.width / v.s, h: b.height / v.s }, 8))
     }
     const all = useCircuit.getState().parts
-    const placed = new Map<number, Rect>(all.map((p) => [p.id, partBox(p)]))
+    const placed = new Map<number, Rect>(
+      all.map((p) => {
+        const r = partBox(p)
+        return [p.id, { ...r, x: r.x - ox, y: r.y - oy }]
+      }),
+    )
 
     for (const p of all) {
       if (onlyId !== undefined && p.id !== onlyId) continue
       if (gliding.has(p.id) || spinning.has(p.id) || drag.current?.id === p.id) continue
       const r = placed.get(p.id)!
-      // only move it if a box hides a real chunk of it
-      if (!zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h)) continue
+      const outside = keepInView && (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H)
+      // only move it if a box hides a real chunk of it (or it is out of sight)
+      if (!outside && !zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h)) continue
       const others = [...placed].filter(([id]) => id !== p.id).map(([, rect]) => rect)
-      const spot = freeSpot({ w: r.w, h: r.h }, board.width, board.height, zones, others)
+      const spot = freeSpot({ w: r.w, h: r.h }, W, H, zones, others)
       placed.set(p.id, { ...r, x: spot.x, y: spot.y })
       glide(p.id, p.x, p.y, p.x + spot.x - r.x, p.y + spot.y - r.y)
     }
-  }, [])
+  }, [viewRef])
+
+  // upright phones: when the code sheet opens, fit the circuit into the strip of board still showing
+  // above it (so you see your LED blink while you type); when it closes, show the whole board again
+  const sheetFitted = useRef(false)
+  useEffect(() => {
+    if (!phone) return
+    const timer = setTimeout(() => {
+      const svg = svgRef.current
+      if (!svg) return
+      const r = svg.getBoundingClientRect()
+      const boxes = useCircuit.getState().parts.map(partBox)
+      if (!boxes.length) return
+      if (codeOpen) {
+        const height = window.innerHeight * (codeTall ? 0.08 : 0.38) - r.top
+        if (height < 90) return
+        fit(boxes, 10, { width: r.width, height })
+        sheetFitted.current = true
+      } else if (sheetFitted.current) {
+        fit(boxes)
+        sheetFitted.current = false
+      }
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [phone, codeOpen, codeTall, fit])
+
+  // a ready-made circuit too big for this screen (phones): zoom out once so all of it shows
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const svg = svgRef.current
+      if (!svg) return
+      const r = svg.getBoundingClientRect()
+      const boxes = useCircuit.getState().parts.map(partBox)
+      if (boxes.some((b) => b.x + b.w > r.width || b.y + b.h > r.height)) fit(boxes)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [fit])
 
   // when Volt's message, the Ohm card or the layout changes, check again
   useEffect(() => {
     const timer = setTimeout(() => relocate(), 350)
     return () => clearTimeout(timer)
-  }, [message, hint?.text, running, voltMin, focus, meterOn, hasLdr, showTools, codeOpen, relocate])
+  }, [message, hint?.text, running, voltMin, focus, meterOn, hasLdr, showTools, toolsOpen, codeOpen, relocate])
 
   useEffect(() => {
     const onResize = () => relocate()
@@ -1366,9 +1439,11 @@ export default function Playground() {
   }, [relocate])
 
   // add a part from the shelf, then make sure no box hides it
+  // (and that it lands where you can see it, even when the board is zoomed or moved)
   const add = (type: PartType) => {
+    const id = useCircuit.getState().nextId
     addPart(type)
-    setTimeout(() => relocate(), 80)
+    setTimeout(() => relocate(id, true), 80)
   }
 
   // ---------- the selected thing, for the inspector panel ----------
@@ -1378,60 +1453,70 @@ export default function Playground() {
   const selBox = selPart ? partBox(selPart) : null
   const rotateAt = selBox ? { x: selBox.x + selBox.w + 10, y: selBox.y - 10 } : null
 
-  // night board: a light halo so dark outlines still stand out; bright board: a soft shadow
+  // night board: a light halo so dark outlines still stand out; bright board: a close dark shadow plus a
+  // soft one further down-right, so parts look lifted off the board (light comes from the top-left)
   const partFilter = night
     ? 'drop-shadow(0 0 1.5px rgba(255,255,255,0.9)) drop-shadow(0 0 8px rgba(129,140,248,0.35))'
-    : 'drop-shadow(0 4px 4px rgba(15,23,42,0.18))'
+    : 'drop-shadow(1px 2px 1.5px rgba(15,23,42,0.28)) drop-shadow(5px 9px 7px rgba(15,23,42,0.16))'
 
   return (
-    <div className={`flex h-screen flex-col ${night ? 'bg-[#0b1026]' : 'bg-gradient-to-b from-sky-100 to-indigo-100'}`}>
+    <div className={`flex h-dvh flex-col ${night ? 'bg-[#0b1026]' : 'bg-gradient-to-b from-sky-100 to-indigo-100'}`}>
       {/* top bar: exit, compact mission card, theme + full screen */}
       {!focus && (
-        <header className="flex items-center gap-3 px-3 py-2">
+        <header className={`relative flex items-center ${compact ? 'gap-2 px-2 py-1.5' : 'gap-3 px-3 py-2'}`}>
           <button
             onClick={exitToMenu}
-            className="shrink-0 rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100"
+            aria-label="Exit"
+            className={`shrink-0 rounded-full bg-white font-extrabold text-slate-600 shadow hover:bg-slate-100 ${phone ? 'h-10 w-10' : 'px-4 py-2'}`}
           >
-            🏠 Exit
+            🏠{!phone && ' Exit'}
           </button>
           <h1 className={`hidden shrink-0 text-xl font-extrabold xl:block ${night ? 'text-sky-200' : 'text-sky-700'}`}>
             Circuit Kids ⚡
           </h1>
 
-          <div className="relative mx-auto flex min-w-0 max-w-3xl flex-1 items-center gap-3 rounded-2xl border-4 border-yellow-300 bg-yellow-50 px-4 py-1.5 shadow">
+          <div
+            className={`relative mx-auto flex min-w-0 max-w-3xl flex-1 items-center rounded-2xl border-4 border-yellow-300 bg-yellow-50 shadow ${
+              phone ? 'gap-2 px-2 py-1' : 'gap-3 px-4 py-1.5'
+            }`}
+          >
             {current ? (
               <>
                 <button
                   onClick={() => setShowSteps(!showSteps)}
                   title="Show all the steps"
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  className={`flex min-w-0 flex-1 items-center text-left ${phone ? 'gap-1.5' : 'gap-3'}`}
                 >
-                  <span className="truncate font-extrabold text-amber-700">
+                  <span className={`truncate font-extrabold text-amber-700 ${phone ? 'text-sm' : ''}`}>
                     ⭐ {step + 1}. {current.title}
                   </span>
                   <span className="hidden min-w-0 truncate text-sm font-bold text-slate-500 lg:inline">
                     {missionDone ? '🎉 Mission complete!' : nextStepLabel ? `Next: ${nextStepLabel}` : ''}
                   </span>
-                  <span className="ml-auto h-2.5 w-20 shrink-0 overflow-hidden rounded-full bg-yellow-200">
+                  <span className={`ml-auto h-2.5 w-20 shrink-0 overflow-hidden rounded-full bg-yellow-200 ${phone ? 'hidden' : ''}`}>
                     <span
                       className="block h-full rounded-full bg-green-400 transition-all duration-500"
                       style={{ width: `${(doneCount / steps.length) * 100}%` }}
                     />
                   </span>
-                  <span className="shrink-0 text-sm font-extrabold text-slate-500">
+                  <span className="ml-auto shrink-0 text-sm font-extrabold text-slate-500">
                     {doneCount}/{steps.length} {showSteps ? '▲' : '▼'}
                   </span>
                 </button>
                 {missionDone && (
                   <button
                     onClick={watchLesson}
-                    className="shrink-0 rounded-full bg-green-500 px-4 py-1.5 font-extrabold text-white shadow hover:bg-green-400"
+                    className={`shrink-0 rounded-full bg-green-500 font-extrabold text-white shadow hover:bg-green-400 ${phone ? 'px-3 py-1 text-sm' : 'px-4 py-1.5'}`}
                   >
-                    🎓 Lesson & next ➜
+                    {phone ? '🎓 Next ➜' : '🎓 Lesson & next ➜'}
                   </button>
                 )}
                 {showSteps && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-2 rounded-2xl border-4 border-yellow-300 bg-yellow-50 p-3 shadow-xl">
+                  <div
+                    className={`z-40 overflow-y-auto rounded-2xl border-4 border-yellow-300 bg-yellow-50 p-3 shadow-xl ${
+                      phone ? 'fixed inset-x-2 top-14 max-h-[60dvh]' : 'absolute left-0 right-0 top-full mt-2 max-h-[70dvh]'
+                    }`}
+                  >
                     {steps.map((s, i) => (
                       <p key={s.label} className="py-0.5 font-bold text-slate-700">
                         {s.done ? '✅' : '⬜'} {i + 1}. {s.label}
@@ -1442,11 +1527,13 @@ export default function Playground() {
               </>
             ) : (
               <>
-                <p className="flex-1 truncate font-extrabold text-amber-700">🎨 Free Build: make any circuit you like!</p>
+                <p className={`flex-1 truncate font-extrabold text-amber-700 ${phone ? 'text-sm' : ''}`}>
+                  {phone ? '🎨 Free Build' : '🎨 Free Build: make any circuit you like!'}
+                </p>
                 {nextStepIndex !== -1 && (
                   <button
                     onClick={() => startStep(nextStepIndex)}
-                    className="shrink-0 rounded-full bg-green-500 px-4 py-1.5 font-extrabold text-white shadow hover:bg-green-400"
+                    className={`shrink-0 rounded-full bg-green-500 font-extrabold text-white shadow hover:bg-green-400 ${phone ? 'px-3 py-1 text-sm' : 'px-4 py-1.5'}`}
                   >
                     {nextLabel(nextStepIndex)}
                   </button>
@@ -1455,20 +1542,51 @@ export default function Playground() {
             )}
           </div>
 
-          <button onClick={toggleMute} title={muted ? 'Sound on' : 'Mute the buzzer'} className={roundButton}>
-            {muted ? '🔇' : '🔊'}
-          </button>
-          <button onClick={toggleTheme} title={night ? 'Bright board' : 'Night board'} className={roundButton}>
-            {night ? '☀️' : '🌙'}
-          </button>
-          <button onClick={toggleFocus} title="Full screen: more room to build" className={roundButton}>
-            ⛶
-          </button>
+          {phone ? (
+            // upright phone: sound, theme and full screen fold into one ⚙️ button
+            <>
+              <button onClick={() => setMenuOpen(!menuOpen)} title="Settings" aria-label="Settings" className={roundButton}>
+                ⚙️
+              </button>
+              {menuOpen && (
+                <div className="absolute right-2 top-full z-40 mt-1 flex w-52 flex-col gap-1 rounded-2xl border-4 border-sky-200 bg-white p-2 shadow-xl">
+                  {[
+                    { label: muted ? '🔇 Sound is off' : '🔊 Sound is on', act: toggleMute },
+                    { label: night ? '☀️ Bright board' : '🌙 Night board', act: toggleTheme },
+                    { label: '⛶ Full screen', act: toggleFocus },
+                  ].map((o) => (
+                    <button
+                      key={o.label}
+                      onClick={() => {
+                        o.act()
+                        setMenuOpen(false)
+                      }}
+                      className="rounded-xl px-3 py-2 text-left font-extrabold text-slate-700 hover:bg-sky-50"
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <button onClick={toggleMute} title={muted ? 'Sound on' : 'Mute the buzzer'} className={roundButton}>
+                {muted ? '🔇' : '🔊'}
+              </button>
+              <button onClick={toggleTheme} title={night ? 'Bright board' : 'Night board'} className={roundButton}>
+                {night ? '☀️' : '🌙'}
+              </button>
+              <button onClick={toggleFocus} title="Full screen: more room to build" className={roundButton}>
+                ⛶
+              </button>
+            </>
+          )}
         </header>
       )}
 
       {/* the playground board */}
-      <div className={`mx-3 flex min-h-0 flex-1 gap-3 ${focus ? 'mt-3' : ''}`}>
+      <div className={`flex min-h-0 flex-1 ${compact ? 'mx-2 gap-2' : 'mx-3 gap-3'} ${focus ? (compact ? 'mt-2' : 'mt-3') : ''}`}>
       <main
         className={`relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-3xl border-4 shadow-inner ${
           night ? 'border-indigo-400/40' : 'border-sky-300'
@@ -1478,18 +1596,20 @@ export default function Playground() {
           ref={svgRef}
           className="absolute inset-0 block h-full w-full"
           style={{ touchAction: 'none' }}
+          {...boardView.handlers}
         >
           <defs>
             <radialGradient id="board-bg" cx="50%" cy="40%" r="75%">
               <stop offset="0%" stopColor={night ? '#1d2a5c' : '#ffffff'} />
               <stop offset="100%" stopColor={night ? '#0b1026' : '#e0f2fe'} />
             </radialGradient>
-            <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform={tf}>
               <circle cx="12" cy="12" r="1.6" fill={night ? '#3a4888' : '#bae6fd'} />
             </pattern>
             <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="4" />
             </filter>
+            <Shade3dDefs />
           </defs>
           <rect width="100%" height="100%" fill="url(#board-bg)" />
           {drawWorld && world && (
@@ -1517,9 +1637,11 @@ export default function Playground() {
               setShowSteps(false)
               setPicked([])
               if (hideCircuit) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              // a finger on the empty board moves the view; the mouse drags a box to pick many parts
+              if (e.pointerType !== 'mouse') return boardView.startPan(e)
               const pt = boardPoint(e)
               setBox({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y })
-              e.currentTarget.setPointerCapture(e.pointerId)
             }}
             onPointerMove={(e) => {
               if (!box) return
@@ -1540,6 +1662,7 @@ export default function Playground() {
             }}
           />
           {/* the box being dragged, and the parts picked */}
+          <g transform={tf}>
           {box && (
             <rect
               x={Math.min(box.x0, box.x1)}
@@ -1561,6 +1684,8 @@ export default function Playground() {
               return <rect key={`pick-${id}`} x={q.x - 8} y={q.y - 8} width={q.w + 16} height={q.h + 16} rx="12" fill="rgba(56,189,248,0.1)" stroke="#38bdf8" strokeWidth="3" strokeDasharray="8 5" pointerEvents="none" />
             })}
 
+          </g>
+
           {/* the world's tappable things: sun, rain cloud… */}
           {showWorld && world && (
             <g className="world-fade-in">
@@ -1569,7 +1694,7 @@ export default function Playground() {
           )}
 
           {/* the circuit: parts, wires, dots (hidden in the real-life view) */}
-          <g style={{ display: hideCircuit ? 'none' : undefined }}>
+          <g transform={tf} style={{ display: hideCircuit ? 'none' : undefined }}>
           {/* parts */}
           {parts.map((p) => (
             <g
@@ -1716,6 +1841,16 @@ export default function Playground() {
                   strokeLinecap="round"
                   style={{ pointerEvents: 'none' }}
                 />
+                {/* a bright line along the middle makes the wire look round, like a real cable */}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#bbf7d0"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  opacity="0.85"
+                  style={{ pointerEvents: 'none' }}
+                />
                 {flowing && (
                   <path
                     d={d}
@@ -1822,8 +1957,10 @@ export default function Playground() {
           {pending && !pending.drag && (
             <>
               <rect
-                width="100%"
-                height="100%"
+                x="-20000"
+                y="-20000"
+                width="40000"
+                height="40000"
                 fill="transparent"
                 style={{ cursor: 'crosshair' }}
                 onPointerMove={moveWire}
@@ -1899,6 +2036,29 @@ export default function Playground() {
           </g>
         </svg>
 
+        {/* 🔍 zoom buttons, and on upright phones the 🧰 tools button (right side of the board) */}
+        {!hideCircuit && (
+          <div
+            className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col gap-1.5 ${
+              !phone && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
+            }`}
+          >
+            <button onClick={() => boardView.zoomBy(1.25)} title="Zoom in" aria-label="Zoom in" className={zoomButton}>➕</button>
+            <button onClick={() => boardView.zoomBy(0.8)} title="Zoom out" aria-label="Zoom out" className={zoomButton}>➖</button>
+            <button onClick={() => fit(parts.map(partBox))} title="Show my whole circuit" aria-label="Show my whole circuit" className={zoomButton}>🔍</button>
+            {phone && showTools && (
+              <button
+                onClick={() => setToolsOpen(!toolsOpen)}
+                title="Tools: meter, sun, sensors"
+                aria-label="Tools"
+                className={`${zoomButton} ${toolsOpen ? 'ring-4 ring-amber-300' : ''}`}
+              >
+                🧰
+              </button>
+            )}
+          </div>
+        )}
+
         {/* the world's name, tip and buttons (top-left of the board) */}
         {world && (
           <div className="absolute left-3 top-3 z-10 flex max-w-[60%] flex-wrap items-center gap-2">
@@ -1955,8 +2115,20 @@ export default function Playground() {
         )}
 
         {/* tools (bottom-right): the meter, the sun slider, the room's sensors, the phone and the car arena */}
-        {showTools && (
-          <div ref={toolsRef} className="absolute bottom-3 right-3 flex max-h-[calc(100%-1.5rem)] w-60 flex-col gap-2 overflow-y-auto">
+        {showTools && (!phone || toolsOpen) && (
+          <div
+            ref={toolsRef}
+            className={
+              phone
+                ? 'absolute inset-x-2 top-2 z-20 flex max-h-[60%] flex-col gap-2 overflow-y-auto'
+                : 'absolute bottom-3 right-3 flex max-h-[calc(100%-1.5rem)] w-60 flex-col gap-2 overflow-y-auto'
+            }
+          >
+            {phone && (
+              <button onClick={() => setToolsOpen(false)} className="self-end rounded-full bg-white px-3 py-1 text-sm font-extrabold text-slate-600 shadow">
+                ✕ Close tools
+              </button>
+            )}
             {meterOn && (
               <div className="rounded-2xl border-4 border-yellow-400 bg-yellow-300 p-3 shadow-lg">
                 <div className="rounded-lg bg-lime-200 px-3 py-2 text-center font-mono text-3xl font-extrabold text-slate-800">
@@ -2124,7 +2296,7 @@ export default function Playground() {
 
         {/* inspector (top-right) when something is selected */}
         {picked.length > 0 && !hideCircuit && (
-          <div className="absolute right-3 top-3 z-10 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
+          <div className={`${phone ? 'absolute inset-x-2 bottom-2 z-20' : 'absolute right-3 top-3 z-10 w-64'} rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}>
             <p className="font-extrabold text-slate-700">☑️ {picked.length} parts selected</p>
             <p className="mt-1 text-xs font-bold text-slate-500">Their wires go too. Shift/Ctrl-click a part to add or remove it.</p>
             <div className="mt-3 flex gap-2">
@@ -2138,7 +2310,12 @@ export default function Playground() {
           </div>
         )}
         {selected && !hideCircuit && (
-          <div ref={inspectorRef} className="absolute right-3 top-3 w-64 rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg">
+          <div
+            ref={inspectorRef}
+            className={`${
+              phone ? 'absolute inset-x-2 bottom-2 z-20' : 'absolute right-3 top-3 w-64'
+            } max-h-[calc(100%-1rem)] overflow-y-auto rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}
+          >
             {selPart?.type === 'led' && (
               <>
                 <p className="font-extrabold text-slate-700">💡 LED colour</p>
@@ -2324,11 +2501,13 @@ export default function Playground() {
                 🗑️ Delete
               </button>
             </div>
-            <p className="mt-2 text-[11px] font-bold text-slate-400">Tip: drag a box on the empty board to pick many parts at once.</p>
+            {!compact && <p className="mt-2 text-[11px] font-bold text-slate-400">Tip: drag a box on the empty board to pick many parts at once.</p>}
           </div>
         )}
 
         {/* Volt + speech bubble (pointer-events-none so it never blocks dragging) */}
+        {/* (on an upright phone the part's settings sit here instead, while a part is picked) */}
+        {!(phone && (selected || picked.length > 0) && !hideCircuit) && (
         <div ref={voltRef} className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2">
           <button
             onClick={() => setVoltMin(!voltMin)}
@@ -2341,7 +2520,11 @@ export default function Playground() {
             )}
           </button>
           {!voltMin && (
-          <div className={`mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 px-4 py-2 text-base font-bold text-slate-700 shadow ${hint ? 'border-yellow-300 bg-yellow-50' : 'border-sky-300 bg-white'}`}>
+          <div
+            className={`rounded-2xl rounded-bl-none border-4 font-bold text-slate-700 shadow ${
+              compact ? 'mb-6 max-w-[min(24rem,calc(100vw-7.5rem))] px-3 py-1.5 text-sm' : 'mb-10 max-w-sm px-4 py-2 text-base'
+            } ${hint ? 'border-yellow-300 bg-yellow-50' : 'border-sky-300 bg-white'}`}
+          >
             {exploring && (
               <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-green-600">
                 🔧 Explore mode · click “Lesson & next ➜” at the top when you're ready
@@ -2389,6 +2572,7 @@ export default function Playground() {
           </div>
           )}
         </div>
+        )}
 
         {helpOpen && solution && boardType && (
           <CodeHelp
@@ -2437,8 +2621,37 @@ export default function Playground() {
 
       {/* the 🧩 Code panel, beside the board */}
       {codeOpen && (
-        <aside className="relative hidden shrink-0 md:block" style={{ width: codeWidth }}>
-          {/* drag the left edge to make the code wider (never narrower than the start size) */}
+        <aside
+          className={
+            phone
+              ? 'fixed inset-x-0 bottom-0 z-30 flex flex-col gap-1.5 rounded-t-3xl bg-indigo-200/95 p-1.5 shadow-2xl'
+              : short
+                ? 'fixed inset-y-0 right-0 z-30 flex flex-col gap-1.5 bg-indigo-200/95 p-1.5 shadow-2xl'
+                : 'relative shrink-0'
+          }
+          style={phone ? { height: codeTall ? '92dvh' : '62dvh' } : short ? { width: 'min(60vw, 560px)' } : { width: codeWidth }}
+        >
+          {/* phones: the code slides over the board; a bar to peek at the board or make it bigger */}
+          {compact && (
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                onClick={() => setCodeOpen(false)}
+                className="rounded-full bg-white px-3 py-1.5 text-sm font-extrabold text-slate-700 shadow"
+              >
+                🔌 See the board
+              </button>
+              {phone && (
+                <button
+                  onClick={() => setCodeTall(!codeTall)}
+                  className="ml-auto rounded-full bg-white px-3 py-1.5 text-sm font-extrabold text-slate-700 shadow"
+                >
+                  {codeTall ? '▼ Smaller' : '▲ Bigger'}
+                </button>
+              )}
+            </div>
+          )}
+          {compact ? null : (
+          /* drag the left edge to make the code wider (never narrower than the start size) */
           <div
             title="Drag to make the code area wider"
             onPointerDown={(e) => {
@@ -2458,6 +2671,8 @@ export default function Playground() {
           >
             <span className="h-16 w-1.5 rounded-full bg-indigo-300 transition group-hover:h-24 group-hover:bg-indigo-500" />
           </div>
+          )}
+          <div className={compact ? 'min-h-0 flex-1' : 'h-full'}>
           {lang === 'code' ? (
             <CodeEditor
               board={boardType ?? null}
@@ -2465,7 +2680,11 @@ export default function Playground() {
               onChange={setCode}
               view={runtime.view}
               running={running}
-              onRun={setRunning}
+              onRun={(go) => {
+                setRunning(go)
+                // phones: ▶ from the code shows the board, so you see what your code does
+                if (go && compact && !runtime.stepping) setCodeOpen(false)
+              }}
               trace={traceNow}
               serial={runtime.out.serial}
               stepping={runtime.stepping}
@@ -2493,20 +2712,22 @@ export default function Playground() {
               }}
             />
           )}
+          </div>
         </aside>
       )}
       </div>
 
       {/* bottom toy-shelf */}
-      <footer className="flex items-center justify-between gap-3 px-3 py-2">
-        <div className="flex min-w-0 flex-col gap-2">
+      <footer className={`flex items-center justify-between ${compact ? 'gap-2 px-2 py-1.5' : 'gap-3 px-3 py-2'}`}>
+        <div className={`flex min-w-0 flex-col ${compact ? 'flex-1 gap-1.5' : 'gap-2'}`}>
         {sandbox && (
-          <div className="flex flex-wrap gap-1.5">
+          // phones: one row you swipe sideways
+          <div className={`flex gap-1.5 ${compact ? 'no-scrollbar flex-nowrap overflow-x-auto' : 'flex-wrap'}`}>
             {SHELF_CATS.map((c) => (
               <button
                 key={c.id}
                 onClick={() => setShelfCat(c.id)}
-                className={`rounded-full px-3 py-1 text-sm font-extrabold shadow transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-extrabold shadow transition ${
                   shelfCat === c.id ? 'bg-yellow-300 text-slate-900 ring-2 ring-white' : 'bg-white/15 text-sky-100 hover:bg-white/25'
                 }`}
               >
@@ -2515,13 +2736,13 @@ export default function Playground() {
             ))}
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className={`flex gap-2 ${compact ? 'no-scrollbar flex-nowrap overflow-x-auto py-1' : 'flex-wrap'}`}>
           {shelf.map((s) => (
             <button
               key={s.type}
               onClick={() => add(s.type)}
-              className={`flex items-center gap-2 rounded-2xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 border-white text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                compact ? 'h-11 px-2.5' : shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${s.color}`}
             >
               <span className="text-2xl">{s.type === 'transistor' ? <TransistorIcon /> : s.emoji}</span>
@@ -2532,8 +2753,8 @@ export default function Playground() {
             <button
               onClick={() => setCodeOpen(!codeOpen)}
               title="Write code for your board with blocks"
-              className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                compact ? 'h-11 px-2.5' : shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'}`}
             >
               <span className="text-2xl">🧩</span>
@@ -2544,8 +2765,8 @@ export default function Playground() {
             <button
               onClick={toggleMeter}
               title="Measure voltage: tap two terminals"
-              className={`flex items-center gap-2 rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
-                shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                compact ? 'h-11 px-2.5' : shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
               } ${meterOn ? 'border-yellow-500 bg-yellow-300' : 'border-white bg-yellow-100 hover:bg-yellow-200'}`}
             >
               <span className="text-2xl">📟</span>
@@ -2555,17 +2776,21 @@ export default function Playground() {
         </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className={`flex shrink-0 items-center ${compact ? 'gap-2' : 'gap-3'}`}>
           <button
             onClick={removeLast}
             disabled={historyCount === 0}
-            className="rounded-full bg-white px-4 py-2.5 font-extrabold text-slate-600 shadow hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Clear"
+            title="Take away the last thing you added"
+            className={`rounded-full bg-white font-extrabold text-slate-600 shadow hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 ${
+              compact ? 'h-11 w-11' : 'px-4 py-2.5'
+            }`}
           >
-            🗑️ Clear
+            🗑️{!compact && ' Clear'}
           </button>
           <button
             onClick={() => setRunning(!running)}
-            className={`rounded-full px-7 py-3 text-lg font-extrabold text-white shadow-lg transition active:scale-95 ${
+            className={`rounded-full font-extrabold text-white shadow-lg transition active:scale-95 ${compact ? 'px-5 py-2.5 text-base' : 'px-7 py-3 text-lg'} ${
               running ? 'bg-rose-500 hover:bg-rose-400' : 'bg-green-500 hover:bg-green-400'
             }`}
           >

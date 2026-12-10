@@ -1,5 +1,6 @@
 import { formatOhms } from '../store'
 import { ldrOhms } from '../sim'
+import { Ball, MetalLeg, Rim, Term } from './shade3d'
 
 type LDRProps = {
   x: number
@@ -30,14 +31,16 @@ export default function LDR({ x, y, light = 0.8, rotation = 0 }: LDRProps) {
       ))}
 
       {/* wire leads */}
-      <line x1="6" y1="22" x2="30" y2="22" stroke="#6b7280" strokeWidth="4" />
-      <line x1="70" y1="22" x2="94" y2="22" stroke="#6b7280" strokeWidth="4" />
+      <MetalLeg x1={6} y1={22} x2={30} y2={22} />
+      <MetalLeg x1={70} y1={22} x2={94} y2={22} />
 
       {/* the sensor disc with its wiggly track */}
+      <Rim cx={50} cy={22} r={20} fill="#64748b" depth={4} />
       <circle cx="50" cy="22" r="20" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
       <circle cx="50" cy="22" r="17" fill="#fb923c" stroke="#c2410c" strokeWidth="1.5" />
       <path d="M 37 13 H 63 V 17.5 H 37 V 22 H 63 V 26.5 H 37 V 31 H 63" fill="none" stroke="#7c2d12" strokeWidth="2" />
-      {/* the clear coating catches the light */}
+      {/* the clear coating bulges up and catches the light */}
+      <Ball cx={50} cy={22} r={20} opacity={0.8} />
       <ellipse cx="43" cy="14" rx="6" ry="3" fill="white" opacity={0.25 + 0.5 * light} />
       {light > 0.5 && (
         <circle cx="50" cy="22" r="20" fill="#fde047" opacity="0">
@@ -63,8 +66,8 @@ export default function LDR({ x, y, light = 0.8, rotation = 0 }: LDRProps) {
       </text>
 
       {/* terminals */}
-      <circle cx="6" cy="22" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="94" cy="22" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={6} y={22} color="#2563eb" />
+      <Term x={94} y={22} color="#2563eb" />
     </g>
   )
 }

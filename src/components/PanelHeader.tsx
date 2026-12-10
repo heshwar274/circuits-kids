@@ -18,7 +18,7 @@ export default function PanelHeader<T extends string>({
   children?: ReactNode // extra buttons, shown before the running light
 }) {
   return (
-    <div className="flex items-center gap-1 border-b-2 border-indigo-200 bg-indigo-100 px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-1 border-b-2 border-indigo-200 bg-indigo-100 px-2 py-1.5">
       {tabs.map((t) => (
         <button
           key={t.id}

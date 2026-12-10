@@ -1,3 +1,5 @@
+import { Ball, MetalLeg, Slab, Term } from './shade3d'
+
 type SwitchProps = {
   x: number
   y: number
@@ -10,18 +12,22 @@ export default function Switch({ x, y, closed = false, rotation = 0 }: SwitchPro
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* wire leads */}
-      <line x1="6" y1="40" x2="22" y2="40" stroke="#6b7280" strokeWidth="4" />
-      <line x1="78" y1="40" x2="94" y2="40" stroke="#6b7280" strokeWidth="4" />
+      <MetalLeg x1={6} y1={40} x2={22} y2={40} />
+      <MetalLeg x1={78} y1={40} x2={94} y2={40} />
 
       {/* black body with a silver nut, like a real toggle switch */}
-      <rect x="16" y="28" width="68" height="24" rx="4" fill="#1f2937" stroke="#000" strokeWidth="2" />
-      <rect x="20" y="31" width="60" height="4" rx="2" fill="white" opacity="0.15" />
+      <Slab x={16} y={28} w={68} h={24} rx={4} fill="#2b3544" edge="#000" depth={6} />
+      {/* the silver nut, lit from above */}
       <polygon points="40,28 60,28 64,22 36,22" fill="#cbd5e1" stroke="#475569" strokeWidth="1.5" />
+      <polygon points="38,24 62,24 63,22 37,22" fill="white" opacity="0.7" />
 
       {/* the metal lever: tipped right = ON, tipped left = OFF (it flips smoothly) */}
       <g style={{ transform: `rotate(${closed ? 30 : -30}deg)`, transformBox: 'view-box', transformOrigin: '50px 25px', transition: 'transform 0.18s ease-out' }}>
         <rect x="47" y="2" width="6" height="23" rx="3" fill="#e2e8f0" stroke="#475569" strokeWidth="1.5" />
+        <rect x="51" y="4" width="1.6" height="19" rx="0.8" fill="#64748b" opacity="0.6" />
+        <rect x="48.2" y="4" width="1.6" height="19" rx="0.8" fill="white" />
         <circle cx="50" cy="3" r="5" fill={closed ? '#16a34a' : '#dc2626'} stroke="#1f2937" strokeWidth="1.5" />
+        <Ball cx={50} cy={3} r={5} />
       </g>
 
       {/* a little light inside the body shows when it connects */}
@@ -45,8 +51,8 @@ export default function Switch({ x, y, closed = false, rotation = 0 }: SwitchPro
       </text>
 
       {/* terminals */}
-      <circle cx="6" cy="40" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
-      <circle cx="94" cy="40" r="7" fill="white" stroke="#2563eb" strokeWidth="3" />
+      <Term x={6} y={40} color="#2563eb" />
+      <Term x={94} y={40} color="#2563eb" />
     </g>
   )
 }

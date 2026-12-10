@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { HeaderPins, Label, Print } from './MoreParts'
+import { Slab } from './shade3d'
 import { SENSOR_INFO } from '../sensors'
 import type { NewSensor, SensorRoom } from '../sensors'
 
@@ -22,7 +23,7 @@ const PIN_COLORS: Record<string, string> = { vcc: '#dc2626', gnd: '#111827' }
 function Pcb({ w, fill, edge, name, powered, rotation, children }: { w: number; fill: string; edge: string; name: string; powered: boolean; rotation: number; children: ReactNode }) {
   return (
     <>
-      <rect x="4" y="4" width={w - 8} height="58" rx="6" fill={fill} stroke={edge} strokeWidth="2" />
+      <Slab x={4} y={4} w={w - 8} h={58} rx={6} fill={fill} edge={edge} depth={6} sheen={0.5} />
       {children}
       <circle cx={w - 14} cy="14" r="3" fill={powered ? '#4ade80' : '#0f172a'} />
       {powered && <circle cx={w - 14} cy="14" r="6" fill="#4ade80" opacity="0.35" />}

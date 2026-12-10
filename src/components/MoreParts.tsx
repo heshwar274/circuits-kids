@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { BOARDS, boardTerminals, pinLabel } from '../board'
 import type { BoardType } from '../board'
+import { Ball, MetalLeg, MetalPath, Rim, SheenPath, SheenRect, Slab, Term } from './shade3d'
 
 // Drawings of the bigger parts, made to look like the real ones in an electronics kit:
 // motor, pump, transistor, Arduino Uno, ESP32, sensor modules, servo, RGB LED, LCD, relay and robot car.
@@ -36,13 +37,11 @@ export const Print = (props: { x: number; y: number; text: string; rotation?: nu
   <Label {...props} size={props.size ?? 8} fill={props.fill ?? '#f8fafc'} halo={false} />
 )
 
-const Terminal = ({ x, y, color = '#2563eb' }: { x: number; y: number; color?: string }) => (
-  <circle cx={x} cy={y} r="7" fill="white" stroke={color} strokeWidth="3" />
-)
+const Terminal = Term
 
 // a straight metal leg from a part down to its terminal
-const Leg = ({ x, y1, y2, color = '#9ca3af' }: { x: number; y1: number; y2: number; color?: string }) => (
-  <line x1={x} y1={y1} x2={x} y2={y2} stroke={color} strokeWidth="3.5" strokeLinecap="round" />
+const Leg = ({ x, y1, y2, color = '#8b95a5' }: { x: number; y1: number; y2: number; color?: string }) => (
+  <MetalLeg x1={x} y1={y1} x2={x} y2={y2} width={3.5} color={color === '#e5e7eb' ? '#a8b2c0' : color} />
 )
 
 // a coloured wire with a darker edge, curving from (x1,y1) to (x2,y2)
@@ -50,6 +49,7 @@ const Cable = ({ d, color }: { d: string; color: string }) => (
   <>
     <path d={d} fill="none" stroke="#0f172a" strokeWidth="5.5" strokeLinecap="round" opacity="0.5" />
     <path d={d} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" />
+    <path d={d} fill="none" stroke="white" strokeWidth="1" strokeLinecap="round" opacity="0.4" />
   </>
 )
 
@@ -60,6 +60,7 @@ export function HeaderPins({ pins, y, rotation = 0, board = '#1d4ed8' }: { pins:
       {pins.map((p) => (
         <g key={p.name}>
           <rect x={p.x - 5} y={y - 22} width="10" height="9" fill="#111827" />
+          <rect x={p.x - 5} y={y - 22} width="10" height="2" fill="#475569" />
           <Leg x={p.x} y1={y - 14} y2={y} color="#e5e7eb" />
           <Label x={p.x} y={y - 28} text={p.name} rotation={rotation} size={7.5} fill={board === 'light' ? '#1f2937' : '#f8fafc'} halo={board === 'light' ? 'white' : '#0f172a'} />
         </g>
@@ -99,11 +100,14 @@ export function Motor({ x, y, speed = 0, rotation = 0 }: { x: number; y: number;
       <Cable d="M 58 80 C 58 86, 70 84, 70 94" color="#111827" />
       {/* the motor can */}
       <rect x="30" y="38" width="40" height="38" rx="5" fill="url(#motor-can)" stroke={INK} strokeWidth="2" />
+      {/* the can's round top, seen from a little above */}
+      <ellipse cx="50" cy="39" rx="19" ry="4" fill="#e2e8f0" stroke={INK} strokeWidth="1.5" />
       <rect x="30" y="68" width="40" height="10" rx="2" fill="#111827" />
       <rect x="39" y="76" width="6" height="5" fill={COPPER} />
       <rect x="55" y="76" width="6" height="5" fill={COPPER} />
       <rect x="35" y="44" width="4" height="22" rx="2" fill="white" opacity="0.6" />
       <rect x="46" y="30" width="8" height="9" rx="2" fill="#94a3b8" stroke={INK} strokeWidth="1.5" />
+      <SheenRect x={46} y={30} w={8} h={9} rx={2} tube />
       <line x1="50" y1="30" x2="50" y2="20" stroke="#475569" strokeWidth="3" />
       {/* motion blur disc when fast */}
       {spinning && <ellipse cx="50" cy="20" rx="34" ry="9" fill="#7dd3fc" opacity={0.25 * Math.abs(speed)} />}
@@ -114,7 +118,10 @@ export function Motor({ x, y, speed = 0, rotation = 0 }: { x: number; y: number;
         )}
         <path d="M 50 20 C 60 10, 82 12, 84 19 C 80 24, 60 24, 50 20 Z" fill="#0ea5e9" stroke={INK} strokeWidth="1.5" />
         <path d="M 50 20 C 40 30, 18 28, 16 21 C 20 16, 40 16, 50 20 Z" fill="#0284c7" stroke={INK} strokeWidth="1.5" />
+        <path d="M 50 20 C 60 13, 76 13, 80 17" fill="none" stroke="white" strokeWidth="1.5" opacity="0.6" />
+        <path d="M 50 20 C 40 17, 26 17, 20 19" fill="none" stroke="white" strokeWidth="1.5" opacity="0.45" />
         <circle cx="50" cy="20" r="4" fill="#f8fafc" stroke={INK} strokeWidth="1.5" />
+        <Ball cx={50} cy={20} r={4} />
       </g>
       {spinning && <Label x={90} y={44} text="💨" rotation={rotation} size={15} halo={false} />}
       <Terminal x={30} y={94} color="#dc2626" />
@@ -133,11 +140,14 @@ export function Pump({ x, y, speed = 0 }: { x: number; y: number; speed?: number
       <Cable d="M 34 62 C 34 70, 30 72, 30 84" color="#dc2626" />
       <Cable d="M 44 62 C 44 72, 70 70, 70 84" color="#111827" />
       {/* body: black cylinder with a white top */}
+      <rect x="18" y="34" width="46" height="34" rx="8" fill="#000" />
       <rect x="18" y="30" width="46" height="34" rx="8" fill="#1f2937" stroke={INK} strokeWidth="2" />
+      <SheenRect x={18} y={30} w={46} h={34} rx={8} tube opacity={0.9} />
       <rect x="18" y="30" width="46" height="10" rx="5" fill="#f8fafc" stroke={INK} strokeWidth="2" />
       {[24, 32, 40, 48, 56].map((gx) => (
         <rect key={gx} x={gx} y="48" width="3" height="12" rx="1" fill="#475569" />
       ))}
+      <SheenRect x={18} y={30} w={46} h={10} rx={5} />
       <rect x="64" y="33" width="10" height="7" rx="2" fill="#f8fafc" stroke={INK} strokeWidth="1.5" />
       {/* the clear tube */}
       <path d="M 74 36 C 92 36, 92 30, 92 6" fill="none" stroke="#bae6fd" strokeWidth="8" strokeLinecap="round" opacity="0.9" />
@@ -172,11 +182,13 @@ export function Transistor({ x, y, on = false, rotation = 0 }: { x: number; y: n
         </circle>
       )}
       {/* legs: E, B, C (bent out at the bottom) */}
-      <path d="M 27 58 V 72 L 15 86 V 104" fill="none" stroke="#9ca3af" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M 35 58 V 104" fill="none" stroke="#9ca3af" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M 43 58 V 72 L 55 86 V 104" fill="none" stroke="#9ca3af" strokeWidth="3.5" strokeLinecap="round" />
+      <MetalPath d="M 27 58 V 72 L 15 86 V 104" />
+      <MetalPath d="M 35 58 V 104" />
+      <MetalPath d="M 43 58 V 72 L 55 86 V 104" />
       {/* body: flat face towards us, round back */}
-      <path d="M 14 58 V 28 A 21 21 0 0 1 56 28 V 58 Z" fill="#111827" stroke="#000" strokeWidth="2" />
+      <path d="M 14 62 V 32 A 21 21 0 0 1 56 32 V 62 Z" fill="#000" />
+      <path d="M 14 58 V 28 A 21 21 0 0 1 56 28 V 58 Z" fill="#1f2937" stroke="#000" strokeWidth="2" />
+      <SheenPath d="M 14 58 V 28 A 21 21 0 0 1 56 28 V 58 Z" opacity={0.9} />
       <path d="M 18 30 A 17 17 0 0 1 30 14" fill="none" stroke="white" strokeWidth="2" opacity="0.35" />
       <Print x={35} y={36} text="2N" size={9} fill="#cbd5e1" />
       <Print x={35} y={47} text="2222" size={8} fill="#cbd5e1" />
@@ -279,7 +291,7 @@ function ArduinoUno({ running, pinHigh, talking, rotation }: Omit<BoardProps, 'x
   return (
     <>
       {/* the teal board, with mounting holes */}
-      <rect x="0" y="0" width={w} height={h} rx="10" fill="#00878f" stroke="#005f63" strokeWidth="2.5" />
+      <Slab x={0} y={0} w={w} h={h} rx={10} fill="#00878f" edge="#005f63" sw={2.5} depth={7} sheen={0.45} />
       {[
         [14, 40],
         [14, 140],
@@ -289,18 +301,25 @@ function ArduinoUno({ running, pinHigh, talking, rotation }: Omit<BoardProps, 'x
         <circle key={`${hx}-${hy}`} cx={hx} cy={hy} r="5" fill="#f8fafc" stroke="#d1d5db" strokeWidth="2" />
       ))}
       {/* silver USB-B port and black power jack, sticking out on the left */}
-      <rect x="-14" y="44" width="52" height="40" rx="3" fill="#d1d5db" stroke="#64748b" strokeWidth="2" />
+      <Slab x={-14} y={44} w={52} h={40} rx={3} fill="#d1d5db" edge="#64748b" depth={5} />
       <rect x="-10" y="52" width="16" height="24" rx="2" fill="#94a3b8" />
-      <rect x="-10" y="100" width="44" height="34" rx="4" fill="#1f2937" stroke="#000" strokeWidth="1.5" />
+      <Slab x={-10} y={100} w={44} h={34} rx={4} fill="#1f2937" edge="#000" sw={1.5} depth={5} />
       <circle cx="4" cy="117" r="7" fill="#0f172a" stroke="#475569" strokeWidth="2" />
       {/* reset button */}
-      <rect x="50" y="40" width="18" height="18" rx="2" fill="#e2e8f0" stroke="#64748b" strokeWidth="1.5" />
+      <Slab x={50} y={40} w={18} h={18} rx={2} fill="#e2e8f0" edge="#64748b" sw={1.5} depth={3} />
       <circle cx="59" cy="49" r="5" fill="#dc2626" />
+      <Ball cx={59} cy={49} r={5} />
       <Print x={59} y={66} text="RESET" rotation={rotation} size={6} />
       {/* crystal and capacitors */}
       <rect x="80" y="96" width="26" height="12" rx="6" fill="#e5e7eb" stroke="#64748b" strokeWidth="1.5" />
-      <circle cx="58" cy="128" r="9" fill="#475569" stroke="#1f2937" strokeWidth="1.5" />
-      <circle cx="80" cy="128" r="9" fill="#475569" stroke="#1f2937" strokeWidth="1.5" />
+      <SheenRect x={80} y={96} w={26} h={12} rx={6} opacity={0.9} />
+      {[58, 80].map((cx) => (
+        <g key={cx}>
+          <Rim cx={cx} cy={128} r={9} fill="#1f2937" depth={3} />
+          <circle cx={cx} cy={128} r="9" fill="#475569" stroke="#1f2937" strokeWidth="1.5" />
+          <Ball cx={cx} cy={128} r={9} />
+        </g>
+      ))}
       {/* the ATmega328P chip, with its legs */}
       {Array.from({ length: 14 }).map((_, i) => (
         <g key={i}>
@@ -308,7 +327,7 @@ function ArduinoUno({ running, pinHigh, talking, rotation }: Omit<BoardProps, 'x
           <rect x={136 + i * 10.5} y="125" width="4" height="5" fill={METAL} />
         </g>
       ))}
-      <rect x="130" y="96" width="152" height="30" rx="2" fill="#1f2937" stroke="#000" strokeWidth="1.5" />
+      <Slab x={130} y={96} w={152} h={30} rx={2} fill="#1f2937" edge="#000" sw={1.5} depth={4} sheen={0.5} />
       <circle cx="137" cy="111" r="3" fill="#0f172a" stroke="#475569" strokeWidth="1" />
       <Print x={206} y={111} text="ATMEGA328P" rotation={rotation} size={8} fill="#94a3b8" />
       {/* status LEDs: L (pin 13), TX, RX, ON */}
@@ -341,9 +360,9 @@ function Esp32DevKit({ running, pinHigh, wireless, rotation }: Omit<BoardProps, 
   const h = 150
   return (
     <>
-      <rect x="0" y="0" width={w} height={h} rx="8" fill="#111827" stroke="#000" strokeWidth="2.5" />
+      <Slab x={0} y={0} w={w} h={h} rx={8} fill="#1e293b" edge="#000" sw={2.5} depth={7} sheen={0.45} />
       {/* micro-USB on the left, EN and BOOT buttons */}
-      <rect x="-10" y="60" width="26" height="30" rx="3" fill="#d1d5db" stroke="#64748b" strokeWidth="2" />
+      <Slab x={-10} y={60} w={26} h={30} rx={3} fill="#d1d5db" edge="#64748b" depth={4} />
       <rect x="-6" y="68" width="10" height="14" rx="2" fill="#94a3b8" />
       {[
         [30, 46, 'EN'],
@@ -359,7 +378,7 @@ function Esp32DevKit({ running, pinHigh, wireless, rotation }: Omit<BoardProps, 
       <SmdLed x={66} y={52} on={!!running} color="#ef4444" name="PWR" rotation={rotation} />
       <SmdLed x={66} y={98} on={pinHigh?.('D2') ?? 0} color="#3b82f6" name="IO2" rotation={rotation} />
       {/* ESP-WROOM-32 module: metal shield + PCB antenna */}
-      <rect x="104" y="34" width="150" height="82" rx="3" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
+      <Slab x={104} y={34} w={150} h={82} rx={3} fill="#0f172a" edge="#334155" sw={1.5} depth={4} sheen={0.4} />
       <rect x="110" y="40" width="104" height="70" rx="3" fill="url(#esp-shield)" stroke="#64748b" strokeWidth="1.5" />
       <defs>
         <linearGradient id="esp-shield" x1="0" y1="0" x2="1" y2="1">
@@ -437,7 +456,7 @@ function TempSensor({ powered, level = 0.5, reading, rotation = 0 }: SensorProps
   const hot = level >= 30 / 45
   return (
     <>
-      <rect x="6" y="6" width="98" height="56" rx="6" fill="#7e22ce" stroke="#581c87" strokeWidth="2" />
+      <Slab x={6} y={6} w={98} h={56} rx={6} fill="#7e22ce" edge="#581c87" depth={6} sheen={0.5} />
       {/* the TMP36 chip (black TO-92) */}
       <path d="M 40 50 V 30 A 15 15 0 0 1 70 30 V 50 Z" fill="#111827" stroke="#000" strokeWidth="1.5" />
       <Print x={55} y={40} text="TMP36" size={7} fill="#cbd5e1" />
@@ -466,7 +485,9 @@ function TempSensor({ powered, level = 0.5, reading, rotation = 0 }: SensorProps
 function Ultrasonic({ powered, level = 0, reading, rotation = 0 }: SensorProps) {
   const eye = (cx: number) => (
     <g key={cx}>
+      <Rim cx={cx} cy={29} r={20} fill="#64748b" depth={6} />
       <circle cx={cx} cy="29" r="20" fill="#e2e8f0" stroke="#64748b" strokeWidth="2.5" />
+      <SheenRect x={cx - 20} y={9} w={40} h={40} rx={20} tube />
       <circle cx={cx} cy="29" r="14" fill="#1f2937" />
       {[-7, 0, 7].flatMap((dx) => [-7, 0, 7].map((dy) => <circle key={`${dx}-${dy}`} cx={cx + dx} cy={29 + dy} r="1.8" fill="#475569" />))}
     </g>
@@ -475,7 +496,7 @@ function Ultrasonic({ powered, level = 0, reading, rotation = 0 }: SensorProps) 
   const dur = `${(0.5 + 1.5 * (1 - level)).toFixed(2)}s`
   return (
     <>
-      <rect x="4" y="4" width="132" height="60" rx="5" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="2" />
+      <Slab x={4} y={4} w={132} h={60} rx={5} fill="#1d4ed8" edge="#1e3a8a" depth={6} sheen={0.5} />
       {eye(34)}
       {eye(106)}
       <rect x="62" y="12" width="16" height="9" rx="4" fill="#e5e7eb" stroke="#64748b" strokeWidth="1" />
@@ -514,7 +535,7 @@ function MotionSensor({ powered, level = 0, reading, rotation = 0 }: SensorProps
   const seen = powered && level > 0
   return (
     <>
-      <rect x="6" y="4" width="98" height="58" rx="5" fill="#15803d" stroke="#14532d" strokeWidth="2" />
+      <Slab x={6} y={4} w={98} h={58} rx={5} fill="#15803d" edge="#14532d" depth={6} sheen={0.5} />
       <rect x="12" y="40" width="10" height="10" rx="2" fill="#f97316" />
       <rect x="88" y="40" width="10" height="10" rx="2" fill="#f97316" />
       {seen &&
@@ -524,6 +545,7 @@ function MotionSensor({ powered, level = 0, reading, rotation = 0 }: SensorProps
             <animate attributeName="opacity" values="0.9;0" dur="1s" begin={`${i * 0.5}s`} repeatCount="indefinite" />
           </circle>
         ))}
+      <Rim cx={55} cy={30} r={24} fill="#94a3b8" depth={4} />
       <circle cx="55" cy="30" r="24" fill={seen ? '#fee2e2' : '#f8fafc'} stroke="#cbd5e1" strokeWidth="2" />
       {/* the Fresnel lens's little facets */}
       {[8, 15].map((r) => (
@@ -545,7 +567,7 @@ function SoundSensor({ powered, level = 0, reading, rotation = 0 }: SensorProps)
   const loud = powered && level >= 0.5
   return (
     <>
-      <rect x="6" y="6" width="98" height="56" rx="5" fill="#1e3a8a" stroke="#172554" strokeWidth="2" />
+      <Slab x={6} y={6} w={98} h={56} rx={5} fill="#1e3a8a" edge="#172554" depth={6} sheen={0.5} />
       {loud &&
         [0, 1, 2].map((i) => (
           <circle key={i} cx="28" cy="32" r="30" fill="none" stroke="#c084fc" strokeWidth="3" opacity="0">
@@ -629,19 +651,20 @@ export function Servo({ x, y, angle, powered = false, rotation = 0 }: { x: numbe
       <rect x="4" y="36" width="112" height="10" rx="3" fill="#2563eb" opacity="0.9" stroke="#1e40af" strokeWidth="1.5" />
       <circle cx="10" cy="41" r="2.5" fill="white" />
       <circle cx="110" cy="41" r="2.5" fill="white" />
-      <rect x="16" y="26" width="88" height="42" rx="4" fill="#3b82f6" opacity="0.85" stroke="#1e40af" strokeWidth="2" />
+      <Slab x={16} y={26} w={88} h={42} rx={4} fill="#3b82f6" edge="#1e40af" depth={7} opacity={0.9} />
       {/* gears you can just see inside */}
       <circle cx="40" cy="48" r="11" fill="none" stroke="#bfdbfe" strokeWidth="2" strokeDasharray="3 2" opacity="0.8" />
       <circle cx="62" cy="54" r="7" fill="none" stroke="#bfdbfe" strokeWidth="2" strokeDasharray="3 2" opacity="0.8" />
       <Print x={84} y={50} text="SG90" rotation={rotation} size={9} />
       {/* the output shaft and white arm (horn) */}
-      <rect x="28" y="16" width="24" height="12" rx="3" fill="#3b82f6" stroke="#1e40af" strokeWidth="1.5" />
+      <Slab x={28} y={16} w={24} h={12} rx={3} fill="#3b82f6" edge="#1e40af" sw={1.5} depth={3} />
       <g style={pivot(angle - 90, '50%', '86%', 450)}>
         <path d="M 36 22 L 37.5 -6 Q 40 -10 42.5 -6 L 44 22 Z" fill="white" stroke="#94a3b8" strokeWidth="1.5" />
         {[0, 6, 12].map((dy) => (
           <circle key={dy} cx="40" cy={dy - 2} r="1.2" fill="#94a3b8" />
         ))}
         <circle cx="40" cy="22" r="6" fill="white" stroke="#94a3b8" strokeWidth="1.5" />
+        <Ball cx={40} cy={22} r={6} opacity={0.7} />
       </g>
       <circle cx="40" cy="22" r="2" fill="#64748b" />
       <Label x={100} y={12} text={powered ? `${Math.round(angle)}°` : 'no power'} rotation={rotation} size={11} fill={powered ? '#1d4ed8' : '#64748b'} />
@@ -671,10 +694,10 @@ export function RgbLed({ x, y, levels, burnt = false, rotation = 0 }: { x: numbe
         </circle>
       )}
       {/* legs, the − leg is the longest */}
-      <path d="M 42 70 L 20 96 V 144" fill="none" stroke="#9ca3af" strokeWidth="3.5" />
-      <path d="M 47 70 L 40 96 V 144" fill="none" stroke="#9ca3af" strokeWidth="3.5" />
-      <path d="M 53 70 L 60 96 V 144" fill="none" stroke="#9ca3af" strokeWidth="3.5" />
-      <path d="M 58 70 L 80 96 V 144" fill="none" stroke="#9ca3af" strokeWidth="3.5" />
+      <MetalPath d="M 42 70 L 20 96 V 144" />
+      <MetalPath d="M 47 70 L 40 96 V 144" />
+      <MetalPath d="M 53 70 L 60 96 V 144" />
+      <MetalPath d="M 58 70 L 80 96 V 144" />
       <rect x="26" y="62" width="48" height="7" rx="2" fill={on ? colour : '#f1f5f9'} opacity="0.9" stroke="#94a3b8" strokeWidth="1.5" />
       <path d="M 30 64 V 40 A 20 20 0 0 1 70 40 V 64 Z" fill={burnt ? '#4b5563' : on ? colour : '#f8fafc'} opacity={on ? 0.9 : 0.85} stroke="#94a3b8" strokeWidth="2" />
       {/* the three tiny chips inside */}
@@ -685,7 +708,9 @@ export function RgbLed({ x, y, levels, burnt = false, rotation = 0 }: { x: numbe
           <rect x="55" y="48" width="5" height="5" fill="#3b82f6" opacity={0.4 + 0.6 * b} />
         </g>
       )}
-      <ellipse cx="40" cy="38" rx="4" ry="9" fill="white" opacity="0.6" />
+      <path d="M 30 64 V 40 A 20 20 0 0 1 70 40 V 64 Z" fill="url(#g3-ball)" opacity={on ? 0.5 : 0.8} pointerEvents="none" />
+      <ellipse cx="39" cy="40" rx="4" ry="10" fill="white" opacity="0.6" />
+      <circle cx="41" cy="28" r="2.3" fill="white" opacity="0.9" />
       {burnt && <text x="50" y="50" fontSize="22" textAnchor="middle">💥</text>}
       <Label x={20} y={124} text="R" rotation={rotation} size={10} fill="#dc2626" />
       <Label x={40} y={112} text="−" rotation={rotation} size={12} fill="#111827" />
@@ -710,7 +735,7 @@ export function Display({ x, y, lines, status, rotation = 0 }: { x: number; y: n
   const y0 = 20
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <rect x="2" y="0" width="196" height="74" rx="4" fill="#15803d" stroke="#14532d" strokeWidth="2" />
+      <Slab x={2} y={0} w={196} h={74} rx={4} fill="#15803d" edge="#14532d" depth={6} sheen={0.45} />
       {[
         [9, 7],
         [191, 7],
@@ -720,6 +745,7 @@ export function Display({ x, y, lines, status, rotation = 0 }: { x: number; y: n
         <circle key={`${hx}-${hy}`} cx={hx} cy={hy} r="3.5" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
       ))}
       {/* black frame and the glass */}
+      <rect x="10" y="10" width="180" height="54" rx="3" fill="#475569" />
       <rect x="12" y="12" width="176" height="50" rx="2" fill="#0f172a" />
       <rect x="16" y="16" width="168" height="42" fill={lit ? '#2563eb' : '#1e293b'} style={{ transition: 'fill 0.3s' }} />
       {lit && <rect x="16" y="16" width="168" height="42" fill="white" opacity="0.08" />}
@@ -766,9 +792,9 @@ export function Display({ x, y, lines, status, rotation = 0 }: { x: number; y: n
 export function Relay({ x, y, on = false, powered = false, rotation = 0 }: { x: number; y: number; on?: boolean; powered?: boolean; rotation?: number }) {
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <rect x="2" y="20" width="136" height="52" rx="4" fill="#1e3a8a" stroke="#172554" strokeWidth="2" />
+      <Slab x={2} y={20} w={136} h={52} rx={4} fill="#1e3a8a" edge="#172554" depth={6} sheen={0.5} />
       {/* green screw terminal for COM and NO */}
-      <rect x="82" y="8" width="56" height="22" rx="2" fill="#16a34a" stroke="#14532d" strokeWidth="1.5" />
+      <Slab x={82} y={8} w={56} h={22} rx={2} fill="#16a34a" edge="#14532d" sw={1.5} depth={4} />
       {[95, 125].map((sx) => (
         <g key={sx}>
           <circle cx={sx} cy="19" r="6" fill="#d1d5db" stroke="#64748b" strokeWidth="1.5" />
@@ -778,7 +804,7 @@ export function Relay({ x, y, on = false, powered = false, rotation = 0 }: { x: 
       <Leg x={95} y1={8} y2={6} />
       <Leg x={125} y1={8} y2={6} />
       {/* the relay cube */}
-      <rect x="10" y="26" width="64" height="40" rx="2" fill="#2563eb" stroke="#1e40af" strokeWidth="1.5" />
+      <Slab x={10} y={26} w={64} h={40} rx={2} fill="#2563eb" edge="#1e40af" sw={1.5} depth={6} />
       <Print x={42} y={38} text="SRD-05VDC" rotation={rotation} size={6.5} />
       <Print x={42} y={48} text="SL-C" rotation={rotation} size={6.5} />
       {/* a little window showing the switch inside: COM ↔ NO */}
@@ -820,10 +846,12 @@ function Wheel({ x, speed }: { x: number; speed: number }) {
   const dur = speed > 0.02 ? `${(0.5 / speed).toFixed(2)}s` : '0s'
   return (
     <g>
+      <rect x={x} y="38" width="16" height="46" rx="5" fill="#000" />
       <rect x={x} y="34" width="16" height="46" rx="5" fill="#111827" />
       <rect x={x + 2} y="34" width="12" height="46" fill="none" stroke="#475569" strokeWidth="12" strokeDasharray="2 5">
         {speed > 0.02 && <animate attributeName="stroke-dashoffset" from="0" to="-14" dur={dur} repeatCount="indefinite" />}
       </rect>
+      <SheenRect x={x} y={34} w={16} h={46} rx={5} tube />
     </g>
   )
 }
@@ -846,25 +874,27 @@ export function RobotCar({
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* the clear chassis plate */}
-      <rect x="22" y="22" width="126" height="76" rx="14" fill="#bae6fd" opacity="0.55" stroke="#0284c7" strokeWidth="2" />
+      <Slab x={22} y={22} w={126} h={76} rx={14} fill="#bae6fd" edge="#0284c7" depth={5} opacity={0.6} />
       {/* HC-SR04 at the front */}
-      <rect x="50" y="2" width="70" height="24" rx="3" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="1.5" />
+      <Slab x={50} y={2} w={70} h={24} rx={3} fill="#1d4ed8" edge="#1e3a8a" sw={1.5} depth={4} />
       {[66, 104].map((cx) => (
         <g key={cx}>
           <circle cx={cx} cy="14" r="10" fill="#e2e8f0" stroke="#64748b" strokeWidth="1.5" />
           <circle cx={cx} cy="14" r="6" fill="#1f2937" />
+          <Ball cx={cx} cy={14} r={10} opacity={0.7} />
         </g>
       ))}
       {/* yellow gear motors and wheels */}
-      <rect x="22" y="44" width="30" height="24" rx="3" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
-      <rect x="118" y="44" width="30" height="24" rx="3" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
+      <Slab x={22} y={44} w={30} h={24} rx={3} fill="#facc15" edge="#a16207" sw={1.5} depth={4} />
+      <Slab x={118} y={44} w={30} h={24} rx={3} fill="#facc15" edge="#a16207" sw={1.5} depth={4} />
       <Wheel x={4} speed={powered ? left : 0} />
       <Wheel x={150} speed={powered ? right : 0} />
       {/* battery pack, a little board, caster wheel */}
-      <rect x="62" y="40" width="46" height="26" rx="3" fill="#1f2937" />
+      <Slab x={62} y={40} w={46} h={26} rx={3} fill="#1f2937" edge="#000" sw={1} depth={4} />
       <rect x="66" y="44" width="18" height="18" rx="2" fill="#f59e0b" />
       <rect x="86" y="44" width="18" height="18" rx="2" fill="#f59e0b" />
       <circle cx="85" cy="88" r="6" fill="#94a3b8" stroke="#475569" strokeWidth="1.5" />
+      <Ball cx={85} cy={88} r={6} />
       <circle cx="140" cy="88" r="3.5" fill={powered ? '#4ade80' : '#334155'} />
       <HeaderPins
         rotation={rotation}
