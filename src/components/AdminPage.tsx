@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Admin } from '../cloud'
 import type { AdminPlayer } from '../cloud'
 import { ageLabel } from '../rules'
+import AdminSchools from './AdminSchools'
 
 // ======================================================================
 // 🔐 The owner's page (/admin): who signed up, and how far they got.
@@ -36,6 +37,7 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [tab, setTab] = useState<'players' | 'schools'>('players')
   const [busy, setBusy] = useState(false)
 
   const load = async (k: string) => {
@@ -147,6 +149,23 @@ export default function AdminPage() {
           {stat('email service', mail ? '✅ on' : '⏸️ off')}
         </div>
 
+        <div className="flex gap-2">
+          {(
+            [
+              ['players', '👧 Players'],
+              ['schools', '🏫 Schools & teachers'],
+            ] as const
+          ).map(([t, label]) => (
+            <button key={t} onClick={() => setTab(t)} className={`rounded-full px-5 py-2 font-extrabold shadow ${tab === t ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'schools' ? (
+          <AdminSchools adminKey={key} />
+        ) : (
+        <>
         {note && <p className="rounded-2xl bg-amber-50 px-4 py-3 font-bold text-amber-900">{note}</p>}
         {error && <p className="rounded-2xl bg-rose-50 px-4 py-3 font-bold text-rose-700">{error}</p>}
 
@@ -156,7 +175,7 @@ export default function AdminPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                {['Player', 'Email', 'Age', 'Class', 'Country', 'School / trainer', 'Progress', 'This week', 'Joined', 'Last seen', ''].map((h) => (
+                {['Player', 'Email', 'Age', 'Class', 'Country', 'School / trainer / code', 'Progress', 'This week', 'Joined', 'Last seen', ''].map((h) => (
                   <th key={h} className="whitespace-nowrap px-3 py-2">
                     {h}
                   </th>
@@ -178,6 +197,7 @@ export default function AdminPage() {
                   <td className="px-3 py-2">{p.country ?? '—'}</td>
                   <td className="px-3 py-2">
                     {p.school ?? '—'}
+                    {p.class_code ? <div className="font-mono text-xs text-sky-700">🏫 {p.class_code}</div> : null}
                     {p.trainer ? <div className="text-xs text-slate-500">👩‍🏫 {p.trainer}</div> : null}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
@@ -207,6 +227,8 @@ export default function AdminPage() {
             </tbody>
           </table>
         </div>
+        </>
+        )}
       </div>
     </div>
   )

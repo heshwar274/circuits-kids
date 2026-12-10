@@ -18,7 +18,8 @@ const SCHEMA = [
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER NOT NULL,
     moved_from_device INTEGER NOT NULL DEFAULT 0,
-    last_report_at INTEGER
+    last_report_at INTEGER,
+    class_code TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS progress (
     player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
@@ -53,16 +54,73 @@ const SCHEMA = [
     expires_at INTEGER NOT NULL,
     tries INTEGER NOT NULL DEFAULT 0
   )`,
+  // schools: made only by the owner. A school's account approves its own teachers.
+  // join_code: the school shares it with its teachers, who type it when they ask for an account
+  `CREATE TABLE IF NOT EXISTS schools (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    contact_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    email_key TEXT NOT NULL UNIQUE,
+    join_code TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS school_sessions (
+    token_hash TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  )`,
+  // teachers: ask on /teacher with the school code (status 'pending'); the school (or the owner) switches them on
+  `CREATE TABLE IF NOT EXISTS teachers (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    email_key TEXT NOT NULL UNIQUE,
+    school TEXT NOT NULL,
+    phone TEXT,
+    message TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    password TEXT,
+    weekly_email INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    approved_at INTEGER,
+    last_seen_at INTEGER,
+    last_report_at INTEGER
+  )`,
+  // a class: students type its code at sign-up (or later in My account)
+  `CREATE TABLE IF NOT EXISTS classes (
+    code TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS teacher_sessions (
+    token_hash TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id)`,
+  `CREATE INDEX IF NOT EXISTS players_class ON players(class_code)`,
+  `CREATE INDEX IF NOT EXISTS classes_teacher ON classes(teacher_id)`,
+  `CREATE INDEX IF NOT EXISTS teachers_school ON teachers(school_id)`,
   `CREATE INDEX IF NOT EXISTS finished_at ON finished(at)`,
 ]
+
+// columns added after a table was first made (ALTER fails harmlessly when the column is already there)
+const LATER_COLUMNS = ['ALTER TABLE players ADD COLUMN class_code TEXT']
 
 let ready: Promise<void> | null = null
 
 export function ensureSchema(db: D1Database): Promise<void> {
-  ready ??= db
-    .batch(SCHEMA.map((sql) => db.prepare(sql)))
-    .then(() => undefined)
+  ready ??= (async () => {
+    for (const sql of LATER_COLUMNS) await db.prepare(sql).run().catch(() => undefined)
+    await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
+  })()
     .catch((e) => {
       ready = null // try again on the next request
       throw e

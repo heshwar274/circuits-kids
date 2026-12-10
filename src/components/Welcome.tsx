@@ -6,6 +6,7 @@ import { useScreenTheme } from '../theme'
 import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGUAGES, ageProblem, consentProblem, emailProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
 import type { SignUpDetails } from '../auth'
 import { Cloud } from '../cloud'
+import type { ClassInfo } from '../cloud'
 
 // ======================================================================
 // The front door: log in, make a new account, or play as a guest.
@@ -73,12 +74,27 @@ export default function Welcome() {
   const [country, setCountry] = useState('')
   const [school, setSchool] = useState('')
   const [trainer, setTrainer] = useState('')
+  const [classCode, setClassCode] = useState('')
+  const [classInfo, setClassInfo] = useState<ClassInfo | null>(null)
+  const [classIssue, setClassIssue] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [code, setCode] = useState('')
   const [forgotStage, setForgotStage] = useState<'ask' | 'code' | 'no-mail'>('ask')
   const { login, register, playAsGuest, resetWithCode } = useAuth()
   const dark = useScreenTheme((s) => s.dark)
+
+  // class code from a teacher: checked as soon as all 6 letters are typed
+  const typeClassCode = async (v: string) => {
+    const typed = v.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7)
+    setClassCode(typed)
+    setClassInfo(null)
+    setClassIssue(null)
+    if (typed.replace(/-/g, '').length !== 6) return
+    const res = await Cloud.findClass(typed)
+    if (res.ok) setClassInfo(res.data.class)
+    else setClassIssue(res.error)
+  }
 
   const switchTab = (t: Tab) => {
     setTab(t)
@@ -136,7 +152,7 @@ export default function Welcome() {
     if (!same) return setError('The two passwords are not the same. Type them again carefully.')
     if (consentIssue) return setError(consentIssue)
     setBusy(true)
-    const err = await register(username, avatar, password, { email, age, consent, grade, experience, language, country, school, trainer })
+    const err = await register(username, avatar, password, { email, age, consent, grade, experience, language, country, school, trainer, classCode: classInfo ? classInfo.code : classCode })
     setBusy(false)
     setError(err)
   }
@@ -333,6 +349,21 @@ export default function Welcome() {
                 <p className="text-sm font-extrabold text-slate-600">
                   More about you <span className="font-bold text-slate-400">(you can skip these)</span>
                 </p>
+                <Field label="Class code from your teacher">
+                  <input
+                    value={classCode}
+                    onChange={(e) => void typeClassCode(e.target.value)}
+                    placeholder="e.g. ABC-123 (only if your teacher gave one)"
+                    autoCapitalize="characters"
+                    className={`${inputClass} font-mono tracking-wider`}
+                  />
+                </Field>
+                {classInfo && (
+                  <p className="rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
+                    🏫 {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email).
+                  </p>
+                )}
+                {classIssue && <p className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{classIssue}</p>}
                 <div>
                   <p className="mb-2 text-sm font-extrabold text-slate-600">Pick your picture <span className="font-bold text-slate-400">(or keep 🦊)</span></p>
                   <div className="grid grid-cols-8 gap-1.5">
@@ -393,12 +424,16 @@ export default function Welcome() {
                     ))}
                   </select>
                 </Field>
+                {!classInfo && (
+                <>
                 <Field label="School name">
                   <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
                 </Field>
                 <Field label="Trainer or teacher's name">
                   <input value={trainer} onChange={(e) => setTrainer(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
                 </Field>
+                </>
+                )}
               </div>
 
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-4 border-amber-200 bg-amber-50 p-3">

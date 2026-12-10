@@ -10,30 +10,21 @@ _Saved on 10 December 2026. Pick up from here._
 Every push to `master` updates it in 1–2 minutes. 3D parts + phone website are committed and work on a real phone.
 Own domain: buy later on Cloudflare → project **Settings → Domains & Routes → Custom domain** (keep the project name `circuits-kids`).
 
-### Next task: ☁️ Cloud accounts (plan, waiting for your OK)
-Today an account lives only in one browser: you can't see sign-ups, and progress doesn't follow the kid to another device.
-Everything stays on Cloudflare (free tier is plenty): the same `circuits-kids` Worker gets a small server part
-(`/api/...`) and a **D1 database**. `src/auth.ts` was built for this swap, so the screens barely change.
+### ☁️ Cloud accounts + 🏫 schools: BUILT, waiting to go live
+Commits `5c2c98f` (accounts) and the schools commit after it. Tested on this computer (`npm run test:schools`: 25 checks).
+**To go live** (once): `! npx wrangler login` → Claude creates the D1 database and puts its id in `wrangler.jsonc`
+→ `! npx wrangler secret put ADMIN_PASSWORD` (you choose it) → Claude sets `APP_SECRET` → push.
 
-**Database (D1)**
-- `players`: name (unique, any case), avatar, email, age, consent time, class, experience, language, country, school, trainer, password hash, created / last seen
-- `progress`: one row per player: finished missions, saved code per mission, libraries, badges seen
-- `sessions`: login tokens (kept in a secure cookie, stay logged in ~60 days)
-
-**Steps, one at a time, each checked by you before the next**
-| # | What | You'll see |
+| Who | Page | Can do |
 |---|---|---|
-| 1 | Server + database: sign up, log in, log out, load / save progress. Passwords scrambled strongly on the server (PBKDF2). Too many wrong passwords → short wait. `npm run dev` runs the server too. | Works on your computer |
-| 2 | App uses the cloud: sign up once, log in on any phone or computer, progress follows. A copy is kept on the device so a short Wi-Fi drop loses nothing. "Who's playing?" lists players who logged in on this device. Guest mode stays. | Pushed live |
-| 3 | Old accounts move over by themselves: logging in with an account that only exists on this device copies it (with its stars and code) to the cloud. | Your friend's account isn't lost |
-| 4 | 🔐 Admin page `/admin` (your secret password): sign-ups, ages, countries, last seen, missions done. | You can see who joined |
-| 5 | 🛡️ Privacy page + "Delete my account" in settings (needed now that kids' emails are stored on a server). | Linked from sign-up |
-| Later | Forgot password + weekly report email (needs an email service). Until then you can reset a password from the admin page. | |
+| Owner (you) | `/admin` | all players · make school accounts (password + school code) · approve/manage any teacher |
+| School | `/school` | share the school code with teachers · approve teacher requests · new passwords · add classes · switch teachers off · see all its students |
+| Teacher | `/teacher` | ask for an account with the school code · see own classes + codes · see own students' progress |
+| Student | sign-up / ⚙️ My account | type a class code (optional), join later, leave |
 
-**What you'll need to do (once, ~5 min, Claude guides):** run `! npx wrangler login` (opens a browser to allow it),
-then Claude creates the database and you pick the admin password.
-
-**Change to note:** player names become unique across the whole world, not per device ("Someone is already called Sam").
+Nobody but the owner sees parents' emails. Wrong codes / passwords are rate-limited.
+Emails (forgot password, weekly report) switch on with a domain + Resend key (`RESEND_API_KEY`, `MAIL_FROM` secrets).
+Still to add later: teacher weekly class summary email; privacy page contact email (`src/components/Privacy.tsx`).
 
 ### After that
 1. 📲 **Installable app (PWA)**: "Add to Home screen" icon, opens full screen, works offline.

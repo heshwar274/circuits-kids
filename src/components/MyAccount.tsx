@@ -77,6 +77,64 @@ function EmailSection() {
   )
 }
 
+// join a class with the code a teacher gave, or leave it
+function ClassSection() {
+  const account = useAuth((s) => s.account)
+  const setAccount = useAuth((s) => s.setAccount)
+  const [code, setCode] = useState('')
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (!account) return <p className="text-sm font-bold text-slate-500">Loading… (needs the internet)</p>
+
+  const save = async (c: string) => {
+    setBusy(true)
+    const res = await Cloud.setClass(c)
+    setBusy(false)
+    if (!res.ok) return setNote({ ok: false, text: res.error })
+    setAccount(res.data.account)
+    setCode('')
+    setNote({ ok: true, text: c ? `You joined ${res.data.account.class?.name ?? 'the class'} ✓` : 'You left the class ✓' })
+  }
+
+  const cls = account.class
+  return (
+    <>
+      {cls ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto font-bold text-slate-700">
+            🏫 {cls.name} · {cls.teacher} · {cls.school}
+            <span className="block text-sm text-slate-500">Your teacher can see your stars and progress.</span>
+          </p>
+          <button disabled={busy} onClick={() => confirm('Leave this class? Your teacher will not see your progress any more.') && void save('')} className={`${button} bg-white text-slate-600 hover:bg-slate-100`}>
+            Leave class
+          </button>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault()
+            void save(code)
+          }}
+          className="flex gap-2"
+        >
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7))}
+            placeholder="class code, e.g. ABC-123"
+            autoCapitalize="characters"
+            className={`${inputClass} font-mono tracking-wider`}
+          />
+          <button disabled={busy || code.replace(/-/g, '').length !== 6} className={`${button} shrink-0 bg-sky-500 text-white hover:bg-sky-400`}>
+            Join
+          </button>
+        </form>
+      )}
+      {note && <Note {...note} />}
+    </>
+  )
+}
+
 function PasswordSection() {
   const [old, setOld] = useState('')
   const [pw, setPw] = useState('')
@@ -175,6 +233,9 @@ export default function MyAccount({ onClose }: { onClose: () => void }) {
         </div>
         <Section title="📧 Weekly email for a grown-up">
           <EmailSection />
+        </Section>
+        <Section title="🏫 My class">
+          <ClassSection />
         </Section>
         <Section title="🔑 Change password">
           <PasswordSection />

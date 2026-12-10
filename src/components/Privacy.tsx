@@ -64,6 +64,14 @@ export default function Privacy() {
           <p>The game also keeps a copy of the progress on your own device, so a short internet drop loses nothing.</p>
         </Part>
 
+        <Part title="Schools and teachers">
+          <p>
+            A child can type a <b>class code</b> from their teacher (at sign-up, or later in ⚙️ My account). Then that teacher, and the school's Circuit Kids
+            account, can see the child's player name, picture, age group, class and progress. They <b>never</b> see the grown-up's email or the password.
+          </p>
+          <p>Teachers get their accounts only after their school approves them; school accounts are made only by the Circuit Kids team. A child can leave the class at any time in ⚙️ My account.</p>
+        </Part>
+
         <Part title="Your choices">
           <ul className="list-disc pl-6">
             <li><b>Stop the weekly email:</b> the link at the bottom of every email, or ⚙️ My account in the game.</li>

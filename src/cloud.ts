@@ -5,7 +5,8 @@
 
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type Account = { email: string; weeklyEmail: boolean }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string }
+export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null }
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
 
@@ -51,6 +52,8 @@ export const Cloud = {
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'account/password', { old, password }),
   setEmail: (change: Partial<Account>) => call<{ account: Account }>('POST', 'account/email', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),
+  setClass: (code: string) => call<{ account: Account }>('POST', 'account/class', { code }),
+  findClass: (code: string) => call<{ class: ClassInfo }>('GET', `class?code=${encodeURIComponent(code)}`),
   forgot: (username: string) => call<{ mail: boolean }>('POST', 'forgot', { username }),
   reset: (username: string, code: string, password: string) => call<Session>('POST', 'reset', { username, code, password }),
 }
@@ -74,6 +77,7 @@ export type AdminPlayer = {
   last_seen_at: number
   moved_from_device: number
   consent_at: number | null
+  class_code: string | null
   done: number
   total: number
   done_this_week: number
@@ -100,4 +104,111 @@ export const Admin = {
   resetPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'reset-password', { id }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'delete', { id }),
   sendWeekly: (key: string) => adminCall<{ players: number; sent: number }>(key, 'POST', 'send-weekly', {}),
+}
+
+// ---------- teachers and schools ----------
+
+export type Student = {
+  id: string
+  username: string
+  avatar: string
+  age: number | null
+  grade: string | null
+  class_code: string
+  created_at: number
+  last_seen_at: number
+  done: number
+  total: number
+  done_this_week: number
+  teacher?: string
+}
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number }
+export type StaffTeacher = {
+  id: string
+  school_id: string
+  name: string
+  email: string
+  school: string
+  phone: string | null
+  message: string | null
+  status: 'pending' | 'active' | 'off'
+  created_at: number
+  approved_at: number | null
+  last_seen_at: number | null
+}
+export type TeacherHome = { teacher: { name: string; email: string; school: string }; classes: StaffClass[]; students: Student[]; now: number }
+export type SchoolHome = {
+  school: { name: string; contactName: string; email: string; joinCode: string }
+  teachers: StaffTeacher[]
+  classes: StaffClass[]
+  students: Student[]
+  now: number
+}
+export type SchoolRow = {
+  id: string
+  name: string
+  contact_name: string
+  email: string
+  join_code: string
+  status: 'active' | 'off'
+  created_at: number
+  last_seen_at: number | null
+  teachers: number
+  waiting: number
+  students: number
+}
+export type Approved = { email: string; password: string; code: string }
+
+export const TeacherApi = {
+  request: (b: { name: string; email: string; schoolCode: string; phone: string; message: string }) => call<{ ok: true; school: string; already?: boolean }>('POST', 'teacher/request', b),
+  login: (email: string, password: string) => call<{ ok: true }>('POST', 'teacher/login', { email, password }),
+  logout: () => call<{ ok: true }>('POST', 'teacher/logout', {}),
+  me: () => call<TeacherHome>('GET', 'teacher/me'),
+  addClass: (name: string) => call<{ code: string }>('POST', 'teacher/class', { name }),
+  setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
+  removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
+  changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'teacher/password', { old, password }),
+}
+
+export const SchoolApi = {
+  login: (email: string, password: string) => call<{ ok: true }>('POST', 'school/login', { email, password }),
+  logout: () => call<{ ok: true }>('POST', 'school/logout', {}),
+  me: () => call<SchoolHome>('GET', 'school/me'),
+  changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'school/password', { old, password }),
+}
+
+// approving and looking after teachers: the same actions for a school (its cookie) and the owner (admin key)
+export type ManageApi = {
+  approve: (id: string, className?: string) => Promise<Answer<Approved>>
+  addTeacher: (b: { name: string; email: string; className: string; schoolId?: string }) => Promise<Answer<Approved>>
+  teacherPassword: (id: string) => Promise<Answer<{ email: string; password: string }>>
+  teacherOn: (id: string, on: boolean) => Promise<Answer<{ ok: true }>>
+  teacherDelete: (id: string) => Promise<Answer<{ ok: true }>>
+  teacherClass: (id: string, name: string) => Promise<Answer<{ code: string }>>
+  classOn: (code: string, active: boolean) => Promise<Answer<{ ok: true }>>
+}
+
+function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>): ManageApi {
+  return {
+    approve: (id, className) => post('approve', { id, className }),
+    addTeacher: (b) => post('add-teacher', b),
+    teacherPassword: (id) => post('teacher-password', { id }),
+    teacherOn: (id, on) => post('teacher-on', { id, on }),
+    teacherDelete: (id) => post('teacher-delete', { id }),
+    teacherClass: (id, name) => post('teacher-class', { id, name }),
+    classOn: (code, active) => post('class-on', { code, active }),
+  }
+}
+
+export const schoolManage = manageApi((path, body) => call('POST', `school/${path}`, body))
+export const adminManage = (key: string) => manageApi((path, body) => adminCall(key, 'POST', path, body))
+
+export const OwnerSchools = {
+  list: (key: string) => adminCall<{ schools: SchoolRow[] }>(key, 'GET', 'schools'),
+  teachers: (key: string) => adminCall<{ teachers: StaffTeacher[]; classes: StaffClass[] }>(key, 'GET', 'teachers'),
+  add: (key: string, b: { name: string; contactName: string; email: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
+  newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
+  newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
+  setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
+  remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),
 }

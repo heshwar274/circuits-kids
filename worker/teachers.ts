@@ -1,0 +1,476 @@
+// ======================================================================
+// Schools, teachers and classes: three levels.
+//  · The OWNER (/admin, admin password) makes one account per SCHOOL: a password + a school code.
+//  · A TEACHER asks for an account on /teacher by typing the school code → waits as 'pending'.
+//  · The SCHOOL (/school) approves its own teachers: that makes the teacher's password + first class code.
+//    It can also give new passwords, add classes and switch teachers off. The owner can do all of this too.
+//  · STUDENTS type a class code at sign-up or later in ⚙️ My account.
+//  · A teacher sees only the students in their own classes; a school sees its whole school.
+//    Nobody here sees a parent's email.
+// ======================================================================
+
+import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './crypto'
+import { allowTry, clearTries } from './db'
+import type { Env } from './env'
+import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, readBody, sessionCookie, str } from './http'
+import { emailProblem } from '../src/rules'
+
+const TEACHER_COOKIE = 'ck_teacher'
+const SCHOOL_COOKIE = 'ck_school'
+type Route = (req: Request, env: Env) => Promise<Response>
+
+// ---------- codes (class codes and school codes) ----------
+
+// 6 letters/numbers without look-alikes (no 0 O 1 I L), shown as ABC-123: hard to guess, easy to type
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+function newCode(): string {
+  const r = crypto.getRandomValues(new Uint8Array(6))
+  const c = [...r].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
+  return `${c.slice(0, 3)}-${c.slice(3)}`
+}
+// what someone types → the stored form ("abc123", "ABC 123" → "ABC-123")
+export function tidyCode(v: unknown): string {
+  const c = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return c.length === 6 ? `${c.slice(0, 3)}-${c.slice(3)}` : ''
+}
+
+async function makeClass(env: Env, teacherId: string, name: string): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const code = newCode()
+    const res = await env.DB.prepare('INSERT OR IGNORE INTO classes (code, teacher_id, name, active, created_at) VALUES (?, ?, ?, 1, ?)').bind(code, teacherId, name, Date.now()).run()
+    if (res.meta.changes) return code
+  }
+  throw new Problem('Could not make a class code. Try again.', 500)
+}
+
+export type ClassInfo = { code: string; name: string; school: string; teacher: string }
+
+// a working class (teacher and school switched on), for a student
+export async function findClass(env: Env, code: string): Promise<ClassInfo | null> {
+  if (!code) return null
+  return env.DB.prepare(
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher
+     FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
+     WHERE c.code = ? AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`,
+  )
+    .bind(code)
+    .first<ClassInfo>()
+}
+
+// for a student's screen: is the code right? (counted, so codes cannot be guessed one by one)
+async function lookUpClass(req: Request, env: Env): Promise<Response> {
+  if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
+  const info = await findClass(env, tidyCode(new URL(req.url).searchParams.get('code')))
+  if (!info) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
+  return json({ class: info })
+}
+
+// ---------- logins (teacher and school work the same way) ----------
+
+type Kind = 'teacher' | 'school'
+const T = {
+  teacher: { table: 'teachers', sessions: 'teacher_sessions', idCol: 'teacher_id', cookie: TEACHER_COOKIE },
+  school: { table: 'schools', sessions: 'school_sessions', idCol: 'school_id', cookie: SCHOOL_COOKIE },
+} as const
+
+type TeacherRow = { id: string; school_id: string; name: string; email: string; school: string; status: string; password: string | null; weekly_email: number }
+type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string }
+
+async function current<R>(req: Request, env: Env, kind: Kind): Promise<R> {
+  const t = T[kind]
+  const token = cookieToken(req, t.cookie)
+  if (!token) throw new Problem('Please log in again.', 401)
+  const row = await env.DB.prepare(
+    `SELECT x.* FROM ${t.sessions} s JOIN ${t.table} x ON x.id = s.${t.idCol} WHERE s.token_hash = ? AND s.expires_at > ? AND x.status = 'active'`,
+  )
+    .bind(await sha256(token), Date.now())
+    .first<R>()
+  if (!row) throw new Problem('Please log in again.', 401)
+  return row
+}
+
+async function startSession(req: Request, env: Env, kind: Kind, id: string): Promise<Response> {
+  const t = T[kind]
+  const token = randomToken()
+  const now = Date.now()
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO ${t.sessions} (token_hash, ${t.idCol}, expires_at) VALUES (?, ?, ?)`).bind(await sha256(token), id, now + SESSION_DAYS * DAY),
+    env.DB.prepare(`DELETE FROM ${t.sessions} WHERE expires_at < ?`).bind(now),
+    env.DB.prepare(`UPDATE ${t.table} SET last_seen_at = ? WHERE id = ?`).bind(now, id),
+  ])
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, t.cookie, token) })
+}
+
+function loginRoute(kind: Kind): Route {
+  return async (req, env) => {
+    const b = await readBody<{ email: string; password: string }>(req)
+    const email = str(b.email, 80).toLowerCase()
+    const key = `${kind}-login:${email}`
+    if (!(await allowTry(env.DB, key, 8, 15 * 60 * 1000))) throw new Problem('Too many wrong tries. Please wait 15 minutes.', 429)
+    const row = await env.DB.prepare(`SELECT id, status, password FROM ${T[kind].table} WHERE email_key = ?`).bind(email).first<{ id: string; status: string; password: string | null }>()
+    if (row?.status === 'pending')
+      throw new Problem('Your request is waiting for your school to approve it. The school will give you your password.', 403, 'pending')
+    if (row?.status === 'off') throw new Problem('This account is switched off. Please contact your school or the Circuit Kids team.', 403, 'off')
+    if (!row?.password || !(await checkPassword(String(b.password ?? ''), row.password))) throw new Problem('That email or password is not right.', 401)
+    await clearTries(env.DB, key)
+    return startSession(req, env, kind, row.id)
+  }
+}
+
+function logoutRoute(kind: Kind): Route {
+  return async (req, env) => {
+    const t = T[kind]
+    const token = cookieToken(req, t.cookie)
+    if (token) await env.DB.prepare(`DELETE FROM ${t.sessions} WHERE token_hash = ?`).bind(await sha256(token)).run()
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, t.cookie, null) })
+  }
+}
+
+function passwordRoute(kind: Kind): Route {
+  return async (req, env) => {
+    const t = T[kind]
+    const me = await current<{ id: string; password: string | null }>(req, env, kind)
+    const b = await readBody<{ old: string; password: string }>(req)
+    if (!me.password || !(await checkPassword(String(b.old ?? ''), me.password))) throw new Problem('Your old password is not right.', 401)
+    if (String(b.password ?? '').length < 8) throw new Problem('The new password needs at least 8 characters.')
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE ${t.table} SET password = ? WHERE id = ?`).bind(await hashPassword(b.password), me.id),
+      env.DB.prepare(`DELETE FROM ${t.sessions} WHERE ${t.idCol} = ? AND token_hash != ?`).bind(me.id, await sha256(cookieToken(req, t.cookie) ?? '')),
+    ])
+    return json({ ok: true })
+  }
+}
+
+// ---------- progress lists ----------
+
+const STUDENT_COLUMNS = `p.id, p.username, p.avatar, p.age, p.grade, p.class_code, p.created_at, p.last_seen_at,
+  COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
+  (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?1) AS done_this_week`
+
+// ======================================================================
+// Teachers
+// ======================================================================
+
+// 1) ask for an account with the school code (anyone; the school decides)
+async function teacherRequest(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ name: string; email: string; schoolCode: string; phone?: string; message?: string }>(req)
+  const name = str(b.name, 60)
+  const email = str(b.email, 80).toLowerCase()
+  if (name.length < 2) throw new Problem('Please type your name.')
+  if (emailProblem(email)) throw new Problem('Please type your email, like name@school.com')
+  if (!(await allowTry(env.DB, `teacher-request:${ip(req)}`, 10, DAY))) throw new Problem('Too many requests from here today. Please try again tomorrow.', 429)
+  const school = await env.DB.prepare(`SELECT id, name FROM schools WHERE join_code = ? AND status = 'active'`).bind(tidyCode(b.schoolCode)).first<{ id: string; name: string }>()
+  if (!school) throw new Problem("That school code doesn't work. Ask your school for the Circuit Kids school code.", 404, 'no-school')
+  const existing = await env.DB.prepare('SELECT status FROM teachers WHERE email_key = ?').bind(email).first<{ status: string }>()
+  if (existing) {
+    if (existing.status === 'pending') return json({ ok: true, school: school.name, already: true })
+    throw new Problem('There is already a teacher account with this email. Log in, or ask your school for a new password.', 409)
+  }
+  await env.DB.prepare(
+    `INSERT INTO teachers (id, school_id, name, email, email_key, school, phone, message, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+  )
+    .bind(randomId(), school.id, name, email, email, school.name, str(b.phone, 30) || null, str(b.message, 500) || null, Date.now())
+    .run()
+  return json({ ok: true, school: school.name })
+}
+
+// the teacher's page: their classes and the students in them
+async function teacherDashboard(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const [{ results: classes }, { results: students }] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT c.code, c.name, c.active, c.created_at, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+       FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
+    ).bind(t.id),
+    env.DB.prepare(
+      `SELECT ${STUDENT_COLUMNS} FROM players p JOIN classes c ON c.code = p.class_code LEFT JOIN progress g ON g.player_id = p.id
+       WHERE c.teacher_id = ?2 ORDER BY p.username COLLATE NOCASE`,
+    ).bind(Date.now() - 7 * DAY, t.id),
+  ])
+  return json({ teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email }, classes, students, now: Date.now() })
+}
+
+async function teacherAddClass(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  return json({ code: await addClassFor(env, t.id, (await readBody<{ name: string }>(req)).name) })
+}
+
+async function addClassFor(env: Env, teacherId: string, rawName: unknown): Promise<string> {
+  const name = str(rawName, 40)
+  if (name.length < 1) throw new Problem('Give the class a name, like "Class 4B".')
+  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM classes WHERE teacher_id = ?').bind(teacherId).first<{ n: number }>()
+  if ((count?.n ?? 0) >= 30) throw new Problem('That is a lot of classes! Ask the Circuit Kids team if you need more.')
+  return makeClass(env, teacherId, name)
+}
+
+async function teacherClassActive(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ code: string; active: boolean }>(req)
+  await env.DB.prepare('UPDATE classes SET active = ? WHERE code = ? AND teacher_id = ?').bind(b.active ? 1 : 0, tidyCode(b.code), t.id).run()
+  return json({ ok: true })
+}
+
+async function teacherRemoveStudent(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const { id } = await readBody<{ id: string }>(req)
+  await env.DB.prepare('UPDATE players SET class_code = NULL WHERE id = ? AND class_code IN (SELECT code FROM classes WHERE teacher_id = ?)').bind(String(id), t.id).run()
+  return json({ ok: true })
+}
+
+async function teacherWeekly(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const { weeklyEmail } = await readBody<{ weeklyEmail: boolean }>(req)
+  await env.DB.prepare('UPDATE teachers SET weekly_email = ? WHERE id = ?').bind(weeklyEmail ? 1 : 0, t.id).run()
+  return json({ ok: true })
+}
+
+// ======================================================================
+// Managing teachers: the school (only its own teachers) or the owner (every school)
+// ======================================================================
+
+type Scope = { schoolId: string | null } // null = the owner
+
+// the teacher must belong to this school (the owner may touch any teacher)
+async function teacherIn(env: Env, scope: Scope, id: unknown) {
+  const t = await env.DB.prepare('SELECT id, school_id, email, status FROM teachers WHERE id = ?').bind(String(id ?? '')).first<{ id: string; school_id: string; email: string; status: string }>()
+  if (!t || (scope.schoolId && t.school_id !== scope.schoolId)) throw new Problem('No such teacher.', 404)
+  return t
+}
+
+// lists for the school page / the owner page
+async function manageList(env: Env, scope: Scope) {
+  const where = scope.schoolId ? 'WHERE t.school_id = ?1' : ''
+  const bind = (s: D1PreparedStatement) => (scope.schoolId ? s.bind(scope.schoolId) : s)
+  const [{ results: teachers }, { results: classes }] = await env.DB.batch([
+    bind(
+      env.DB.prepare(
+        `SELECT t.id, t.school_id, t.name, t.email, t.school, t.phone, t.message, t.status, t.created_at, t.approved_at, t.last_seen_at
+         FROM teachers t ${where} ORDER BY t.status = 'pending' DESC, t.created_at DESC`,
+      ),
+    ),
+    bind(
+      env.DB.prepare(
+        `SELECT c.code, c.teacher_id, c.name, c.active, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+         FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
+      ),
+    ),
+  ])
+  return { teachers, classes }
+}
+
+// switch a teacher on: a password + a first class (the school passes the password on to the teacher)
+async function approve(env: Env, scope: Scope, b: { id?: string; className?: string }) {
+  const t = await teacherIn(env, scope, b.id)
+  const password = friendlyPassword()
+  await env.DB.prepare(`UPDATE teachers SET status = 'active', password = ?, approved_at = COALESCE(approved_at, ?) WHERE id = ?`).bind(await hashPassword(password), Date.now(), t.id).run()
+  const has = await env.DB.prepare('SELECT code FROM classes WHERE teacher_id = ? LIMIT 1').bind(t.id).first<{ code: string }>()
+  const code = has?.code ?? (await makeClass(env, t.id, str(b.className, 40) || 'My class'))
+  return { email: t.email, password, code }
+}
+
+// the school (or owner) adds a teacher directly, without a request
+async function addTeacher(env: Env, scope: Scope, b: { schoolId?: string; name?: string; email?: string; className?: string }) {
+  const schoolId = scope.schoolId ?? str(b.schoolId, 40)
+  const school = await env.DB.prepare('SELECT id, name FROM schools WHERE id = ?').bind(schoolId).first<{ id: string; name: string }>()
+  if (!school) throw new Problem('Pick the school first.')
+  const name = str(b.name, 60)
+  const email = str(b.email, 80).toLowerCase()
+  if (name.length < 2 || emailProblem(email)) throw new Problem("Fill in the teacher's name and a real email.")
+  if (await env.DB.prepare('SELECT 1 FROM teachers WHERE email_key = ?').bind(email).first()) throw new Problem('A teacher with this email is already in the list.')
+  const id = randomId()
+  await env.DB.prepare(`INSERT INTO teachers (id, school_id, name, email, email_key, school, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`)
+    .bind(id, school.id, name, email, email, school.name, Date.now())
+    .run()
+  return approve(env, scope, { id, className: b.className })
+}
+
+async function newTeacherPassword(env: Env, scope: Scope, b: { id?: string }) {
+  const t = await teacherIn(env, scope, b.id)
+  if (t.status === 'pending') throw new Problem('Approve the teacher first.')
+  const password = friendlyPassword()
+  await env.DB.batch([
+    env.DB.prepare('UPDATE teachers SET password = ? WHERE id = ?').bind(await hashPassword(password), t.id),
+    env.DB.prepare('DELETE FROM teacher_sessions WHERE teacher_id = ?').bind(t.id),
+  ])
+  return { email: t.email, password }
+}
+
+async function setTeacherOn(env: Env, scope: Scope, b: { id?: string; on?: boolean }) {
+  const t = await teacherIn(env, scope, b.id)
+  if (t.status === 'pending') throw new Problem('Approve the teacher first.')
+  await env.DB.prepare('UPDATE teachers SET status = ? WHERE id = ?').bind(b.on ? 'active' : 'off', t.id).run()
+  if (!b.on) await env.DB.prepare('DELETE FROM teacher_sessions WHERE teacher_id = ?').bind(t.id).run()
+  return { ok: true }
+}
+
+// delete a teacher, or say no to a request: their classes go, the students keep playing without a class
+async function deleteTeacher(env: Env, scope: Scope, b: { id?: string }) {
+  const t = await teacherIn(env, scope, b.id)
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET class_code = NULL WHERE class_code IN (SELECT code FROM classes WHERE teacher_id = ?)').bind(t.id),
+    env.DB.prepare('DELETE FROM classes WHERE teacher_id = ?').bind(t.id),
+    env.DB.prepare('DELETE FROM teacher_sessions WHERE teacher_id = ?').bind(t.id),
+    env.DB.prepare('DELETE FROM teachers WHERE id = ?').bind(t.id),
+  ])
+  return { ok: true }
+}
+
+async function addClassForTeacher(env: Env, scope: Scope, b: { id?: string; name?: string }) {
+  const t = await teacherIn(env, scope, b.id)
+  if (t.status === 'pending') throw new Problem('Approve the teacher first.')
+  return { code: await addClassFor(env, t.id, b.name || 'New class') }
+}
+
+async function setClassOn(env: Env, scope: Scope, b: { code?: string; active?: boolean }) {
+  const code = tidyCode(b.code)
+  const c = await env.DB.prepare('SELECT t.school_id FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE c.code = ?').bind(code).first<{ school_id: string }>()
+  if (!c || (scope.schoolId && c.school_id !== scope.schoolId)) throw new Problem('No such class.', 404)
+  await env.DB.prepare('UPDATE classes SET active = ? WHERE code = ?').bind(b.active ? 1 : 0, code).run()
+  return { ok: true }
+}
+
+// the same actions, for both the school page and the owner page
+const MANAGE = {
+  approve,
+  'add-teacher': addTeacher,
+  'teacher-password': newTeacherPassword,
+  'teacher-on': setTeacherOn,
+  'teacher-delete': deleteTeacher,
+  'teacher-class': addClassForTeacher,
+  'class-on': setClassOn,
+} as const
+
+function manageRoutes(prefix: string, scopeOf: (req: Request, env: Env) => Promise<Scope>): Record<string, Route> {
+  const routes: Record<string, Route> = {
+    [`GET ${prefix}/teachers`]: async (req, env) => json(await manageList(env, await scopeOf(req, env))),
+  }
+  for (const [name, fn] of Object.entries(MANAGE))
+    routes[`POST ${prefix}/${name}`] = async (req, env) => {
+      const scope = await scopeOf(req, env)
+      return json(await (fn as (env: Env, scope: Scope, b: Record<string, unknown>) => Promise<unknown>)(env, scope, await readBody(req)))
+    }
+  return routes
+}
+
+// ======================================================================
+// Schools
+// ======================================================================
+
+async function schoolDashboard(req: Request, env: Env): Promise<Response> {
+  const s = await current<SchoolRow>(req, env, 'school')
+  const lists = await manageList(env, { schoolId: s.id })
+  const { results: students } = await env.DB.prepare(
+    `SELECT ${STUDENT_COLUMNS}, t.name AS teacher FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id
+     LEFT JOIN progress g ON g.player_id = p.id WHERE t.school_id = ?2 ORDER BY p.username COLLATE NOCASE`,
+  )
+    .bind(Date.now() - 7 * DAY, s.id)
+    .all()
+  return json({ school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code }, ...lists, students, now: Date.now() })
+}
+
+// owner only: make, list and look after school accounts
+async function ownerSchools(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at,
+       (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
+       (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
+       (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
+     FROM schools s ORDER BY s.created_at DESC`,
+  ).all()
+  return json({ schools: results })
+}
+
+async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ name: string; contactName: string; email: string }>(req)
+  const name = str(b.name, 80)
+  const contact = str(b.contactName, 60)
+  const email = str(b.email, 80).toLowerCase()
+  if (name.length < 2 || contact.length < 2 || emailProblem(email)) throw new Problem('Fill in the school name, the contact person and a real email.')
+  if (await env.DB.prepare('SELECT 1 FROM schools WHERE email_key = ?').bind(email).first()) throw new Problem('A school with this email already has an account.')
+  const password = friendlyPassword()
+  for (let i = 0; i < 5; i++) {
+    const joinCode = newCode()
+    const res = await env.DB.prepare(
+      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+    )
+      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now())
+      .run()
+    if (res.meta.changes) return json({ email, password, joinCode })
+  }
+  throw new Problem('Could not make a school code. Try again.', 500)
+}
+
+async function ownerSchoolPassword(req: Request, env: Env): Promise<Response> {
+  const { id } = await readBody<{ id: string }>(req)
+  const password = friendlyPassword()
+  const res = await env.DB.prepare('UPDATE schools SET password = ? WHERE id = ?').bind(await hashPassword(password), String(id)).run()
+  if (!res.meta.changes) throw new Problem('No such school.', 404)
+  await env.DB.prepare('DELETE FROM school_sessions WHERE school_id = ?').bind(String(id)).run()
+  return json({ password })
+}
+
+// a new school code (if the old one was shared too widely); teachers already in keep working
+async function ownerSchoolCode(req: Request, env: Env): Promise<Response> {
+  const { id } = await readBody<{ id: string }>(req)
+  const joinCode = newCode()
+  await env.DB.prepare('UPDATE schools SET join_code = ? WHERE id = ?').bind(joinCode, String(id)).run()
+  return json({ joinCode })
+}
+
+// switched off: the school, its teachers and its class codes stop working (students keep playing)
+async function ownerSchoolOn(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ id: string; on: boolean }>(req)
+  await env.DB.prepare('UPDATE schools SET status = ? WHERE id = ?').bind(b.on ? 'active' : 'off', String(b.id)).run()
+  if (!b.on) await env.DB.prepare('DELETE FROM school_sessions WHERE school_id = ?').bind(String(b.id)).run()
+  return json({ ok: true })
+}
+
+async function ownerDeleteSchool(req: Request, env: Env): Promise<Response> {
+  const id = String((await readBody<{ id: string }>(req)).id)
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET class_code = NULL WHERE class_code IN (SELECT c.code FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = ?)').bind(id),
+    env.DB.prepare('DELETE FROM classes WHERE teacher_id IN (SELECT id FROM teachers WHERE school_id = ?)').bind(id),
+    env.DB.prepare('DELETE FROM teacher_sessions WHERE teacher_id IN (SELECT id FROM teachers WHERE school_id = ?)').bind(id),
+    env.DB.prepare('DELETE FROM teachers WHERE school_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM school_sessions WHERE school_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM schools WHERE id = ?').bind(id),
+  ])
+  return json({ ok: true })
+}
+
+// ======================================================================
+// Routes
+// ======================================================================
+
+const schoolScope = async (req: Request, env: Env): Promise<Scope> => ({ schoolId: (await current<SchoolRow>(req, env, 'school')).id })
+
+export const TEACHER_ROUTES: Record<string, Route> = {
+  'GET /api/class': lookUpClass,
+  // teachers
+  'POST /api/teacher/request': teacherRequest,
+  'POST /api/teacher/login': loginRoute('teacher'),
+  'POST /api/teacher/logout': logoutRoute('teacher'),
+  'POST /api/teacher/password': passwordRoute('teacher'),
+  'GET /api/teacher/me': teacherDashboard,
+  'POST /api/teacher/class': teacherAddClass,
+  'POST /api/teacher/class-active': teacherClassActive,
+  'POST /api/teacher/remove-student': teacherRemoveStudent,
+  'POST /api/teacher/weekly': teacherWeekly,
+  // schools
+  'POST /api/school/login': loginRoute('school'),
+  'POST /api/school/logout': logoutRoute('school'),
+  'POST /api/school/password': passwordRoute('school'),
+  'GET /api/school/me': schoolDashboard,
+  ...manageRoutes('/api/school', schoolScope),
+}
+
+// these need the admin password (checked in index.ts)
+export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
+  'GET /api/admin/schools': (_req, env) => ownerSchools(env),
+  'POST /api/admin/school': ownerAddSchool,
+  'POST /api/admin/school-password': ownerSchoolPassword,
+  'POST /api/admin/school-code': ownerSchoolCode,
+  'POST /api/admin/school-on': ownerSchoolOn,
+  'POST /api/admin/school-delete': ownerDeleteSchool,
+  ...manageRoutes('/api/admin', async () => ({ schoolId: null })),
+}

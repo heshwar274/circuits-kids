@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from 'react'
+import { OwnerSchools, adminManage } from '../cloud'
+import type { SchoolRow, StaffClass, StaffTeacher } from '../cloud'
+import { Card, CopyButton, Message, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import { when } from '../staffText'
+
+// ======================================================================
+// Owner only (inside /admin): make one account per school, and look after every teacher.
+// ======================================================================
+
+const schoolWelcome = (a: { name: string; email: string; password: string; joinCode: string }) =>
+  `Your Circuit Kids school account for ${a.name} is ready.\nLog in at ${window.location.origin}/school\nEmail: ${a.email}\nPassword: ${a.password}\nSchool code for your teachers: ${a.joinCode}\n(Teachers ask for an account at ${window.location.origin}/teacher with this code; you approve them on your school page.)`
+
+export default function AdminSchools({ adminKey }: { adminKey: string }) {
+  const [schools, setSchools] = useState<SchoolRow[]>([])
+  const [teachers, setTeachers] = useState<StaffTeacher[]>([])
+  const [classes, setClasses] = useState<StaffClass[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [passOn, setPassOn] = useState<string | null>(null)
+  const [form, setForm] = useState({ name: '', contactName: '', email: '' })
+  const [now] = useState(() => Date.now())
+
+  const load = useCallback(async () => {
+    const [s, t] = await Promise.all([OwnerSchools.list(adminKey), OwnerSchools.teachers(adminKey)])
+    if (!s.ok) return setError(s.error)
+    if (!t.ok) return setError(t.error)
+    setSchools(s.data.schools)
+    setTeachers(t.data.teachers)
+    setClasses(t.data.classes)
+  }, [adminKey])
+
+  useEffect(() => {
+    let alive = true
+    void Promise.all([OwnerSchools.list(adminKey), OwnerSchools.teachers(adminKey)]).then(([s, t]) => {
+      if (!alive) return
+      if (s.ok) setSchools(s.data.schools)
+      if (t.ok) {
+        setTeachers(t.data.teachers)
+        setClasses(t.data.classes)
+      }
+      if (!s.ok || !t.ok) setError(!s.ok ? s.error : !t.ok ? t.error : null)
+    })
+    return () => {
+      alive = false
+    }
+  }, [adminKey])
+
+  const act = async <T,>(p: ReturnType<typeof OwnerSchools.newPassword> | Promise<{ ok: true; data: T } | { ok: false; error: string }>, done?: (d: T) => void) => {
+    setError(null)
+    const res = (await p) as { ok: true; data: T } | { ok: false; error: string }
+    if (!res.ok) return setError(res.error)
+    done?.(res.data)
+    void load()
+  }
+
+  return (
+    <div className="space-y-4">
+      {passOn && (
+        <Message kind="good" onClose={() => setPassOn(null)}>
+          <p className="mb-2">✅ Done. Send this to the school. The password is shown only now:</p>
+          <pre className="mb-2 whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-sm text-slate-800 ring-1 ring-emerald-200">{passOn}</pre>
+          <CopyButton text={passOn} label="Copy message" />
+        </Message>
+      )}
+      {error && (
+        <Message kind="error" onClose={() => setError(null)}>
+          {error}
+        </Message>
+      )}
+
+      <Card title={`🏫 Schools (${schools.length})`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void act(OwnerSchools.add(adminKey, form), (a: { email: string; password: string; joinCode: string }) => {
+              setPassOn(schoolWelcome({ ...a, name: form.name }))
+              setForm({ name: '', contactName: '', email: '' })
+            })
+          }}
+          className="mb-4 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4"
+        >
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="school name" className={input} />
+          <input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="contact person" className={input} />
+          <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="school login email" className={input} />
+          <button className={btnMain}>➕ Make school account</button>
+        </form>
+
+        <div className="space-y-2">
+          {schools.map((s) => (
+            <div key={s.id} className={`flex flex-wrap items-center gap-2 rounded-xl p-3 ring-1 ${s.status === 'off' ? 'bg-slate-50 opacity-70 ring-slate-200' : 'ring-slate-200'}`}>
+              <div className="mr-auto">
+                <p className="font-extrabold text-slate-800">
+                  {s.name} {s.status === 'off' && <span className="text-sm text-rose-600">(switched off)</span>}
+                </p>
+                <p className="text-sm font-semibold text-slate-500">
+                  {s.contact_name} · {s.email} · code <span className="font-mono font-bold text-slate-700">{s.join_code}</span> · 👩‍🏫 {s.teachers}
+                  {s.waiting ? ` (+${s.waiting} waiting)` : ''} · 👧 {s.students} · last in {when(s.last_seen_at, now)}
+                </p>
+              </div>
+              <button
+                onClick={() =>
+                  confirm(`New password for ${s.name}? The old one stops working.`) &&
+                  void act(OwnerSchools.newPassword(adminKey, s.id), (d: { password: string }) =>
+                    setPassOn(`New password for the ${s.name} school account.\nLog in at ${window.location.origin}/school\nEmail: ${s.email}\nPassword: ${d.password}`),
+                  )
+                }
+                className={btnSoft}
+              >
+                🔑 New password
+              </button>
+              <button
+                onClick={() =>
+                  confirm(`Give ${s.name} a new school code? The old code stops working for new teacher requests (teachers already in keep working).`) &&
+                  void act(OwnerSchools.newCode(adminKey, s.id), (d: { joinCode: string }) => setPassOn(`New school code for ${s.name}: ${d.joinCode}`))
+                }
+                className={btnSoft}
+              >
+                🔁 New code
+              </button>
+              <button onClick={() => void act(OwnerSchools.setOn(adminKey, s.id, s.status === 'off'))} className={btnSoft}>
+                {s.status === 'off' ? '▶️ Switch on' : '⏸️ Switch off'}
+              </button>
+              <button
+                onClick={() =>
+                  prompt(`Delete ${s.name}, its teachers and classes? Students keep their accounts and stars. Type the school name to confirm:`) === s.name &&
+                  void act(OwnerSchools.remove(adminKey, s.id))
+                }
+                className={btnDanger}
+              >
+                🗑️
+              </button>
+            </div>
+          ))}
+          {!schools.length && <p className="text-sm font-semibold text-slate-500">No schools yet. Make the first one above.</p>}
+        </div>
+      </Card>
+
+      <TeacherManager api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} />
+    </div>
+  )
+}

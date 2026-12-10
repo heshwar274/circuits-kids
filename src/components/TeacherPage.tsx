@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { TeacherApi } from '../cloud'
+import type { TeacherHome } from '../cloud'
+import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
+
+// ======================================================================
+// 👩‍🏫 /teacher: ask for an account (with the school code), log in, and see your students' progress.
+// ======================================================================
+
+function RequestForm({ onBack }: { onBack: () => void }) {
+  const [f, setF] = useState({ name: '', email: '', schoolCode: '', phone: '', message: '' })
+  const [error, setError] = useState<string | null>(null)
+  const [sent, setSent] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (sent)
+    return (
+      <div className="space-y-3">
+        <Message kind="good">
+          ✅ Your request was sent to <b>{sent}</b>. When they approve it, they will give you your password. Then come back here and log in.
+        </Message>
+        <button onClick={onBack} className={`${btnSoft} w-full`}>
+          ← Back to log in
+        </button>
+      </div>
+    )
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const res = await TeacherApi.request(f)
+    setBusy(false)
+    if (!res.ok) return setError(res.error)
+    setSent(res.data.school)
+  }
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <h2 className="text-xl font-extrabold text-slate-800">Ask for a teacher account</h2>
+      <p className="text-sm font-semibold text-slate-500">You need your school's Circuit Kids <b>school code</b>. Ask the person at your school who looks after Circuit Kids.</p>
+      <input value={f.schoolCode} onChange={set('schoolCode')} placeholder="school code, e.g. ABC-123" className={`${input} font-mono uppercase tracking-wider`} />
+      <input value={f.name} onChange={set('name')} placeholder="your name" autoComplete="name" className={input} />
+      <input type="email" value={f.email} onChange={set('email')} placeholder="your email" autoComplete="email" className={input} />
+      <input value={f.phone} onChange={set('phone')} placeholder="phone (optional)" autoComplete="tel" className={input} />
+      <textarea value={f.message} onChange={set('message')} placeholder="which classes you teach (optional)" rows={2} className={input} />
+      {error && <Message kind="error">{error}</Message>}
+      <button disabled={busy} className={`${btnMain} w-full py-2.5`}>
+        {busy ? 'Sending…' : 'Send request'}
+      </button>
+      <button type="button" onClick={onBack} className="w-full text-center text-sm font-bold text-sky-700 underline">
+        ← I already have an account
+      </button>
+    </form>
+  )
+}
+
+export default function TeacherPage() {
+  const [data, setData] = useState<TeacherHome | null>(null)
+  const [state, setState] = useState<'loading' | 'out' | 'in'>('loading')
+  const [asking, setAsking] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = async () => {
+    const res = await TeacherApi.me()
+    if (res.ok) {
+      setData(res.data)
+      setState('in')
+    } else setState('out')
+  }
+  useEffect(() => {
+    let alive = true
+    void TeacherApi.me().then((res) => {
+      if (!alive) return
+      if (res.ok) setData(res.data)
+      setState(res.ok ? 'in' : 'out')
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  if (state === 'loading') return <Shell title="👩‍🏫 Circuit Kids for teachers">{null}</Shell>
+
+  if (state === 'out' || !data)
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-slate-100 p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
+          <p className="mb-4 text-center text-2xl font-extrabold text-sky-700">Circuit Kids ⚡ teachers</p>
+          {asking ? (
+            <RequestForm onBack={() => setAsking(false)} />
+          ) : (
+            <LoginBox
+              title="Teacher log in"
+              hint="Your school gives you your password when it approves your account."
+              onLogin={async (email, password) => {
+                const res = await TeacherApi.login(email, password)
+                if (!res.ok) return res.error
+                await load()
+                return null
+              }}
+              below={
+                <button type="button" onClick={() => setAsking(true)} className="w-full text-center text-sm font-bold text-sky-700 underline">
+                  New teacher? Ask for an account
+                </button>
+              }
+            />
+          )}
+          <a href="/" className="mt-4 block text-center text-sm font-semibold text-slate-500 underline">
+            ← Circuit Kids
+          </a>
+        </div>
+      </div>
+    )
+
+  const { teacher, classes, students, now } = data
+  return (
+    <Shell
+      title={`👩‍🏫 ${teacher.name}`}
+      subtitle={`${teacher.school} · ${teacher.email}`}
+      actions={
+        <>
+          <button onClick={() => void load()} className={btnSoft}>
+            🔄 Refresh
+          </button>
+          <ChangePassword save={TeacherApi.changePassword} />
+          <button
+            onClick={async () => {
+              await TeacherApi.logout()
+              setState('out')
+              setData(null)
+            }}
+            className={btnSoft}
+          >
+            🚪 Log out
+          </button>
+        </>
+      }
+    >
+      {note && (
+        <Message kind="good" onClose={() => setNote(null)}>
+          {note}
+        </Message>
+      )}
+      {error && (
+        <Message kind="error" onClose={() => setError(null)}>
+          {error}
+        </Message>
+      )}
+
+      <Card
+        title="🏫 My classes"
+        right={
+          <button
+            onClick={async () => {
+              const name = prompt('Name of the new class (e.g. "Class 5A"):')
+              if (!name) return
+              const res = await TeacherApi.addClass(name)
+              if (!res.ok) return setError(res.error)
+              setNote(`New class "${name}": the code for your students is ${res.data.code}`)
+              void load()
+            }}
+            className={btnSoft}
+          >
+            ➕ New class
+          </button>
+        }
+      >
+        <p className="mb-3 text-sm font-semibold text-slate-500">
+          Give each class its code. Students type it when they make their account, or later in ⚙️ My account. You will then see their progress here.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {classes.map((c) => (
+            <div key={c.code} className={`rounded-xl p-3 ring-1 ${c.active ? 'ring-sky-200' : 'bg-slate-50 ring-slate-200'}`}>
+              <div className="flex items-center gap-2">
+                <p className="mr-auto font-extrabold text-slate-800">{c.name}</p>
+                <span className="text-sm font-bold text-slate-500">{c.students} 👧</span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Code code={c.code} />
+                <CopyButton text={c.code} />
+                <button
+                  onClick={async () => {
+                    const res = await TeacherApi.setClassOn(c.code, !c.active)
+                    if (!res.ok) return setError(res.error)
+                    void load()
+                  }}
+                  className={btnSoft}
+                  title={c.active ? 'New students can no longer join with this code' : 'Let students join again'}
+                >
+                  {c.active ? '🔒 Close' : '🔓 Open'}
+                </button>
+              </div>
+              {!c.active && <p className="mt-1 text-xs font-semibold text-slate-500">Closed: the code does not work for new students.</p>}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <StudentsTable
+        students={students}
+        classes={classes}
+        now={now}
+        onRemove={async (s) => {
+          if (!confirm(`Take ${s.username} out of your class? (Their account and stars stay.)`)) return
+          const res = await TeacherApi.removeStudent(s.id)
+          if (!res.ok) return setError(res.error)
+          void load()
+        }}
+      />
+    </Shell>
+  )
+}

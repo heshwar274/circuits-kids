@@ -1,0 +1,16 @@
+// Text helpers for the grown-up pages (/teacher, /school, /admin).
+
+export const DAY = 86_400_000
+
+export const when = (t: number | null | undefined, now: number) => {
+  if (!t) return '—'
+  const days = Math.floor((now - t) / DAY)
+  if (days < 1) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 30) return `${days} days ago`
+  return new Date(t).toLocaleDateString()
+}
+
+// the note to pass on to a teacher after approving them
+export const teacherWelcome = (a: { email: string; password: string; code?: string }, site = window.location.origin) =>
+  `Your Circuit Kids teacher account is ready.\nLog in at ${site}/teacher\nEmail: ${a.email}\nPassword: ${a.password}${a.code ? `\nYour class code for students: ${a.code}` : ''}\n(You can change the password after logging in.)`

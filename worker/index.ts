@@ -9,54 +9,13 @@ import type { Progress, SignUpDetails } from '../src/rules'
 import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
+import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
+import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, findClass, tidyCode } from './teachers'
+import type { ClassInfo } from './teachers'
 
-const DAY = 24 * 60 * 60 * 1000
-const SESSION_DAYS = 60
 const COOKIE = 'ck_session'
-const MAX_PROGRESS_BYTES = 900_000
-
-// ---------- small helpers ----------
-
-class Problem extends Error {
-  status: number
-  code: string
-  constructor(message: string, status = 400, code = '') {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
-
-const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } })
-
-async function readBody<T>(req: Request): Promise<T> {
-  const text = await req.text()
-  if (text.length > MAX_PROGRESS_BYTES + 20_000) throw new Problem('That is too much to save at once.', 413)
-  try {
-    return (text ? JSON.parse(text) : {}) as T
-  } catch {
-    throw new Problem('Something went wrong sending that. Try again.')
-  }
-}
-
-const str = (v: unknown, max = 60) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '')
-const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | '' => (list.includes(v as T) ? (v as T) : '')
-const ip = (req: Request) => req.headers.get('CF-Connecting-IP') ?? 'local'
-
-function cookieToken(req: Request): string | null {
-  const m = (req.headers.get('Cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`))
-  return m ? m[1] : null
-}
-
-function sessionCookie(req: Request, token: string | null): string {
-  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : ''
-  return token
-    ? `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`
-    : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`
-}
 
 type PlayerRow = {
   id: string
@@ -65,10 +24,15 @@ type PlayerRow = {
   email: string | null
   password: string
   weekly_email: number
+  class_code: string | null
 }
 
 const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
-const accountInfo = (p: PlayerRow) => ({ email: p.email ?? '', weeklyEmail: !!p.weekly_email })
+// what ⚙️ My account shows: the grown-up's email, the weekly email choice, and the class (if any)
+async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email' | 'class_code'>) {
+  const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code) : null
+  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls }
+}
 
 async function newSession(env: Env, playerId: string): Promise<string> {
   const token = randomToken()
@@ -81,7 +45,7 @@ async function newSession(env: Env, playerId: string): Promise<string> {
 }
 
 async function currentPlayer(req: Request, env: Env): Promise<PlayerRow> {
-  const token = cookieToken(req)
+  const token = cookieToken(req, COOKIE)
   if (!token) throw new Problem('Please log in again.', 401)
   const row = await env.DB.prepare(
     `SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`,
@@ -179,13 +143,18 @@ async function register(req: Request, env: Env): Promise<Response> {
   const taken = await env.DB.prepare('SELECT 1 FROM players WHERE username_key = ?').bind(username.toLowerCase()).first()
   if (taken) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
 
+  // optional class code from a teacher: fills in the school and teacher
+  const typedCode = str(d.classCode, 12)
+  const cls = typedCode ? await findClass(env, tidyCode(typedCode)) : null
+  if (typedCode && !cls) throw new Problem("That class code doesn't work. Check it with your teacher, or leave it empty.", 400, 'no-class')
+
   const id = randomId()
   const now = Date.now()
   try {
     await env.DB.prepare(
       `INSERT INTO players (id, username, username_key, avatar, email, age, consent_at, grade, experience, language, country, school, trainer,
-        password, weekly_email, created_at, last_seen_at, moved_from_device)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        password, weekly_email, created_at, last_seen_at, moved_from_device, class_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         id,
@@ -199,13 +168,14 @@ async function register(req: Request, env: Env): Promise<Response> {
         oneOf(d.experience, EXPERIENCE.map((x) => x.id)) || null,
         oneOf(d.language, LANGUAGES) || null,
         oneOf(d.country, COUNTRIES) || null,
-        str(d.school) || null,
-        str(d.trainer) || null,
+        cls?.school ?? (str(d.school) || null),
+        cls?.teacher ?? (str(d.trainer) || null),
         await hashPassword(password),
         moved && email && consent ? 1 : 0,
         now,
         now,
         moved ? 1 : 0,
+        cls?.code ?? null,
       )
       .run()
   } catch (e) {
@@ -217,7 +187,7 @@ async function register(req: Request, env: Env): Promise<Response> {
   const progress = b.progress ? await saveProgress(env, id, cleanProgress(b.progress), b.titles ?? {}, Number(b.total) || 0, 0) : emptyProgress()
   const token = await newSession(env, id)
   const player = { id, username, avatar: AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0] }
-  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent) } }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent), class: cls } }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -232,19 +202,19 @@ async function login(req: Request, env: Env): Promise<Response> {
   await clearTries(env.DB, key)
   const token = await newSession(env, p.id)
   await env.DB.prepare('UPDATE players SET last_seen_at = ? WHERE id = ?').bind(Date.now(), p.id).run()
-  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: await accountInfo(env, p) }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
 }
 
 async function logout(req: Request, env: Env): Promise<Response> {
-  const token = cookieToken(req)
+  const token = cookieToken(req, COOKIE)
   if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
-  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, null) })
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, null) })
 }
 
 async function me(req: Request, env: Env): Promise<Response> {
   const p = await currentPlayer(req, env)
   await env.DB.prepare('UPDATE players SET last_seen_at = ? WHERE id = ?').bind(Date.now(), p.id).run()
-  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) })
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: await accountInfo(env, p) })
 }
 
 async function putProgress(req: Request, env: Env): Promise<Response> {
@@ -263,7 +233,7 @@ async function changePassword(req: Request, env: Env): Promise<Response> {
   await env.DB.batch([
     env.DB.prepare('UPDATE players SET password = ? WHERE id = ?').bind(await hashPassword(b.password), p.id),
     // log out every other device
-    env.DB.prepare('DELETE FROM sessions WHERE player_id = ? AND token_hash != ?').bind(p.id, await sha256(cookieToken(req) ?? '')),
+    env.DB.prepare('DELETE FROM sessions WHERE player_id = ? AND token_hash != ?').bind(p.id, await sha256(cookieToken(req, COOKIE) ?? '')),
   ])
   return json({ ok: true })
 }
@@ -278,7 +248,22 @@ async function setEmail(req: Request, env: Env): Promise<Response> {
   }
   const weekly = b.weeklyEmail === undefined ? !!p.weekly_email : b.weeklyEmail === true
   await env.DB.prepare('UPDATE players SET email = ?, weekly_email = ? WHERE id = ?').bind(email || null, weekly && email ? 1 : 0, p.id).run()
-  return json({ account: { email, weeklyEmail: weekly && !!email } })
+  return json({ account: await accountInfo(env, { email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code }) })
+}
+
+// join a class with a code from the teacher, or leave it (code '')
+async function setClass(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const typed = str((await readBody<{ code: string }>(req)).code, 12)
+  if (!typed) {
+    await env.DB.prepare('UPDATE players SET class_code = NULL WHERE id = ?').bind(p.id).run()
+    return json({ account: await accountInfo(env, { ...p, class_code: null }) })
+  }
+  if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
+  const cls = await findClass(env, tidyCode(typed))
+  if (!cls) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
+  await env.DB.prepare('UPDATE players SET class_code = ?, school = ?, trainer = ? WHERE id = ?').bind(cls.code, cls.school, cls.teacher, p.id).run()
+  return json({ account: await accountInfo(env, { ...p, class_code: cls.code }) })
 }
 
 async function deleteAccount(req: Request, env: Env): Promise<Response> {
@@ -286,7 +271,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
   const b = await readBody<{ password: string }>(req)
   if (!(await checkPassword(String(b.password ?? ''), p.password))) throw new Problem('That password is not right.', 401)
   await removePlayer(env, p.id)
-  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, null) })
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, null) })
 }
 
 async function removePlayer(env: Env, id: string) {
@@ -344,7 +329,7 @@ async function resetWithCode(req: Request, env: Env): Promise<Response> {
   ])
   await clearTries(env.DB, `login:${p.username.toLowerCase()}`)
   const token = await newSession(env, p.id)
-  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: accountInfo(p) }, 200, { 'Set-Cookie': sessionCookie(req, token) })
+  return json({ player: publicPlayer(p), progress: await loadProgress(env, p.id), account: await accountInfo(env, p) }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
 }
 
 // ---------- "stop the weekly email" link ----------
@@ -375,7 +360,7 @@ async function adminPlayers(env: Env): Promise<Response> {
   const weekAgo = Date.now() - 7 * DAY
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.username, p.avatar, p.email, p.age, p.grade, p.experience, p.language, p.country, p.school, p.trainer,
-       p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at,
+       p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at, p.class_code,
        COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
        (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?) AS done_this_week
      FROM players p LEFT JOIN progress g ON g.player_id = p.id ORDER BY p.created_at DESC`,
@@ -389,9 +374,7 @@ async function adminResetPassword(req: Request, env: Env): Promise<Response> {
   const { id } = await readBody<{ id: string }>(req)
   const p = await env.DB.prepare('SELECT id, username FROM players WHERE id = ?').bind(String(id)).first<{ id: string; username: string }>()
   if (!p) throw new Problem('No such player.', 404)
-  // easy to read out to a child: word + number
-  const words = ['spark', 'volt', 'robot', 'laser', 'magnet', 'rocket', 'buzzer', 'switch', 'motor', 'circuit']
-  const temp = `${words[crypto.getRandomValues(new Uint8Array(1))[0] % words.length]}${100 + (crypto.getRandomValues(new Uint16Array(1))[0] % 900)}`
+  const temp = friendlyPassword()
   await env.DB.batch([
     env.DB.prepare('UPDATE players SET password = ? WHERE id = ?').bind(await hashPassword(temp), p.id),
     env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(p.id),
@@ -423,6 +406,7 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/password': changePassword,
   'POST /api/account/email': setEmail,
   'POST /api/account/delete': deleteAccount,
+  'POST /api/account/class': setClass,
   'POST /api/forgot': forgot,
   'POST /api/reset': resetWithCode,
   'GET /api/unsubscribe': unsubscribe,
@@ -432,6 +416,8 @@ const ROUTES: Record<string, Route> = {
   'POST /api/admin/reset-password': async (req, env) => (await requireAdmin(req, env), adminResetPassword(req, env)),
   'POST /api/admin/delete': async (req, env) => (await requireAdmin(req, env), adminDelete(req, env)),
   'POST /api/admin/send-weekly': async (req, env) => (await requireAdmin(req, env), adminSendWeekly(env)),
+  ...TEACHER_ROUTES,
+  ...Object.fromEntries(Object.entries(ADMIN_TEACHER_ROUTES).map(([k, fn]) => [k, async (req: Request, env: Env) => (await requireAdmin(req, env), fn(req, env))])),
 }
 
 export default {
