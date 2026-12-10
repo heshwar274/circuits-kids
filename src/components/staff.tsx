@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Answer, Approved, ManageApi, StaffClass, StaffTeacher, Student } from '../cloud'
 import { ageLabel } from '../rules'
-import { DAY, teacherWelcome, when } from '../staffText'
+import { DAY, gmailLink, mailtoLink, teacherWelcome, when } from '../staffText'
+import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
 
 // ======================================================================
@@ -245,15 +246,40 @@ export function StudentsTable({
 
 // ---------- approving and looking after teachers (school page and owner page) ----------
 
-function PassOn({ text, onClose }: { text: string; onClose: () => void }) {
+// "Done" box: the message to pass on, with Copy and "send from my email" buttons (the person presses Send themselves)
+export function PassOn({ note, who, onClose }: { note: PassOnNote; who: string; onClose: () => void }) {
   return (
     <Message kind="good" onClose={onClose}>
-      <p className="mb-2">✅ Done. Send this to the teacher (WhatsApp, SMS or email). The password is shown only now:</p>
-      <pre className="mb-2 whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-sm text-slate-800 ring-1 ring-emerald-200">{text}</pre>
-      <CopyButton text={text} label="Copy message" />
+      <p className="mb-2">
+        ✅ Done. Send this to {who}
+        {note.to ? (
+          <>
+            {' '}
+            at <b>{note.to}</b>
+          </>
+        ) : null}
+        . The password is shown only now:
+      </p>
+      <pre className="mb-2 whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-sm text-slate-800 ring-1 ring-emerald-200">{note.text}</pre>
+      <div className="flex flex-wrap gap-2">
+        {note.to && (
+          <>
+            <a href={gmailLink(note)} target="_blank" rel="noreferrer" className={btnMain}>
+              📧 Send with Gmail
+            </a>
+            <a href={mailtoLink(note)} className={btnSoft}>
+              ✉️ Email app
+            </a>
+          </>
+        )}
+        <CopyButton text={note.text} label="Copy message" />
+      </div>
+      {note.to && <p className="mt-2 text-xs font-semibold text-emerald-800">It opens a ready email from your own email account. Check it, then press Send.</p>}
     </Message>
   )
 }
+
+const teacherNote = (a: { email: string; password: string; code?: string }): PassOnNote => ({ text: teacherWelcome(a), to: a.email, subject: 'Your Circuit Kids teacher account' })
 
 export function TeacherManager({
   api,
@@ -270,7 +296,7 @@ export function TeacherManager({
   reload: () => void
   schools?: { id: string; name: string }[] // owner page: pick the school when adding a teacher
 }) {
-  const [passOn, setPassOn] = useState<string | null>(null)
+  const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', className: '', schoolId: '' })
@@ -288,12 +314,12 @@ export function TeacherManager({
   const approve = (t: StaffTeacher) => {
     const className = prompt(`Approve ${t.name}. Name of their first class (e.g. "Class 4B"):`, 'My class')
     if (className === null) return
-    void run(api.approve(t.id, className), (a: Approved) => setPassOn(teacherWelcome(a)))
+    void run(api.approve(t.id, className), (a: Approved) => setPassOn(teacherNote(a)))
   }
 
   return (
     <div className="space-y-4">
-      {passOn && <PassOn text={passOn} onClose={() => setPassOn(null)} />}
+      {passOn && <PassOn note={passOn} who="the teacher" onClose={() => setPassOn(null)} />}
       {error && (
         <Message kind="error" onClose={() => setError(null)}>
           {error}
@@ -345,7 +371,7 @@ export function TeacherManager({
             onSubmit={(e) => {
               e.preventDefault()
               void run(api.addTeacher({ ...form, schoolId: form.schoolId || undefined }), (a) => {
-                setPassOn(teacherWelcome(a))
+                setPassOn(teacherNote(a))
                 setAdding(false)
                 setForm({ name: '', email: '', className: '', schoolId: '' })
               })
@@ -384,7 +410,7 @@ export function TeacherManager({
                     </p>
                   </div>
                   <button
-                    onClick={() => confirm(`Make a new password for ${t.name}? The old one stops working.`) && void run(api.teacherPassword(t.id), (a) => setPassOn(teacherWelcome(a)))}
+                    onClick={() => confirm(`Make a new password for ${t.name}? The old one stops working.`) && void run(api.teacherPassword(t.id), (a) => setPassOn(teacherNote(a)))}
                     className={btnSoft}
                   >
                     🔑 New password
@@ -392,7 +418,7 @@ export function TeacherManager({
                   <button
                     onClick={() => {
                       const name = prompt(`New class for ${t.name} (e.g. "Class 5A"):`)
-                      if (name) void run(api.teacherClass(t.id, name), (r) => setPassOn(`New class "${name}" for ${t.name}.\nClass code for students: ${r.code}`))
+                      if (name) void run(api.teacherClass(t.id, name), (r) => setPassOn({ text: `New Circuit Kids class "${name}" for ${t.name}.\nClass code for students: ${r.code}\n(Students type it when they make their account, or later in ⚙️ My account.)`, to: t.email, subject: `New Circuit Kids class code: ${name}` }))
                     }}
                     className={btnSoft}
                   >

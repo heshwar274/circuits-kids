@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { OwnerSchools, adminManage } from '../cloud'
 import type { SchoolRow, StaffClass, StaffTeacher } from '../cloud'
-import { Card, CopyButton, LogoPicker, Message, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import { Card, LogoPicker, Message, PassOn, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
 import { when } from '../staffText'
 
@@ -17,7 +18,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [teachers, setTeachers] = useState<StaffTeacher[]>([])
   const [classes, setClasses] = useState<StaffClass[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [passOn, setPassOn] = useState<string | null>(null)
+  const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '' })
   const [newLogo, setNewLogo] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
@@ -57,13 +58,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
 
   return (
     <div className="space-y-4">
-      {passOn && (
-        <Message kind="good" onClose={() => setPassOn(null)}>
-          <p className="mb-2">✅ Done. Send this to the school. The password is shown only now:</p>
-          <pre className="mb-2 whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-sm text-slate-800 ring-1 ring-emerald-200">{passOn}</pre>
-          <CopyButton text={passOn} label="Copy message" />
-        </Message>
-      )}
+      {passOn && <PassOn note={passOn} who="the school" onClose={() => setPassOn(null)} />}
       {error && (
         <Message kind="error" onClose={() => setError(null)}>
           {error}
@@ -75,7 +70,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           onSubmit={(e) => {
             e.preventDefault()
             void act(OwnerSchools.add(adminKey, { ...form, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
-              setPassOn(schoolWelcome({ ...a, name: form.name }))
+              setPassOn({ text: schoolWelcome({ ...a, name: form.name }), to: a.email, subject: `Your Circuit Kids school account: ${form.name}` })
               setForm({ name: '', contactName: '', email: '' })
               setNewLogo(null)
             })
@@ -132,7 +127,11 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 onClick={() =>
                   confirm(`New password for ${s.name}? The old one stops working.`) &&
                   void act(OwnerSchools.newPassword(adminKey, s.id), (d: { password: string }) =>
-                    setPassOn(`New password for the ${s.name} school account.\nLog in at ${window.location.origin}/school\nEmail: ${s.email}\nPassword: ${d.password}`),
+                    setPassOn({
+                      text: `New password for the ${s.name} school account.\nLog in at ${window.location.origin}/school\nEmail: ${s.email}\nPassword: ${d.password}\n(You can change it after logging in.)`,
+                      to: s.email,
+                      subject: 'Your new Circuit Kids school password',
+                    }),
                   )
                 }
                 className={btnSoft}
@@ -142,7 +141,9 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
               <button
                 onClick={() =>
                   confirm(`Give ${s.name} a new school code? The old code stops working for new teacher requests (teachers already in keep working).`) &&
-                  void act(OwnerSchools.newCode(adminKey, s.id), (d: { joinCode: string }) => setPassOn(`New school code for ${s.name}: ${d.joinCode}`))
+                  void act(OwnerSchools.newCode(adminKey, s.id), (d: { joinCode: string }) =>
+                    setPassOn({ text: `New Circuit Kids school code for ${s.name}: ${d.joinCode}\nGive it to your teachers: they type it at ${window.location.origin}/teacher when they ask for an account. The old code no longer works.`, to: s.email, subject: 'Your new Circuit Kids school code' }),
+                  )
                 }
                 className={btnSoft}
               >

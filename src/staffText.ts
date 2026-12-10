@@ -14,3 +14,16 @@ export const when = (t: number | null | undefined, now: number) => {
 // the note to pass on to a teacher after approving them
 export const teacherWelcome = (a: { email: string; password: string; code?: string }, site = window.location.origin) =>
   `Your Circuit Kids teacher account is ready.\nLog in at ${site}/teacher\nEmail: ${a.email}\nPassword: ${a.password}${a.code ? `\nYour class code for students: ${a.code}` : ''}\n(You can change the password after logging in.)`
+
+// ---------- sending a message from your own email ----------
+
+// a message to pass on: shown on screen, copied, or emailed from the user's own email (they press Send)
+export type PassOnNote = { text: string; to?: string; subject?: string }
+
+// Gmail's "new email" page, already filled in (opens in the browser, sent from the logged-in Gmail)
+export const gmailLink = (n: PassOnNote) =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(n.to ?? '')}&su=${encodeURIComponent(n.subject ?? '')}&body=${encodeURIComponent(n.text)}`
+
+// the device's own email app (Outlook, Apple Mail, Gmail app on phones…)
+export const mailtoLink = (n: PassOnNote) =>
+  `mailto:${encodeURIComponent(n.to ?? '')}?subject=${encodeURIComponent(n.subject ?? '')}&body=${encodeURIComponent(n.text.replace(/\n/g, '\r\n'))}`
