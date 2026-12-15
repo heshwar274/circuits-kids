@@ -1,0 +1,82 @@
+import { explainLine } from '../arduino/explain'
+import { compile } from '../arduino/lang'
+import type { BoardType } from '../board'
+import { CHAPTERS, PATH } from '../path'
+import type { PathItem } from '../path'
+import { programToCode } from '../program'
+import { SOLUTIONS } from '../solutions'
+import { CODING_SESSIONS } from './coding'
+import { OTHER_SESSIONS } from './others'
+import type { Demo, SessionText } from './types'
+
+// ======================================================================
+// All teaching sessions, in the order they are taught, and the pages of each one.
+// ======================================================================
+
+export type Session = SessionText & { id: string; chapter: number; no: number; items: PathItem[]; goals: string[]; demos: Demo[]; board: BoardType }
+
+// a block mission's program as real code, explained line by line
+function missionDemo(item: PathItem, board: BoardType): Demo | null {
+  const program = SOLUTIONS[item.id]
+  if (item.kind !== 'mission' || !program) return null
+  const lines: Demo['lines'] = []
+  // (the first line only says where the code was made)
+  const code = programToCode(program, board).replace(/^\/\/ Made with.*\n+/, '')
+  for (const line of code.split('\n')) {
+    const say = explainLine(line)?.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim() // the voice would read the emoji names
+    const last = lines[lines.length - 1]
+    // a line with nothing to say (a bracket, an empty line) goes with the one before it
+    if (last && !say) last[0] += `\n${line}`
+    else lines.push([line, say ?? 'A comment: a note for people. The board skips it.'])
+  }
+  return { title: `“${item.title}” as real code`, lines, change: item.mission.explore.slice(0, 3) }
+}
+
+export const demoCode = (d: Demo, upTo = d.lines.length) => d.lines.slice(0, upTo).map(([code]) => code).join('\n')
+// the phone and Bluetooth programs need the full mission screen: here they are only shown
+export const canRun = (code: string) => compile(code).ok
+
+let no = 0
+export const SESSIONS: Session[] = CHAPTERS.flatMap((_, chapter) =>
+  (chapter === 2 ? CODING_SESSIONS : OTHER_SESSIONS[chapter]).map((s): Session => {
+    const items = s.steps.map((id) => PATH.find((p) => p.id === id)).filter((p) => p !== undefined)
+    const board: BoardType = chapter === 7 ? 'esp32' : 'arduino'
+    const lessons = items.filter((p) => p.kind === 'lesson')
+    return {
+      ...s,
+      id: s.steps[0],
+      chapter,
+      no: ++no,
+      items,
+      board,
+      goals: [...lessons.map((p) => p.title), ...s.ideas.map((i) => i.title)].slice(0, 5),
+      demos: s.demos ?? items.map((p) => missionDemo(p, board)).filter((d) => d !== null),
+    }
+  }),
+)
+
+// ---------- the pages of a session ----------
+// beats: what is said and shown one after the other on a page (▶ Play reads them aloud)
+
+export type Page =
+  | { kind: 'start'; title: string; minutes: number; beats: string[] }
+  | { kind: 'lesson'; title: string; minutes: number; beats: string[]; item: PathItem & { kind: 'lesson' } }
+  | { kind: 'ideas'; title: string; minutes: number; beats: string[] }
+  | { kind: 'code'; title: string; minutes: number; beats: string[]; demo: Demo }
+  | { kind: 'bug'; title: string; minutes: number; beats: string[] }
+  | { kind: 'high'; title: string; minutes: number; beats: string[] }
+  | { kind: 'asks'; title: string; minutes: number; beats: string[] }
+  | { kind: 'finish'; title: string; minutes: number; beats: string[] }
+
+export function pagesOf(s: Session): Page[] {
+  const pages: Page[] = [{ kind: 'start', title: 'Let’s think', minutes: 4, beats: [s.hook, `Today we learn about: ${s.goals.join(', ')}.`] }]
+  for (const item of s.items)
+    if (item.kind === 'lesson') pages.push({ kind: 'lesson', title: item.title, minutes: 6, beats: [], item })
+  pages.push({ kind: 'ideas', title: 'Know more', minutes: s.ideas.length * 2, beats: s.ideas.map((i) => `${i.title}. ${i.text}`) })
+  for (const demo of s.demos) pages.push({ kind: 'code', title: demo.title, minutes: 8, beats: demo.lines.map(([, say]) => say), demo })
+  if (s.bug) pages.push({ kind: 'bug', title: 'Find the mistake', minutes: 4, beats: [s.bug.ask, s.bug.why] })
+  pages.push({ kind: 'high', title: s.high.title, minutes: 4, beats: [s.high.text] })
+  pages.push({ kind: 'asks', title: 'Questions for the class', minutes: 5, beats: s.asks.flatMap((a) => [a.q, a.a]) })
+  pages.push({ kind: 'finish', title: 'Your turn', minutes: 3, beats: [] })
+  return pages
+}

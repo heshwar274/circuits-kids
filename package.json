@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
-    "test:schools": "node scripts/test-schools.mjs"
+    "test:schools": "node scripts/test-schools.mjs",
+    "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

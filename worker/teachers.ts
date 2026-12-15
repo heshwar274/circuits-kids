@@ -35,10 +35,13 @@ export function tidyCode(v: unknown): string {
 }
 
 async function makeClass(env: Env, teacherId: string, name: string): Promise<string> {
+  // a new class starts with Chapter 1, or with nothing when the teacher teaches first; the teacher opens more
+  const school = await env.DB.prepare('SELECT s.teach_mode FROM teachers t JOIN schools s ON s.id = t.school_id WHERE t.id = ?').bind(teacherId).first<{ teach_mode: string }>()
+  const first = school?.teach_mode === 'teacher' ? [] : [CHAPTER_1]
   for (let i = 0; i < 5; i++) {
     const code = newCode()
     const res = await env.DB.prepare('INSERT OR IGNORE INTO classes (code, teacher_id, name, active, created_at, visible) VALUES (?, ?, ?, 1, ?, ?)')
-      .bind(code, teacherId, name, Date.now(), JSON.stringify([CHAPTER_1])) // a new class starts with Chapter 1; the teacher opens more
+      .bind(code, teacherId, name, Date.now(), JSON.stringify(first))
       .run()
     if (res.meta.changes) return code
   }
@@ -150,7 +153,10 @@ const T = {
 } as const
 
 type TeacherRow = { id: string; school_id: string; name: string; email: string; school: string; status: string; password: string | null; weekly_email: number; seats: number | null }
-type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string; seats: number | null }
+type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string; seats: number | null; teach_mode: string }
+
+// how a school's students learn: 'teacher' = "Teach by teacher", 'own' = "Own teach"
+const teachModeFrom = (v: unknown) => (v === 'teacher' ? 'teacher' : 'own')
 
 async function current<R>(req: Request, env: Env, kind: Kind): Promise<R> {
   const t = T[kind]
@@ -250,14 +256,23 @@ async function teacherRequest(req: Request, env: Env): Promise<Response> {
   return json({ ok: true, school: school.name })
 }
 
-const withVisible = (classes: unknown[]) => (classes as { visible: string | null }[]).map((c) => ({ ...c, visible: readVisible(c.visible) }))
+function readTaught(raw: string | null): Record<string, number> {
+  try {
+    const v: unknown = JSON.parse(raw ?? '{}')
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+const withLists = (classes: unknown[]) =>
+  (classes as { visible: string | null; taught: string | null }[]).map((c) => ({ ...c, visible: readVisible(c.visible), taught: readTaught(c.taught) }))
 
 // the teacher's page: their classes and the students in them
 async function teacherDashboard(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
   const [{ results: classes }, { results: students }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.code, c.name, c.active, c.created_at, c.visible, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
@@ -265,7 +280,27 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
        WHERE c.teacher_id = ?2 ORDER BY p.username COLLATE NOCASE`,
     ).bind(Date.now() - 7 * DAY, t.id),
   ])
-  return json({ teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email, seats: t.seats }, classes: withVisible(classes), students, now: Date.now() })
+  const school = await env.DB.prepare('SELECT teach_mode FROM schools WHERE id = ?').bind(t.school_id).first<{ teach_mode: string }>()
+  const teachMode = teachModeFrom(school?.teach_mode)
+  // how many students of each class finished each step (shown next to the sessions)
+  const counts =
+    teachMode === 'teacher'
+      ? (
+          await env.DB.prepare(
+            `SELECT p.class_code AS code, f.step_id AS id, COUNT(*) AS n FROM finished f JOIN players p ON p.id = f.player_id JOIN classes c ON c.code = p.class_code
+             WHERE c.teacher_id = ? GROUP BY p.class_code, f.step_id`,
+          )
+            .bind(t.id)
+            .all()
+        ).results
+      : []
+  return json({
+    teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email, seats: t.seats, teachMode },
+    classes: withLists(classes),
+    students,
+    counts,
+    now: Date.now(),
+  })
 }
 
 async function teacherAddClass(req: Request, env: Env): Promise<Response> {
@@ -297,6 +332,23 @@ async function teacherClassVisible(req: Request, env: Env): Promise<Response> {
   const list = b.visible === null ? null : JSON.stringify([...new Set(b.visible as string[])])
   const res = await env.DB.prepare('UPDATE classes SET visible = ? WHERE code = ? AND teacher_id = ?').bind(list, tidyCode(b.code), t.id).run()
   if (!res.meta.changes) throw new Problem('No such class.', 404)
+  return json({ ok: true })
+}
+
+// a teaching session: open its lessons and missions for the class, and (taught) remember when it was taught
+async function teacherSession(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ code: string; session: unknown; steps: unknown; taught: boolean }>(req)
+  const code = tidyCode(b.code)
+  const okId = (x: unknown): x is string => typeof x === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(x)
+  if (!okId(b.session) || !Array.isArray(b.steps) || !b.steps.length || b.steps.length > 50 || !b.steps.every(okId)) throw new Problem('That session did not work. Please try again.')
+  const c = await env.DB.prepare('SELECT visible, taught FROM classes WHERE code = ? AND teacher_id = ?').bind(code, t.id).first<{ visible: string | null; taught: string | null }>()
+  if (!c) throw new Problem('No such class.', 404)
+  const open = readVisible(c.visible) // null = everything is open already
+  const visible = open && JSON.stringify([...new Set([...open, ...b.steps])])
+  const taught = readTaught(c.taught)
+  if (b.taught === true) taught[b.session] = Date.now()
+  await env.DB.prepare('UPDATE classes SET visible = ?, taught = ? WHERE code = ?').bind(visible, JSON.stringify(taught), code).run()
   return json({ ok: true })
 }
 
@@ -351,12 +403,12 @@ async function manageList(env: Env, scope: Scope) {
     ),
     bind(
       env.DB.prepare(
-        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
          FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
       ),
     ),
   ])
-  return { teachers, classes: withVisible(classes) }
+  return { teachers, classes: withLists(classes) }
 }
 
 // switch a teacher on: a password + a first class (the school passes the password on to the teacher)
@@ -485,7 +537,7 @@ async function schoolDashboard(req: Request, env: Env): Promise<Response> {
     .all()
   const logo = await env.DB.prepare('SELECT logo_version, logo IS NOT NULL AS has_logo FROM schools WHERE id = ?').bind(s.id).first<{ logo_version: number; has_logo: number }>()
   return json({
-    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, seats: s.seats, logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
+    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, seats: s.seats, teachMode: teachModeFrom(s.teach_mode), logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
     ...lists,
     students,
     now: Date.now(),
@@ -514,10 +566,18 @@ async function ownerSchoolSeats(req: Request, env: Env): Promise<Response> {
   return json({ ok: true })
 }
 
+// owner only: change how the students learn. Classes that exist keep the lessons they have open now.
+async function ownerSchoolTeachMode(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ id: string; teachMode: string }>(req)
+  const res = await env.DB.prepare('UPDATE schools SET teach_mode = ? WHERE id = ?').bind(teachModeFrom(b.teachMode), String(b.id)).run()
+  if (!res.meta.changes) throw new Problem('No such school.', 404)
+  return json({ ok: true })
+}
+
 // owner only: make, list and look after school accounts
 async function ownerSchools(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.logo_version, s.logo IS NOT NULL AS has_logo,
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.teach_mode, s.logo_version, s.logo IS NOT NULL AS has_logo,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
        (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
@@ -527,7 +587,7 @@ async function ownerSchools(env: Env): Promise<Response> {
 }
 
 async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
-  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string; seats?: unknown }>(req)
+  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string; seats?: unknown; teachMode?: string }>(req)
   const seats = seatsFrom(b.seats)
   const logo = b.logo ? cleanLogo(b.logo) : null
   const name = str(b.name, 80)
@@ -539,10 +599,10 @@ async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
   for (let i = 0; i < 5; i++) {
     const joinCode = newCode()
     const res = await env.DB.prepare(
-      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version, seats)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?)`,
+      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version, seats, teach_mode)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?, ?)`,
     )
-      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo, seats)
+      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo, seats, teachModeFrom(b.teachMode))
       .run()
     if (res.meta.changes) return json({ email, password, joinCode })
   }
@@ -604,6 +664,7 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/teacher/class': teacherAddClass,
   'POST /api/teacher/class-active': teacherClassActive,
   'POST /api/teacher/class-visible': teacherClassVisible,
+  'POST /api/teacher/session': teacherSession,
   'POST /api/teacher/student': async (req, env) => {
     const t = await current<TeacherRow>(req, env, 'teacher')
     return json(await finishedBy(env, (await readBody<{ id: string }>(req)).id, 't.id', t.id))
@@ -631,6 +692,7 @@ export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/admin/school-password': ownerSchoolPassword,
   'POST /api/admin/school-code': ownerSchoolCode,
   'POST /api/admin/school-seats': ownerSchoolSeats,
+  'POST /api/admin/school-teach-mode': ownerSchoolTeachMode,
   'POST /api/admin/school-on': ownerSchoolOn,
   'POST /api/admin/school-delete': ownerDeleteSchool,
   'POST /api/admin/school-logo': async (req, env) => {

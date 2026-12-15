@@ -9,7 +9,7 @@ type LessonProps = {
   lesson: LessonData
   onNext?: () => void // missing at the end of the path
   nextLabel?: string
-  onFreeBuild: () => void
+  onFreeBuild?: () => void // missing on the teacher's page
   onExit: () => void
   onFinish?: () => void // called once, when the kid reaches the end
 }
@@ -281,12 +281,14 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
       >
         🏠 Exit
       </button>
-      <button
-        onClick={onFreeBuild}
-        className="rounded-full bg-violet-500 px-5 py-3 font-extrabold text-white shadow hover:bg-violet-400"
-      >
-        🎨 Free Build
-      </button>
+      {onFreeBuild && (
+        <button
+          onClick={onFreeBuild}
+          className="rounded-full bg-violet-500 px-5 py-3 font-extrabold text-white shadow hover:bg-violet-400"
+        >
+          🎨 Free Build
+        </button>
+      )}
       {onNext && (
         <button
           onClick={onNext}

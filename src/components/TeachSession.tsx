@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useState } from 'react'
+import { canSpeak, narrate, splitSentences } from '../narrator'
+import { CHAPTERS } from '../path'
+import { demoCode, pagesOf } from '../teach'
+import type { Session } from '../teach'
+import Lesson from './Lesson'
+import LiveCode from './LiveCode'
+import Mascot from './Mascot'
+
+// ======================================================================
+// ▶ Teaching one session, full screen for the projector.
+// Every page is said and shown in small steps ("beats"): the teacher goes on with → (or a presenter's
+// remote), or presses ▶ Play and Volt reads it aloud like a video.
+// ======================================================================
+
+const round = 'flex h-12 min-w-12 items-center justify-center rounded-full px-4 text-lg font-extrabold transition active:scale-95 disabled:opacity-30'
+const box = 'rounded-3xl bg-white p-6 text-2xl font-bold leading-relaxed text-slate-800 shadow-lg'
+
+type Props = { session: Session; className: string; taught: boolean; onTaught: () => Promise<string | null>; onClose: () => void }
+
+export default function TeachSession({ session, className, taught, onTaught, onClose }: Props) {
+  const [pages] = useState(() => pagesOf(session))
+  const [at, setAt] = useState(0)
+  const [beat, setBeat] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(() => !canSpeak || localStorage.getItem('lesson-muted') === '1')
+  const [lesson, setLesson] = useState(false) // the animated lesson is open on top
+  const [spoken, setSpoken] = useState(-1) // the sentence being read aloud
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const page = pages[at]
+  const lastBeat = Math.max(0, page.beats.length - 1)
+
+  const goTo = useCallback((p: number, b = 0) => {
+    setAt(p)
+    setBeat(b)
+    setSpoken(-1)
+  }, [])
+  const next = useCallback(() => {
+    if (beat < lastBeat) {
+      setBeat(beat + 1)
+      setSpoken(-1)
+    } else if (at < pages.length - 1) goTo(at + 1)
+  }, [at, beat, lastBeat, pages.length, goTo])
+  const back = useCallback(() => {
+    if (beat > 0) {
+      setBeat(beat - 1)
+      setSpoken(-1)
+    } else if (at > 0) goTo(at - 1, Math.max(0, pages[at - 1].beats.length - 1))
+  }, [at, beat, pages, goTo])
+
+  // ▶ Play: read this beat, then go on. It stops where the class has something to do.
+  const text = page.beats[beat]
+  useEffect(() => {
+    if (!playing || lesson || !text) return
+    return narrate(splitSentences(text), 0, muted, setSpoken, () => {
+      setSpoken(-1)
+      const classAnswers = (page.kind === 'asks' && beat % 2 === 0) || (page.kind === 'bug' && beat === 0) || (page.kind === 'start' && beat === 0)
+      const timeToTry = beat === lastBeat && (page.kind === 'code' || page.kind === 'bug')
+      const nothingToRead = beat === lastBeat && !pages[at + 1]?.beats.length
+      if (classAnswers || timeToTry || nothingToRead) setPlaying(false)
+      if (!classAnswers && !timeToTry) next()
+    })
+  }, [playing, lesson, text, muted, page.kind, beat, lastBeat, pages, at, next])
+
+  // the page behind does not scroll
+  useEffect(() => {
+    const root = document.documentElement
+    const before = root.style.overflow
+    root.style.overflow = 'hidden'
+    return () => {
+      root.style.overflow = before
+    }
+  }, [])
+
+  // keyboard and presenter remotes (they send Page Up / Page Down)
+  useEffect(() => {
+    if (lesson) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('textarea, input')) return
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') next()
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') back()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lesson, next, back])
+
+  // the text, with the sentence being read in yellow
+  const say = (t: string, current: boolean, offset = 0) =>
+    splitSentences(t).map((s, i) => (
+      <span key={i} className={current && spoken === i + offset ? 'rounded bg-yellow-200 box-decoration-clone text-slate-900' : ''}>
+        {s}{' '}
+      </span>
+    ))
+
+  const body = () => {
+    switch (page.kind) {
+      case 'start':
+        return (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div className="flex items-end gap-3">
+              <Mascot happy talking={spoken >= 0} />
+              <p className={`${box} rounded-bl-none`}>{say(page.beats[0], beat === 0)}</p>
+            </div>
+            {beat >= 1 && (
+              <div className={box}>
+                <p className="mb-2 text-xl font-extrabold text-sky-700">🎯 Today we learn</p>
+                <ul className="space-y-1">
+                  {session.goals.map((g) => (
+                    <li key={g}>✅ {g}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )
+      case 'lesson':
+        return (
+          <div className="mx-auto max-w-3xl space-y-5 text-center">
+            <ul className={`${box} text-left`}>
+              {page.item.lesson.slides.map((s) => (
+                <li key={s.title}>▸ {s.title}</li>
+              ))}
+            </ul>
+            <button onClick={() => setLesson(true)} className="rounded-full bg-green-600 px-10 py-4 text-2xl font-extrabold text-white shadow-lg hover:bg-green-500">
+              🎬 Play the animated lesson
+            </button>
+            <p className="text-lg font-bold text-slate-600">Pause it whenever you want to explain more.</p>
+          </div>
+        )
+      case 'ideas':
+        return (
+          <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
+            {session.ideas.map((idea, i) =>
+              i <= beat ? (
+                <div key={idea.title} className={`${box} text-xl ${i === beat ? 'ring-4 ring-sky-400' : ''}`}>
+                  <p className="mb-1 text-2xl font-extrabold text-sky-700">💡 {idea.title}</p>
+                  {say(idea.text, i === beat, splitSentences(page.beats[i]).length - splitSentences(idea.text).length)}
+                </div>
+              ) : null,
+            )}
+          </div>
+        )
+      case 'code': {
+        const source = demoCode(page.demo, beat + 1)
+        const total = source.split('\n').length
+        const fresh = page.demo.lines[beat][0].split('\n').length
+        return (
+          <div className="mx-auto max-w-7xl space-y-4">
+            <p className="rounded-2xl bg-white px-5 py-3 text-2xl font-bold text-slate-800 shadow">🗣️ {say(page.beats[beat], true)}</p>
+            <LiveCode key={beat} source={source} full={demoCode(page.demo)} board={session.board} highlight={[total - fresh + 1, total]} />
+            {beat === lastBeat && page.demo.change.length > 0 && (
+              <div className="rounded-2xl bg-amber-50 px-5 py-3 text-xl font-bold text-amber-950 ring-2 ring-amber-200">
+                <p className="font-extrabold">🧪 Try with the class</p>
+                {page.demo.change.map((c) => (
+                  <p key={c}>▸ {c}</p>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      }
+      case 'bug': {
+        const bug = session.bug!
+        const source = beat === 0 ? bug.code : bug.fixed
+        return (
+          <div className="mx-auto max-w-7xl space-y-4">
+            <p className="rounded-2xl bg-rose-50 px-5 py-3 text-2xl font-bold text-rose-950 ring-2 ring-rose-200">🐞 {say(bug.ask, beat === 0)}</p>
+            {beat >= 1 && <p className="rounded-2xl bg-emerald-50 px-5 py-3 text-2xl font-bold text-emerald-950 ring-2 ring-emerald-200">✅ {say(bug.why, true)}</p>}
+            <LiveCode key={beat} source={source} full={bug.fixed} board={session.board} floating={bug.floating} />
+          </div>
+        )
+      }
+      case 'high':
+        return (
+          <div className="mx-auto max-w-4xl rounded-3xl bg-slate-900 p-8 text-slate-100 shadow-2xl ring-4 ring-violet-400">
+            <p className="text-center text-8xl">{session.high.emoji}</p>
+            <p className="mt-4 text-2xl font-semibold leading-relaxed">{say(session.high.text, true)}</p>
+          </div>
+        )
+      case 'asks':
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            {session.asks.map((a, i) =>
+              beat >= i * 2 ? (
+                <div key={a.q} className={box}>
+                  <p>❓ {say(a.q, beat === i * 2)}</p>
+                  {beat > i * 2 && <p className="mt-2 text-emerald-700">✅ {say(a.a, beat === i * 2 + 1)}</p>}
+                </div>
+              ) : null,
+            )}
+            <p className="text-center text-lg font-bold text-slate-600">Let the class answer first, then press Next.</p>
+          </div>
+        )
+      case 'finish':
+        return (
+          <div className="mx-auto max-w-4xl space-y-5">
+            <div className={box}>
+              <p className="mb-2 font-extrabold text-sky-700">🎒 Now the students do</p>
+              {session.items.map((p) => (
+                <p key={p.id}>
+                  {p.kind === 'lesson' ? '📘' : '🔧'} {p.title}
+                </p>
+              ))}
+              {session.homework && <p className="mt-4 text-xl text-slate-600">🏠 Homework: {session.homework}</p>}
+            </div>
+            {error && <p className="rounded-2xl bg-rose-50 px-5 py-3 text-xl font-bold text-rose-800">{error}</p>}
+            <div className="flex flex-wrap justify-center gap-3">
+              {taught ? (
+                <p className="rounded-full bg-emerald-100 px-8 py-4 text-2xl font-extrabold text-emerald-800">✅ Open for {className}</p>
+              ) : (
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true)
+                    setError(await onTaught())
+                    setBusy(false)
+                  }}
+                  className="rounded-full bg-green-600 px-8 py-4 text-2xl font-extrabold text-white shadow-lg hover:bg-green-500 disabled:opacity-60"
+                >
+                  {busy ? 'Opening…' : `✅ Taught: open for ${className}`}
+                </button>
+              )}
+              <button onClick={onClose} className="rounded-full bg-white px-8 py-4 text-2xl font-extrabold text-slate-700 shadow ring-2 ring-slate-200">
+                Back to my page
+              </button>
+            </div>
+          </div>
+        )
+    }
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={session.title} className="fixed inset-0 z-40 flex flex-col bg-sky-100">
+      <header className="flex items-center gap-3 bg-white px-4 py-2 shadow">
+        <button onClick={onClose} className={`${round} bg-slate-200 text-slate-700`}>
+          ✕ <span className="ml-1 hidden sm:inline">Close</span>
+        </button>
+        <p className="min-w-0 flex-1 truncate text-lg font-extrabold text-slate-800">
+          {CHAPTERS[session.chapter].emoji} Session {session.no}: {session.title}
+        </p>
+        <button
+          onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())}
+          title="Full screen"
+          aria-label="Full screen"
+          className={`${round} bg-slate-200 text-slate-700`}
+        >
+          ⛶
+        </button>
+      </header>
+
+      <main key={at} className="flex-1 overflow-y-auto px-4 py-6">
+        <h1 className="mb-5 text-center text-3xl font-extrabold text-sky-800 sm:text-4xl">
+          {page.title} <span className="whitespace-nowrap text-lg text-slate-500">about {page.minutes} min</span>
+        </h1>
+        {body()}
+      </main>
+
+      <footer className="flex items-center gap-2 bg-slate-800 px-3 py-2 text-white">
+        <button onClick={back} disabled={at === 0 && beat === 0} aria-label="Back" className={`${round} hover:bg-slate-700`}>
+          ← <span className="ml-1 hidden sm:inline">Back</span>
+        </button>
+        <button onClick={() => setPlaying(!playing)} disabled={!text} className={`${round} whitespace-nowrap bg-amber-400 text-slate-900 hover:bg-amber-300`}>
+          {playing ? '⏸ Pause' : '▶ Play'}
+        </button>
+        <button
+          onClick={() => {
+            localStorage.setItem('lesson-muted', muted ? '0' : '1')
+            setMuted(!muted)
+          }}
+          disabled={!canSpeak}
+          title={muted ? 'Voice on' : 'Voice off'}
+          aria-label={muted ? 'Voice on' : 'Voice off'}
+          className={`${round} hover:bg-slate-700`}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
+        <div className="mx-2 flex min-w-0 flex-1 gap-1">
+          {pages.map((p, i) => (
+            <button key={i} onClick={() => goTo(i)} title={p.title} aria-label={p.title} className="flex h-8 min-w-0 flex-1 items-center">
+              <span className={`h-3 w-full rounded-full ${i < at ? 'bg-sky-400' : i === at ? 'bg-amber-400' : 'bg-slate-600'}`} />
+            </button>
+          ))}
+        </div>
+        <button onClick={next} disabled={at === pages.length - 1 && beat >= lastBeat} className={`${round} whitespace-nowrap bg-green-600 hover:bg-green-500`}>
+          Next →
+        </button>
+      </footer>
+
+      {lesson && page.kind === 'lesson' && (
+        <Lesson
+          lesson={page.item.lesson}
+          nextLabel="Back to the session ➜"
+          onNext={() => {
+            setLesson(false)
+            goTo(at + 1)
+          }}
+          onExit={() => setLesson(false)}
+        />
+      )}
+    </div>
+  )
+}

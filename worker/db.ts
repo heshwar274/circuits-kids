@@ -55,6 +55,7 @@ const SCHEMA = [
     tries INTEGER NOT NULL DEFAULT 0
   )`,
   // seats (schools, teachers): how many students may be in their classes; NULL = no limit set
+  // teach_mode: 'own' = students learn by themselves; 'teacher' = the teacher teaches a session, then opens it
   // schools: made only by the owner. A school's account approves its own teachers.
   // join_code: the school shares it with its teachers, who type it when they ask for an account
   `CREATE TABLE IF NOT EXISTS schools (
@@ -70,7 +71,8 @@ const SCHEMA = [
     last_seen_at INTEGER,
     logo TEXT,
     logo_version INTEGER NOT NULL DEFAULT 0,
-    seats INTEGER
+    seats INTEGER,
+    teach_mode TEXT NOT NULL DEFAULT 'own'
   )`,
   `CREATE TABLE IF NOT EXISTS school_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -97,6 +99,7 @@ const SCHEMA = [
     seats INTEGER
   )`,
   // visible: the missions and lessons its students see, a JSON list of step ids; NULL = all of them
+  // taught: which teaching sessions the teacher has given, and when: JSON { session id: time }
   // a class: students type its code at sign-up (or later in My account)
   `CREATE TABLE IF NOT EXISTS classes (
     code TEXT PRIMARY KEY,
@@ -104,7 +107,8 @@ const SCHEMA = [
     name TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
-    visible TEXT
+    visible TEXT,
+    taught TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS teacher_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -126,6 +130,8 @@ const LATER_COLUMNS = [
   'ALTER TABLE schools ADD COLUMN seats INTEGER',
   'ALTER TABLE teachers ADD COLUMN seats INTEGER',
   'ALTER TABLE classes ADD COLUMN visible TEXT',
+  "ALTER TABLE schools ADD COLUMN teach_mode TEXT NOT NULL DEFAULT 'own'",
+  'ALTER TABLE classes ADD COLUMN taught TEXT',
 ]
 
 let ready: Promise<void> | null = null

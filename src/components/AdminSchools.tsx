@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { OwnerSchools, adminManage } from '../cloud'
-import type { SchoolRow, StaffClass, StaffTeacher } from '../cloud'
+import type { SchoolRow, StaffClass, StaffTeacher, TeachMode } from '../cloud'
 import { Card, LogoPicker, Message, PassOn, Seats, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
 import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
@@ -13,6 +13,12 @@ import { askSeats, when } from '../staffText'
 const schoolWelcome = (a: { name: string; email: string; password: string; joinCode: string }) =>
   `Your Circuit Kids school account for ${a.name} is ready.\nLog in at ${window.location.origin}/school\nEmail: ${a.email}\nPassword: ${a.password}\nSchool code for your teachers: ${a.joinCode}\n(Teachers ask for an account at ${window.location.origin}/teacher with this code; you approve them on your school page.)`
 
+// how the students of a school learn
+const MODES: { id: TeachMode; label: string; about: string }[] = [
+  { id: 'teacher', label: '👩‍🏫 Teach by teacher', about: 'The teacher teaches a session in class, then opens its lessons and missions.' },
+  { id: 'own', label: '🧒 Own teach', about: 'Students learn by themselves. The teacher chooses which lessons they see.' },
+]
+
 export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [schools, setSchools] = useState<SchoolRow[]>([])
   const [teachers, setTeachers] = useState<StaffTeacher[]>([])
@@ -20,6 +26,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [error, setError] = useState<string | null>(null)
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
+  const [mode, setMode] = useState<TeachMode>('own')
   const [newLogo, setNewLogo] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
 
@@ -69,9 +76,10 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            void act(OwnerSchools.add(adminKey, { ...form, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
+            void act(OwnerSchools.add(adminKey, { ...form, teachMode: mode, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
               setPassOn({ text: schoolWelcome({ ...a, name: form.name }), to: a.email, subject: `Your Circuit Kids school account: ${form.name}` })
               setForm({ name: '', contactName: '', email: '', seats: '' })
+              setMode('own')
               setNewLogo(null)
             })
           }}
@@ -82,6 +90,18 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="school login email" className={input} />
           <input type="number" min={0} value={form.seats} onChange={(e) => setForm({ ...form, seats: e.target.value })} placeholder="student logins" title="How many students may join. Empty = no limit" className={input} />
           <button className={btnMain}>➕ Make school account</button>
+          <fieldset className="grid gap-2 sm:col-span-5 sm:grid-cols-2">
+            <legend className="mb-1 text-sm font-bold text-slate-600">How do the students learn?</legend>
+            {MODES.map((m) => (
+              <label key={m.id} className={`flex cursor-pointer items-start gap-2 rounded-xl bg-white p-3 ring-2 ${mode === m.id ? 'ring-sky-500' : 'ring-slate-200'}`}>
+                <input type="radio" name="teach-mode" checked={mode === m.id} onChange={() => setMode(m.id)} className="mt-1 accent-sky-600" />
+                <span>
+                  <span className="block font-extrabold text-slate-800">{m.label}</span>
+                  <span className="block text-sm font-semibold text-slate-500">{m.about}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-600 sm:col-span-5">
             {newLogo ? <img src={newLogo} alt="" className="h-10 w-10 rounded-lg bg-white object-contain ring-1 ring-slate-200" /> : '🖼️'}
             {newLogo ? 'Logo ready (tap to change)' : 'School logo (optional, can be added later)'}
@@ -124,7 +144,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                   {s.waiting ? ` (+${s.waiting} waiting)` : ''} · last in {when(s.last_seen_at, now)}
                 </p>
                 <p className="text-sm font-semibold text-slate-500">
-                  <Seats used={s.students} seats={s.seats} />
+                  <Seats used={s.students} seats={s.seats} /> · {MODES.find((m) => m.id === s.teach_mode)?.label}
                 </p>
               </div>
               <button
@@ -135,6 +155,15 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 className={btnSoft}
               >
                 🎟️ Logins
+              </button>
+              <button
+                onClick={() => {
+                  const to = MODES.find((m) => m.id !== s.teach_mode)!
+                  if (confirm(`Change ${s.name} to "${to.label}"? ${to.about} Classes keep the lessons that are open now.`)) void act(OwnerSchools.setTeachMode(adminKey, s.id, to.id))
+                }}
+                className={btnSoft}
+              >
+                🔀 Teaching
               </button>
               <button
                 onClick={() =>

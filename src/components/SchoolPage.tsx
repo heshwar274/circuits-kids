@@ -158,6 +158,12 @@ export default function SchoolPage() {
         </p>
       </Card>
 
+      {school.teachMode === 'teacher' && (
+        <Message>
+          👩‍🏫 <b>Teach by teacher:</b> your teachers teach each topic in class first, then open its lessons and missions for the students.
+        </Message>
+      )}
+
       <Card title="🔑 Your school code (for teachers only)">
         <div className="flex flex-wrap items-center gap-2">
           <Code code={school.joinCode} />

@@ -123,7 +123,9 @@ export type Student = {
   teacher?: string
 }
 export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
-export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null }
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number> } // taught: teaching sessions given, and when
+export type StepCount = { code: string; id: string; n: number } // n students of this class finished this step
+export type TeachMode = 'own' | 'teacher' // own = students learn by themselves; teacher = teach a session, then open it
 export type StaffTeacher = {
   id: string
   school_id: string
@@ -138,9 +140,9 @@ export type StaffTeacher = {
   last_seen_at: number | null
   seats: number | null // student logins this teacher may use, null = no number set
 }
-export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null }; classes: StaffClass[]; students: Student[]; now: number }
+export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null; teachMode: TeachMode }; counts: StepCount[]; classes: StaffClass[]; students: Student[]; now: number }
 export type SchoolHome = {
-  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null }
+  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null; teachMode: TeachMode }
   teachers: StaffTeacher[]
   classes: StaffClass[]
   students: Student[]
@@ -160,6 +162,7 @@ export type SchoolRow = {
   waiting: number
   students: number
   seats: number | null
+  teach_mode: TeachMode
 }
 export type Approved = { email: string; password: string; code: string }
 
@@ -171,6 +174,8 @@ export const TeacherApi = {
   addClass: (name: string) => call<{ code: string }>('POST', 'teacher/class', { name }),
   setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
   setVisible: (code: string, visible: string[] | null) => call<{ ok: true }>('POST', 'teacher/class-visible', { code, visible }),
+  // open a session's lessons and missions for a class (taught = it was taught just now)
+  session: (code: string, session: string, steps: string[], taught: boolean) => call<{ ok: true }>('POST', 'teacher/session', { code, session, steps, taught }),
   student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'teacher/student', { id }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'teacher/password', { old, password }),
@@ -218,10 +223,11 @@ export const OwnerSchools = {
   list: (key: string) => adminCall<{ schools: SchoolRow[] }>(key, 'GET', 'schools'),
   teachers: (key: string) => adminCall<{ teachers: StaffTeacher[]; classes: StaffClass[] }>(key, 'GET', 'teachers'),
   setLogo: (key: string, id: string, logo: string | null) => adminCall<{ logo: string | null }>(key, 'POST', 'school-logo', { id, logo }),
-  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string; seats?: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
+  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string; seats?: string; teachMode?: TeachMode }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
   newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
   newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
   setSeats: (key: string, id: string, seats: string) => adminCall<{ ok: true }>(key, 'POST', 'school-seats', { id, seats }), // '' = no limit
+  setTeachMode: (key: string, id: string, teachMode: TeachMode) => adminCall<{ ok: true }>(key, 'POST', 'school-teach-mode', { id, teachMode }),
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),
 }

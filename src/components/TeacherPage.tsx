@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { TeacherApi } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
@@ -11,6 +11,9 @@ import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell
 // ======================================================================
 // 👩‍🏫 /teacher: ask for an account (with the school code), log in, and see your students' progress.
 // ======================================================================
+
+// the teaching sessions are a big file: loaded only for schools with "Teach by teacher"
+const Sessions = lazy(() => import('./Sessions'))
 
 function RequestForm({ onBack }: { onBack: () => void }) {
   const [f, setF] = useState({ name: '', email: '', schoolCode: '', phone: '', message: '' })
@@ -120,7 +123,8 @@ export default function TeacherPage() {
       </div>
     )
 
-  const { teacher, classes, students, now } = data
+  const { teacher, classes, students, counts, now } = data
+  const teachFirst = teacher.teachMode === 'teacher'
   return (
     <Shell
       title={`👩‍🏫 ${teacher.name}`}
@@ -175,7 +179,16 @@ export default function TeacherPage() {
       >
         <p className="mb-3 text-sm font-semibold text-slate-500">
           Give each class its code. Students type it when they make their account, or later in ⚙️ My account. You will then see their progress here.
-          A new class starts with Chapter 1: tap <b>👁️ Lessons</b> to open more.
+          {' '}
+          {teachFirst ? (
+            <>
+              A new class starts with nothing open: teach a session below to open its lessons, or choose them yourself with <b>👁️ Lessons</b>.
+            </>
+          ) : (
+            <>
+              A new class starts with Chapter 1: tap <b>👁️ Lessons</b> to open more.
+            </>
+          )}
         </p>
         <p className="mb-3 text-sm font-bold text-slate-600">
           <Seats used={students.length} seats={teacher.seats} />
@@ -210,6 +223,22 @@ export default function TeacherPage() {
           ))}
         </div>
       </Card>
+
+      {teachFirst && (
+        <Suspense fallback={<Card title="📽️ Teaching sessions">Loading…</Card>}>
+          <Sessions
+            classes={classes}
+            counts={counts}
+            now={now}
+            open={async (code, s, taught) => {
+              const res = await TeacherApi.session(code, s.id, s.steps, taught)
+              if (!res.ok) return res.error
+              await load()
+              return null
+            }}
+          />
+        </Suspense>
+      )}
 
       <StudentsTable
         students={students}
