@@ -410,13 +410,34 @@ export default function Playground() {
   const [picked, setPicked] = useState<number[]>([])
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
 
-  // ---------- 🔍 zoom and move around the board (pinch, mouse wheel, ➕ ➖ 🔍) ----------
-  const boardView = useBoardView(svgRef, () => {
-    // a second finger came down: whatever the first finger was doing stops
-    drag.current = null
-    setBox(null)
-    setPending((p) => (p?.drag ? null : p))
+  // ---------- 🔍 zoom and move around the board (pinch, mouse wheel, ➕ ➖ 🔍, ✋ move mode) ----------
+  const [moveMode, setMoveMode] = useState(false)
+  const boardView = useBoardView(
+    svgRef,
+    () => {
+      // a second finger came down: whatever the first finger was doing stops
+      drag.current = null
+      setBox(null)
+      setPending((p) => (p?.drag ? null : p))
+    },
+    moveMode,
+  )
+  // 👆 touch screens: the first time, a tip says how to move around the board
+  const [moveTip, setMoveTip] = useState(() => {
+    try {
+      return window.matchMedia('(pointer: coarse)').matches && !localStorage.getItem('move-tip-seen')
+    } catch {
+      return false
+    }
   })
+  const closeMoveTip = () => {
+    setMoveTip(false)
+    try {
+      localStorage.setItem('move-tip-seen', '1')
+    } catch {
+      // private browsing: the tip just shows again next time
+    }
+  }
   const { view, viewRef, fit } = boardView
   const tf = `translate(${view.x} ${view.y}) scale(${view.s})` // board units → screen
 
@@ -1595,7 +1616,7 @@ export default function Playground() {
         <svg
           ref={svgRef}
           className="absolute inset-0 block h-full w-full"
-          style={{ touchAction: 'none' }}
+          style={{ touchAction: 'none', cursor: moveMode ? 'move' : undefined }}
           {...boardView.handlers}
         >
           <defs>
@@ -2046,6 +2067,18 @@ export default function Playground() {
             <button onClick={() => boardView.zoomBy(1.25)} title="Zoom in" aria-label="Zoom in" className={zoomButton}>➕</button>
             <button onClick={() => boardView.zoomBy(0.8)} title="Zoom out" aria-label="Zoom out" className={zoomButton}>➖</button>
             <button onClick={() => fit(parts.map(partBox))} title="Show my whole circuit" aria-label="Show my whole circuit" className={zoomButton}>🔍</button>
+            <button
+              onClick={() => {
+                setMoveMode(!moveMode)
+                closeMoveTip()
+              }}
+              title={moveMode ? 'Move mode is on: tap to build again' : 'Move the board with one finger'}
+              aria-label="Move the board"
+              aria-pressed={moveMode}
+              className={`${zoomButton} ${moveMode ? 'bg-amber-200 ring-4 ring-amber-400 hover:bg-amber-200' : ''}`}
+            >
+              ✋
+            </button>
             {phone && showTools && (
               <button
                 onClick={() => setToolsOpen(!toolsOpen)}
@@ -2057,6 +2090,29 @@ export default function Playground() {
               </button>
             )}
           </div>
+        )}
+
+        {/* 👆 first time on a touch screen: how to move around the board (a bubble next to the ✋ button) */}
+        {!hideCircuit && moveTip && !moveMode && (
+          <button
+            onClick={closeMoveTip}
+            className={`absolute top-1/2 z-10 w-56 -translate-y-1/2 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${
+              !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : 'right-14'
+            }`}
+          >
+            <span className="block font-extrabold text-amber-700">👆 Move around the board</span>
+            Use <b>two fingers</b> to move and zoom, or tap <b>✋</b> and drag with one finger.
+            <span className="mt-1 block text-xs text-slate-400">Tap to close</span>
+          </button>
+        )}
+        {/* ✋ move mode is on: say so, so a kid knows why parts won't move */}
+        {!hideCircuit && moveMode && (
+          <button
+            onClick={() => setMoveMode(false)}
+            className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-400 px-4 py-2 text-sm font-extrabold text-amber-950 shadow-lg"
+          >
+            ✋ Moving the board · tap to build
+          </button>
         )}
 
         {/* the world's name, tip and buttons (top-left of the board) */}

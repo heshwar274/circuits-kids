@@ -5,6 +5,7 @@ import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 // - phones/tablets: pinch with two fingers to zoom, drag with one finger on the empty board to move
 // - computers: the mouse wheel zooms at the pointer
 // - buttons: ➕ ➖ and 🔍 Fit (show the whole circuit)
+// - ✋ move mode: one finger (or the mouse) drags the whole board from anywhere, even on top of parts
 // The parts keep their own positions ("world" units); only the view changes.
 
 export type View = { s: number; x: number; y: number } // screen = world × s + (x, y)
@@ -14,7 +15,7 @@ export const MIN_ZOOM = 0.35
 export const MAX_ZOOM = 2.5
 const clampZoom = (s: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s))
 
-export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureStart: () => void) {
+export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureStart: () => void, moveMode = false) {
   const [view, setViewState] = useState<View>({ s: 1, x: 0, y: 0 })
   const viewRef = useRef(view)
   const setView = useCallback((v: View) => {
@@ -84,7 +85,14 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
   // put these on the <svg>: they run before the parts and dots see the finger
   const handlers = {
     onPointerDownCapture: (e: ReactPointerEvent) => {
-      if (e.pointerType === 'mouse') return
+      if (e.pointerType === 'mouse') {
+        // ✋ move mode: the mouse drags the board, the parts never see the click
+        if (moveMode && e.button === 0) {
+          e.stopPropagation()
+          grab(e)
+        }
+        return
+      }
       fingers.current.set(e.pointerId, local(e))
       if (fingers.current.size === 2) {
         // a second finger: stop dragging / laying a wire, start pinching
@@ -93,8 +101,20 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
         onGestureStart()
         pinch.current = { ...twoFingers(), view: viewRef.current }
       } else if (fingers.current.size > 2) e.stopPropagation()
+      else if (moveMode) {
+        // ✋ move mode: one finger moves the board, even on top of a part
+        e.stopPropagation()
+        grab(e)
+      }
     },
     onPointerMoveCapture: (e: ReactPointerEvent) => {
+      if (e.pointerType === 'mouse' && pan.current?.id === e.pointerId) {
+        e.stopPropagation()
+        const p = local(e)
+        const v0 = pan.current.view
+        setView({ s: v0.s, x: v0.x + p.x - pan.current.x, y: v0.y + p.y - pan.current.y })
+        return
+      }
       if (!fingers.current.has(e.pointerId)) return
       fingers.current.set(e.pointerId, local(e))
       if (pinch.current && fingers.current.size >= 2) {
@@ -119,6 +139,7 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
     onPointerCancelCapture: (e: ReactPointerEvent) => end(e),
   }
   const end = (e: ReactPointerEvent) => {
+    if (moveMode) e.stopPropagation()
     fingers.current.delete(e.pointerId)
     if (pinch.current) {
       e.stopPropagation()
@@ -131,6 +152,12 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
   const startPan = (e: ReactPointerEvent) => {
     const p = local(e)
     pan.current = { id: e.pointerId, x: p.x, y: p.y, view: viewRef.current }
+  }
+
+  // ✋ move mode: hold on to the pointer so the drag keeps going outside a part
+  const grab = (e: ReactPointerEvent) => {
+    svgRef.current?.setPointerCapture(e.pointerId)
+    startPan(e)
   }
 
   // the mouse wheel zooms (needs a non-passive listener to stop the page scrolling)
