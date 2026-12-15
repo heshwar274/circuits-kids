@@ -1,3 +1,4 @@
+import { MAGNET_MOMENTS } from './lessonsMagnets'
 import type { LessonData } from './missions'
 
 // Lessons for chapters 2 to 6: transistors, microcontrollers, code, sensors, relays, projects and the ESP32.
@@ -219,6 +220,7 @@ export const CODE: LessonData = {
       text: 'Without a wait block, the loop runs thousands of times a second. A blink would be too fast to see. That is why we wait!',
       scene: 'loopFlow',
     },
+    MAGNET_MOMENTS.crane,
   ],
   quiz: [
     {
@@ -407,6 +409,7 @@ export const PROJECTS: LessonData = {
       text: 'When a battery and a board work together, join the battery minus to the board GND. Then they share the same "zero", and signals make sense to both.',
       scene: 'transistor',
     },
+    MAGNET_MOMENTS.regen,
   ],
   quiz: [
     {
@@ -442,6 +445,7 @@ export const ESP32: LessonData = {
       text: 'When everyday things like plants, lights and doorbells talk to the internet, we call it the Internet of Things, or IoT. You are about to build some!',
       scene: 'cloud',
     },
+    MAGNET_MOMENTS.wave,
   ],
   quiz: [
     {

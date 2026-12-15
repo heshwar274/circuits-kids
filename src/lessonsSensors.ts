@@ -1,4 +1,5 @@
-import type { LessonData, QuizQuestion } from './missions'
+import { MAGNET_MOMENTS } from './lessonsMagnets'
+import type { LessonData, QuizQuestion, Slide } from './missions'
 
 // ======================================================================
 // One short lesson for every sensor (and moving part), just before its first mission.
@@ -13,6 +14,7 @@ type Plan = {
   story: [string, string] // slide title, text
   inside: string
   deeper?: string
+  magnet?: Slide // 🧲 a Magnet moment, after "How it works inside"
   play: { text: string; prompt: string; hint: string; done: string }
   formula: { text: string; formula: string }
   quiz: QuizQuestion[]
@@ -25,6 +27,7 @@ function sensorLesson(id: string, p: Plan): LessonData {
     slides: [
       { title: p.story[0], text: p.story[1], scene },
       { title: 'How it works inside', text: p.inside, scene, ...(p.deeper ? { deeper: p.deeper } : {}) },
+      ...(p.magnet ? [p.magnet] : []),
       { title: '🎮 Play with it', text: p.play.text, scene, action: { prompt: p.play.prompt, hint: p.play.hint, done: p.play.done } },
       { title: 'The formula', text: p.formula.text, scene, formula: p.formula.formula },
     ],
@@ -111,6 +114,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
     title: 'The servo motor',
     story: ['A motor that points', 'A normal motor spins round and round. A servo turns to the exact angle you ask for, and stays there. Robot arms, steering and gates use servos.'],
     inside: 'Inside are a small motor, gears, and a knob that tells the servo where its arm is. It has 3 wires: VCC (5V), GND, and SIG, which comes from a board pin.',
+    magnet: MAGNET_MOMENTS.servo,
     play: {
       text: 'Choose an angle and watch the arm and the signal.',
       prompt: 'Point the arm all the way one way, then the other.',
@@ -218,6 +222,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
     title: 'The magnet switch',
     story: ['Who opened the door?', 'Door and window alarms use a magnet switch: one part on the door frame, a magnet on the door.'],
     inside: 'Inside a glass tube are two thin metal strips. A magnet pulls them together. When the door opens, the magnet moves away, the strips spring apart, and OUT goes HIGH.',
+    magnet: MAGNET_MOMENTS.reed,
     play: { text: 'Open the door and watch OUT.', prompt: 'Open the door.', hint: 'Tap "Open the door".', done: 'Door open = magnet gone = HIGH.' },
     formula: { text: 'Another yes-or-no sensor, read with digitalRead.', formula: 'magnet away (door open) → HIGH' },
     quiz: yesNoQuiz('magnet switch', 'the door opening'),

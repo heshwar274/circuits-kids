@@ -1,4 +1,4 @@
-import type { SessionText } from './types'
+import type { Experiment, SessionText } from './types'
 
 // ======================================================================
 // Teaching sessions for every chapter except 3 (that one is in coding.ts).
@@ -12,15 +12,17 @@ type Short = [
   ideas: [title: string, text: string][],
   high: [emoji: string, title: string, text: string],
   asks: [q: string, a: string][],
+  experiment?: Experiment,
 ]
 
-const make = ([title, steps, hook, ideas, high, asks]: Short): SessionText => ({
+const make = ([title, steps, hook, ideas, high, asks, experiment]: Short): SessionText => ({
   title,
   steps,
   hook,
   ideas: ideas.map(([t, text]) => ({ title: t, text })),
   high: { emoji: high[0], title: high[1], text: high[2] },
   asks: asks.map(([q, a]) => ({ q, a })),
+  experiment,
 })
 
 // ---------- Chapter 1: Electricity basics ----------
@@ -175,6 +177,62 @@ const CHAPTER2: Short[] = [
     ],
   ],
   [
+    'Magnets and their fields',
+    ['learn-magnets'],
+    'Hold a magnet under a table and a paper clip moves on top of it. Nothing touches the clip. What is reaching through the wood?',
+    [
+      ['A field is a map', 'A weather map shows the wind at every place. A field does the same for a push or a pull. At every point around a magnet it has a strength and a direction. Gravity is a field too.'],
+      ['Tiny magnets inside', 'Iron is full of tiny magnetic areas called domains. Normally they point in all directions and cancel out. When a magnet comes near, they line up, and the iron becomes a magnet too.'],
+      ['Losing the magnetism', 'Heat or hard knocks can mix up the domains again. Iron loses its magnetism above about 770 degrees.'],
+    ],
+    ['🌍', 'A shield around our planet', 'The Sun blows a stream of charged particles into space. The Earth’s magnetic field turns most of them away and protects our air and our satellites. Some particles follow the field lines down near the poles and make the sky glow green and red. These are the northern and southern lights.'],
+    [
+      ['Where on a bar magnet do most paper clips stick, and why?', 'At the two ends, because the field is strongest at the poles.'],
+      ['Field lines come out of one pole and go into the other. Which is which?', 'Out of the north pole, into the south pole.'],
+      ['You have two iron bars. They look the same, but only one is a magnet. How do you find out with a third bar that is a magnet?', 'Try both ends. Only a real magnet is pushed away. Plain iron is always pulled.'],
+    ],
+    {
+      title: '🧪 Try it: see the field',
+      need: ['a bar magnet', 'a sheet of white paper', 'iron filings in a closed clear box or bag', 'a small compass'],
+      steps: [
+        'Put the magnet on the table and lay the paper on top of it.',
+        'Put the closed box of iron filings on the paper, over the magnet. Tap it gently.',
+        'Look at the pattern. Where are the filings closest together?',
+        'Take the filings away. Move the compass slowly around the magnet and draw an arrow for the needle at ten places.',
+      ],
+      see: 'The filings make curved lines from one end to the other, and they crowd together at the poles. The compass arrows follow the same curves.',
+      safe: 'Keep the filings closed in their box: they must not get into eyes or mouths. Never swallow magnets. If someone does, go to a doctor at once. Keep magnets away from bank cards and from people with a pacemaker.',
+    },
+  ],
+  [
+    'Electromagnets',
+    ['learn-electromagnets'],
+    'A crane in a scrapyard lifts a whole car with a magnet. But how does it let go?',
+    [
+      ['A discovery in a lecture', 'In 1820 the teacher Hans Christian Ørsted noticed a compass needle move when he switched on a current. Until then, people thought that electricity and magnetism had nothing to do with each other.'],
+      ['Strong, but hungry', 'More current makes a stronger magnet, but the wire gets hot. Engineers must choose: more turns, thicker wire, or cooling.'],
+      ['Magnets that listen', 'A loudspeaker turns a changing current into movement and sound. A microphone can do it backwards: sound moves a coil near a magnet, and the coil makes a small voltage.'],
+    ],
+    ['🏥', 'Looking inside the body', 'An MRI scanner takes pictures inside the body without cutting and without X-rays. Its electromagnet is often 1.5 tesla strong, about 30,000 times stronger than the Earth’s field. The coils are cooled with liquid helium to about minus 269 degrees. At this temperature the wire has no resistance at all, so a huge current flows without making heat.'],
+    [
+      ['Name two ways to make an electromagnet stronger.', 'More turns of wire and more current. An iron core helps a lot too.'],
+      ['Why does a scrapyard use an electromagnet and not a normal magnet?', 'It can be switched off, so the crane can drop the car.'],
+      ['Why must nobody bring a metal chair near an MRI scanner?', 'The magnet is so strong that steel things fly towards it.'],
+    ],
+    {
+      title: '🧪 Try it: build an electromagnet',
+      need: ['a big iron nail or bolt', 'about 1.5 metres of thin insulated copper wire', 'one AA battery (alkaline)', 'steel paper clips', 'tape'],
+      steps: [
+        'Leave 10 centimetres of wire free. Wind 20 turns tightly round the nail, all in the same direction.',
+        'Hold the two bare wire ends on the battery and touch the paper clips with the nail. Count how many it lifts. Then let go of the battery.',
+        'Wind 20 more turns in the same direction. Test again and count.',
+        'Make a table on the board: 20 turns, 40 turns, number of clips.',
+      ],
+      see: 'More turns usually lift more clips. Without the battery most of them fall. One or two may stay, because the nail has kept a little magnetism.',
+      safe: 'The wire and battery get hot! Connect them for 5 seconds at most, then take the wire off. Use only one AA alkaline battery: never a rechargeable or lithium battery, and never a wall socket.',
+    },
+  ],
+  [
     'Motors',
     ['learn-sensor-motor', 'fan'],
     'Electricity cannot be seen, yet it moves trains of many hundred tonnes. How?',
@@ -187,6 +245,34 @@ const CHAPTER2: Short[] = [
       ['How do you make a DC motor turn the other way?', 'Swap the plus and minus wires.'],
       ['Why did the blades on Mars have to spin so fast?', 'The air is very thin, so slow blades would not lift the helicopter.'],
     ],
+  ],
+  [
+    'Motor and generator',
+    ['learn-generators'],
+    'Your bicycle lamp shines without a battery, but only while you ride. Who makes the electricity?',
+    [
+      ['Energy is changed, never made', 'A generator does not create energy. It changes movement into electricity. The movement comes from wind, water, steam or your legs.'],
+      ['Change is the secret', 'A magnet lying still in a coil makes no voltage. Move it faster, use a stronger magnet or more turns, and the voltage grows.'],
+      ['AC and DC', 'A battery always pushes in the same direction: that is direct current, DC. A spinning magnet makes a push that changes direction: alternating current, AC. In wall sockets it changes direction and back 50 or 60 times a second.'],
+    ],
+    ['🚄', 'The train that flies on magnets', 'Unroll a motor and lay it flat, and it pushes things along a line. That is how a maglev train moves. Magnets in the train and coils in the track lift it and pull it forward, so no wheels touch the ground at high speed. In 2015 a Japanese test train reached 603 kilometres an hour.'],
+    [
+      ['What is the difference between a motor and a generator?', 'A motor turns electricity into movement. A generator turns movement into electricity. The parts are the same.'],
+      ['Why is a bicycle lamp with a dynamo brighter when you ride faster?', 'The magnet turns faster, so the coil makes more voltage.'],
+      ['Which power source needs no magnets and nothing that turns?', 'Solar panels: they make electricity directly from light.'],
+    ],
+    {
+      title: '🧪 Try it: a motor makes electricity',
+      need: ['a small DC toy motor', 'a multimeter', 'two wires with clips', 'a piece of string or tape'],
+      steps: [
+        'Connect the two motor wires to the multimeter. Set it to DC volts, the 2 volt range.',
+        'Turn the motor shaft slowly with your fingers. Read the number.',
+        'Wind the string round the shaft and pull it, so the motor spins fast. Read the number again.',
+        'Spin it the other way round. What changes?',
+      ],
+      see: 'Slow gives a small voltage and fast gives a bigger one. The other way round, the number gets a minus sign. Your motor is a generator!',
+      safe: 'Nothing is connected to a battery or a wall socket in this experiment. Keep long hair and sleeves away from the spinning shaft.',
+    },
   ],
   [
     'The transistor',

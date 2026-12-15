@@ -14,6 +14,15 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 🧲 Magnets (built 15 December 2026)
+
+- **Three lessons in Chapter 2:** What is a magnetic field? · Make a magnet with electricity · Motor and generator (after the fan mission). Each has its own teaching session with a **🧪 Try it** page: a real class experiment with safety notes.
+- **A 🧲 Magnet moment in every chapter:** one slide in an existing lesson. Chapter 3 also has a bicycle computer to code live.
+- Now 62 sessions cover all 123 lessons and missions. A chapter badge already earned stays, even when the chapter gets new lessons.
+- Files: `src/lessonsMagnets.ts`, `src/magnets.ts` (field maths), `src/components/Magnet*.tsx`, `src/teach/others.ts`. `npm run test:teach` takes about 2 minutes.
+
+---
+
 ## 📽️ LIVE 15 December 2026: "Teach by teacher" or "Own teach"
 
 - **Owner chooses per school** (`/admin`, when making a school, or later with the two buttons in the school's row). **Own teach** = as before. Existing schools stay on Own teach.

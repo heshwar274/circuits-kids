@@ -36,13 +36,14 @@ export function BadgeMedal({ badge, locked = false, size = 64 }: { badge: Badge;
 }
 
 // a class sees only the badges of chapters its teacher opened (at least partly), plus any it already earned
-const badgesFor = (open: OpenSteps, completed: string[]) =>
-  BADGES.filter((b) => hasBadge(b.chapter, completed) || chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
+const badgesFor = (open: OpenSteps, completed: string[], seen?: string[]) =>
+  BADGES.filter((b) => hasBadge(b.chapter, completed, seen) || chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
 
 // the badges in a row: earned ones in colour, the rest locked
 export function BadgeShelf({ completed }: { completed: string[] }) {
-  const count = earnedBadges(completed).length
-  const badges = badgesFor(useOpenSteps(), completed)
+  const [seen] = useState(BadgesSeen.get)
+  const count = earnedBadges(completed, seen).length
+  const badges = badgesFor(useOpenSteps(), completed, seen)
   // phones: one short row you swipe sideways; tap "See names" for the full shelf
   const [open, setOpen] = useState(false)
   return (
@@ -57,7 +58,7 @@ export function BadgeShelf({ completed }: { completed: string[] }) {
       </div>
       <div className={`flex gap-3 sm:flex-wrap sm:justify-center ${open ? 'flex-wrap justify-center' : 'no-scrollbar flex-nowrap overflow-x-auto'}`}>
         {badges.map((b) => {
-          const got = hasBadge(b.chapter, completed)
+          const got = hasBadge(b.chapter, completed, seen)
           const items = chapterItems(b.chapter)
           const done = items.filter((p) => completed.includes(p.id)).length
           return (

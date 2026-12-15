@@ -1,9 +1,10 @@
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { CHAPTERS, PATH } from '../path'
 import { BADGES, chapterItems, hasBadge } from '../badges'
+import { BadgesSeen } from '../auth'
 import { isOpen, useOpenSteps } from '../openSteps'
 import { BadgeMedal, BadgeShelf } from './Badges'
 
@@ -23,6 +24,7 @@ const LESSON_COLOR = 'bg-indigo-200 hover:bg-indigo-100'
 
 export default function Menu({ completed, onPick, onHome }: MenuProps) {
   const open = useOpenSteps()
+  const [seen] = useState(BadgesSeen.get)
   const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
@@ -57,7 +59,7 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
           {CHAPTERS.map((chapter, ci) => {
             const items = path.filter((p) => chapterItems(ci).includes(p))
             if (!items.length) return null // nothing open in this chapter
-            const earned = hasBadge(ci, completed)
+            const earned = hasBadge(ci, completed, seen)
             return (
               <Fragment key={chapter.from}>
                 <div className={`flex items-center gap-3 sm:col-span-2 ${items[0] !== path[0] ? 'mt-6' : ''}`}>

@@ -1,3 +1,4 @@
+import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
 import { SENSOR_LESSON_BEFORE, SENSOR_LESSONS } from './lessonsSensors'
 import { SENSORS_REAL } from './missionsReal'
@@ -46,7 +47,10 @@ const BASE_PATH: PathItem[] = [
   // Chapter 2: more parts
   lesson('learn-buttons', BUTTONS),
   mission('doorbell'),
+  lesson('learn-magnets', MAGNETS),
+  lesson('learn-electromagnets', ELECTROMAGNETS),
   mission('fan'),
+  lesson('learn-generators', GENERATORS),
   lesson('learn-transistor', TRANSISTORS),
   mission('superswitch'),
   lesson('learn-light-divider', LIGHT_DIVIDER),

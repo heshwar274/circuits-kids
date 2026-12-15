@@ -13,6 +13,9 @@ import Mascot from './Mascot'
 // remote), or presses ▶ Play and Volt reads it aloud like a video.
 // ======================================================================
 
+// a new step may be below the visible part of the page
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+
 const round = 'flex h-12 min-w-12 items-center justify-center rounded-full px-4 text-lg font-extrabold transition active:scale-95 disabled:opacity-30'
 const box = 'rounded-3xl bg-white p-6 text-2xl font-bold leading-relaxed text-slate-800 shadow-lg'
 
@@ -57,7 +60,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
     return narrate(splitSentences(text), 0, muted, setSpoken, () => {
       setSpoken(-1)
       const classAnswers = (page.kind === 'asks' && beat % 2 === 0) || (page.kind === 'bug' && beat === 0) || (page.kind === 'start' && beat === 0)
-      const timeToTry = beat === lastBeat && (page.kind === 'code' || page.kind === 'bug')
+      const timeToTry = page.kind === 'experiment' || (beat === lastBeat && (page.kind === 'code' || page.kind === 'bug'))
       const nothingToRead = beat === lastBeat && !pages[at + 1]?.beats.length
       if (classAnswers || timeToTry || nothingToRead) setPlaying(false)
       if (!classAnswers && !timeToTry) next()
@@ -144,6 +147,27 @@ export default function TeachSession({ session, className, taught, onTaught, onC
             )}
           </div>
         )
+      case 'experiment': {
+        const { need, steps, see, safe } = page.experiment
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            <div className={box}>
+              <p className="mb-1 font-extrabold text-sky-700">🎒 You need</p>
+              <p>{need.join(' · ')}</p>
+            </div>
+            <p className="rounded-2xl bg-rose-50 px-5 py-3 text-2xl font-bold text-rose-950 ring-2 ring-rose-200">⚠️ {safe}</p>
+            {steps.map((s, i) =>
+              beat > i ? (
+                <p key={s} ref={beat === i + 1 ? intoView : undefined} className={`${box} ${beat === i + 1 ? 'ring-4 ring-sky-400' : ''}`}>
+                  <span className="mr-2 text-sky-700">{i + 1}.</span>
+                  {say(s, beat === i + 1)}
+                </p>
+              ) : null,
+            )}
+            {beat === lastBeat && <p ref={intoView} className="rounded-2xl bg-emerald-50 px-5 py-3 text-2xl font-bold text-emerald-950 ring-2 ring-emerald-200">👀 {say(see, true)}</p>}
+          </div>
+        )
+      }
       case 'code': {
         const source = demoCode(page.demo, beat + 1)
         const total = source.split('\n').length

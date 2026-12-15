@@ -1,3 +1,4 @@
+import { MAGNET_MOMENTS } from './lessonsMagnets'
 import type { LessonData } from './missions'
 
 // Learning-only lessons (no building). They sit between missions on the path.
@@ -65,6 +66,7 @@ export const VOLTAGE_CURRENT: LessonData = {
       deeper:
         'Long ago, scientists guessed that current flows from + to −. Much later they found electrons actually move from − to +! We still draw "conventional current" going from + to −. Both describe the same circuit, so do not worry: the maths works the same way.',
     },
+    MAGNET_MOMENTS.wire,
   ],
   quiz: [
     {
@@ -587,6 +589,7 @@ export const BUTTONS: LessonData = {
       text: 'A buzzer is a tiny speaker that beeps when electricity flows through it. Like an LED, it has a + side and a − side: the long leg (+) goes towards the battery’s +. Wire it the wrong way round and it stays quiet.',
       scene: 'buzzer',
     },
+    MAGNET_MOMENTS.speaker,
     {
       title: 'Buttons are everywhere',
       text: 'Doorbells, keyboards, game controllers, lift buttons and the keys on a calculator are all push buttons. Next, you will build a doorbell!',

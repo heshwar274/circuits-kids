@@ -131,6 +131,25 @@ export type SceneName =
   | 'codeCompare' // pick == or =, < or >
   | 'codeFor' // step through a for loop that counts to 3
   | 'codeSerial' // print vs println in the Serial Monitor
+  // 🧲 magnets
+  | 'magStick' // find the things that stick to a magnet
+  | 'magField' // drag a magnet: field lines and compasses follow
+  | 'magPoles' // two magnets: pull or push
+  | 'magDistance' // bring the magnet closer until the clip jumps
+  | 'magEarth' // the Earth's field and compasses
+  | 'magWire' // a current turns a compass needle
+  | 'magCoil' // a coil's field; swap the battery and it flips
+  | 'magCrane' // turns and batteries: lift paper clips, then drop them
+  | 'magSpeaker' // a coil and a magnet make sound
+  | 'magMotor' // a coil spinning between two magnets
+  | 'magGenerator' // push the handle, light the bulb
+  | 'magWind' // wind lights five houses
+  | 'magBike' // a magnet on a wheel counts the turns
+  | 'magCodeCrane' // digitalWrite lifts and drops a car
+  | 'magServo' // the motor and gears inside a servo
+  | 'magReed' // the strips inside a magnet switch
+  | 'magRegen' // an electric car charges while braking
+  | 'magWave' // a radio wave: electric and magnetic field
   | `game:${string}` // 🎮 a sensor's little game (components/SensorGames.tsx)
 
 export type Slide = {

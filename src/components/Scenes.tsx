@@ -16,6 +16,20 @@ import {
 } from './CodeScenes'
 import type { ComponentType } from 'react'
 import { SensorGameScene } from './SensorGames'
+import {
+  MagCoilScene,
+  MagCraneScene,
+  MagDistanceScene,
+  MagEarthScene,
+  MagFieldScene,
+  MagGeneratorScene,
+  MagMotorScene,
+  MagPolesScene,
+  MagStickScene,
+  MagWindScene,
+  MagWireScene,
+} from './MagnetScenes'
+import { MagBikeScene, MagCodeCraneScene, MagReedScene, MagRegenScene, MagServoScene, MagSpeakerScene, MagWaveScene } from './MagnetMoments'
 import type { SceneName } from '../missions'
 import { BRANCH, CODE, INK, LANE, LOOP, VIEW } from './sceneGeometry'
 import type { BulbState } from './sceneGeometry'
@@ -383,6 +397,19 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   codeCompare: CodeCompareScene,
   codeFor: CodeForScene,
   codeSerial: CodeSerialScene,
+  magStick: MagStickScene,
+  magField: MagFieldScene,
+  magPoles: MagPolesScene,
+  magDistance: MagDistanceScene,
+  magWire: MagWireScene,
+  magCoil: MagCoilScene,
+  magCrane: MagCraneScene,
+  magMotor: MagMotorScene,
+  magGenerator: MagGeneratorScene,
+  magWind: MagWindScene,
+  magCodeCrane: MagCodeCraneScene,
+  magReed: MagReedScene,
+  magRegen: MagRegenScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -420,6 +447,11 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   codeMs: CodeMsScene,
   codeTypes: CodeTypesScene,
   codeFloat: CodeFloatScene,
+  magEarth: MagEarthScene,
+  magSpeaker: MagSpeakerScene,
+  magBike: MagBikeScene,
+  magServo: MagServoScene,
+  magWave: MagWaveScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }

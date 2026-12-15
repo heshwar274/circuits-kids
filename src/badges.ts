@@ -27,9 +27,11 @@ export function chapterItems(chapter: number) {
   return PATH.slice(from, to)
 }
 
-export const hasBadge = (chapter: number, completed: string[]) => chapterItems(chapter).every((p) => completed.includes(p.id))
+// seen: badges celebrated before. A badge once earned stays, even when a chapter gets new lessons later
+export const hasBadge = (chapter: number, completed: string[], seen: string[] = []) =>
+  seen.includes(BADGES[chapter].name) || chapterItems(chapter).every((p) => completed.includes(p.id))
 
-export const earnedBadges = (completed: string[]) => BADGES.filter((b) => hasBadge(b.chapter, completed))
+export const earnedBadges = (completed: string[], seen?: string[]) => BADGES.filter((b) => hasBadge(b.chapter, completed, seen))
 
 // what the kid did in a chapter, for the celebration
 export function chapterSummary(chapter: number) {

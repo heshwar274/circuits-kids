@@ -5,7 +5,8 @@ import { newRunner, runRunner } from '../src/arduino/run'
 import type { Runner } from '../src/arduino/run'
 import { BOARDS } from '../src/board'
 import { CHAPTERS, PATH } from '../src/path'
-import { chapterItems } from '../src/badges'
+import { BADGES, chapterItems, hasBadge } from '../src/badges'
+import { barMagnet, clipsLifted, fieldAt, fieldLines } from '../src/magnets'
 import type { World } from '../src/program'
 import { SESSIONS, canRun, demoCode, pagesOf } from '../src/teach'
 
@@ -109,6 +110,21 @@ check(serial(demo(9), 3500).some((l) => /^Report 2: sensor = 512, time = \d+ s$/
 check(serial(bug(9).code).join() === 'Your score is score' && serial(bug(9).fixed).join() === 'Your score is 7', '10: quotes')
 check(serial(demo(10), 500).at(-1) === '127', `11: the middle of the knob is 127 (${serial(demo(10), 500).at(-1)})`)
 check(serial(bug(10).code).every((l) => l === '0' || l === '1') && serial(bug(10).fixed).at(-1) === '512', '11: digitalRead gives only 0 or 1')
+
+// ---------- 🧲 magnets ----------
+const bike = demoCode(coding[9].demos[1])
+check(serial(bike, 2000).length === 0, 'bike: no magnet, no turn')
+check(serial(bike, 2000, { pressed: ['D2'] }).filter((l) => l.startsWith('Speed: ')).length === 1, 'bike: one magnet pass is one turn')
+const bar = barMagnet(0, 0, 0, 60) // N on the right
+check(fieldAt(bar, 60, 0)[0] > 0 && fieldAt(bar, -60, 0)[0] > 0 && fieldAt(bar, 0, 40)[0] < 0, 'the field leaves N, enters S, and runs back beside the magnet')
+const size = (x: number) => Math.hypot(...fieldAt(bar, x, 0))
+check(Math.abs(size(600) / size(1200) - 8) < 0.2, `twice as far is about 8 times weaker (${(size(600) / size(1200)).toFixed(2)})`)
+check(fieldLines(bar).every((l) => Math.hypot(l.at(-1)![0] + 30, l.at(-1)![1]) < 6), 'field lines from N end at S')
+check(clipsLifted(10, 1) < 8 && clipsLifted(50, 3) >= 8, 'the crane starts too weak and can lift 8 clips')
+for (let i = 0; i < CHAPTERS.length; i++)
+  check(chapterItems(i).some((p) => p.kind === 'lesson' && p.lesson.slides.some((x) => x.title.startsWith('🧲 Magnet moment'))), `${CHAPTERS[i].title} needs a Magnet moment`)
+const old = PATH.filter((p) => !['learn-magnets', 'learn-electromagnets', 'learn-generators'].includes(p.id)).map((p) => p.id)
+check(hasBadge(1, old, [BADGES[1].name]) && !hasBadge(1, old), 'a badge earned before the magnet lessons stays')
 
 console.log(`${SESSIONS.length} sessions (${coding.length} for coding), ${programs} programs run.`)
 console.log(`Shown only, not run (they need a phone): ${shown.join('; ') || 'none'}`)

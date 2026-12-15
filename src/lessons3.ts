@@ -1,3 +1,4 @@
+import { MAGNET_MOMENTS } from './lessonsMagnets'
 import type { LessonData } from './missions'
 
 // ======================================================================
@@ -442,6 +443,7 @@ export const SERIAL_CODE: LessonData = {
       scene: 'codeVariable',
       formula: 'count = count + 1;',
     },
+    MAGNET_MOMENTS.bike,
   ],
   quiz: [
     {

@@ -160,6 +160,22 @@ function Notes({ session: s, onClose }: { session: Session; onClose: () => void 
           </p>
         ))}
 
+        {s.experiment && (
+          <>
+            <h3 className={head}>{s.experiment.title}</h3>
+            <p>
+              <b>You need:</b> {s.experiment.need.join(', ')}.
+            </p>
+            <p className="my-1 text-rose-700">⚠️ {s.experiment.safe}</p>
+            <ol className="list-decimal pl-6">
+              {s.experiment.steps.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ol>
+            <p className="mt-1">👀 {s.experiment.see}</p>
+          </>
+        )}
+
         {s.demos.map((d) => (
           <div key={d.title}>
             <h3 className={head}>🧑‍💻 {d.title}</h3>

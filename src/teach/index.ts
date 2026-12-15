@@ -7,7 +7,7 @@ import { programToCode } from '../program'
 import { SOLUTIONS } from '../solutions'
 import { CODING_SESSIONS } from './coding'
 import { OTHER_SESSIONS } from './others'
-import type { Demo, SessionText } from './types'
+import type { Demo, Experiment, SessionText } from './types'
 
 // ======================================================================
 // All teaching sessions, in the order they are taught, and the pages of each one.
@@ -62,6 +62,7 @@ export type Page =
   | { kind: 'start'; title: string; minutes: number; beats: string[] }
   | { kind: 'lesson'; title: string; minutes: number; beats: string[]; item: PathItem & { kind: 'lesson' } }
   | { kind: 'ideas'; title: string; minutes: number; beats: string[] }
+  | { kind: 'experiment'; title: string; minutes: number; beats: string[]; experiment: Experiment }
   | { kind: 'code'; title: string; minutes: number; beats: string[]; demo: Demo }
   | { kind: 'bug'; title: string; minutes: number; beats: string[] }
   | { kind: 'high'; title: string; minutes: number; beats: string[] }
@@ -73,6 +74,10 @@ export function pagesOf(s: Session): Page[] {
   for (const item of s.items)
     if (item.kind === 'lesson') pages.push({ kind: 'lesson', title: item.title, minutes: 6, beats: [], item })
   pages.push({ kind: 'ideas', title: 'Know more', minutes: s.ideas.length * 2, beats: s.ideas.map((i) => `${i.title}. ${i.text}`) })
+  if (s.experiment) {
+    const { title, need, steps, see, safe } = s.experiment
+    pages.push({ kind: 'experiment', title, minutes: 10, beats: [`You need: ${need.join(', ')}. ${safe}`, ...steps, see], experiment: s.experiment })
+  }
   for (const demo of s.demos) pages.push({ kind: 'code', title: demo.title, minutes: 8, beats: demo.lines.map(([, say]) => say), demo })
   if (s.bug) pages.push({ kind: 'bug', title: 'Find the mistake', minutes: 4, beats: [s.bug.ask, s.bug.why] })
   pages.push({ kind: 'high', title: s.high.title, minutes: 4, beats: [s.high.text] })

@@ -480,6 +480,19 @@ export const CODING_SESSIONS: SessionText[] = [
         ],
         change: ['Put quotes around reports in Serial.print(reports). What is printed now?', 'Change every print to println. Why is it hard to read?', 'Print WARNING when the sensor is above 800.'],
       },
+      {
+        title: '🧲 A bicycle computer with a magnet',
+        lines: [
+          ['long last = 0;\nint before = HIGH;', 'Two boxes: when the magnet passed the last time, and what the switch said before.'],
+          ['void setup() {\n  pinMode(2, INPUT_PULLUP);\n  Serial.begin(9600);\n}', 'The magnet switch is on pin 2. It works like a button: magnet near means LOW.'],
+          ['void loop() {\n  int now = digitalRead(2);', 'What does the switch say now?'],
+          ['  if (before == HIGH && now == LOW) {', 'It was HIGH and now it is LOW: the magnet has just arrived. That is one turn of the wheel.'],
+          ['    long gap = millis() - last;\n    last = millis();', 'How many milliseconds did this turn take? Then remember the time for the next turn.'],
+          ['    Serial.print("Speed: ");\n    Serial.print(7200 / gap);\n    Serial.println(" km/h");\n  }', 'One turn is 2 metres. 2 metres in one millisecond would be 7200 kilometres an hour, so we divide 7200 by the time.'],
+          ['  before = now;\n  delay(5);\n}', 'Remember the switch for the next round. Press Run, then tap the button on pin 2 like a magnet passing by.'],
+        ],
+        change: ['Tap the button faster. What happens to the speed?', 'A small bicycle wheel goes only 1 metre in one turn. Which number must change?', 'The very first speed is wrong. Why? (There was no turn before it.)'],
+      },
     ],
     bug: {
       code: 'int score = 7;\n\nvoid setup() {\n  Serial.begin(9600);\n  Serial.print("Your score is ");\n  Serial.println("score");\n}\n\nvoid loop() {\n}',
