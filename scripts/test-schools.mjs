@@ -105,6 +105,7 @@ await schoolA('POST', 'school/teacher-on', { id: pending.id, on: false })
 check((await teacher('GET', 'teacher/me')).status === 401, 'switched-off teacher is logged out')
 check((await person()('GET', `class?code=${ok.data.code}`)).status === 404, "switched-off teacher's class code stops working")
 await schoolA('POST', 'school/teacher-on', { id: pending.id, on: true })
+await teacher('POST', 'teacher/login', { email: `rao${stamp}@example.com`, password: ok.data.password }) // switched on again: log in again
 
 // 9) owner sees everything
 const list = await admin('GET', 'schools')
@@ -113,9 +114,16 @@ check(sa?.teachers === 1 && sa?.students === 2, 'owner sees school A: 1 teacher,
 const owned = await admin('POST', 'add-teacher', { schoolId: sa.id, name: 'Mr Owner', email: `own${stamp}@example.com`, className: 'Robotics' })
 check(owned.status === 200 && owned.data.code, 'owner adds a teacher to school A directly')
 
-// 10) student leaves the class
+// 10) a student cannot leave or swap classes alone; their teacher takes them out
 const leave = await kid2('POST', 'account/class', { code: '' })
-check(leave.status === 200 && leave.data.account.class === null, 'student leaves the class')
+check(leave.status === 409, 'student cannot leave the class alone')
+const swap = await kid2('POST', 'account/class', { code: owned.data.code })
+check(swap.status === 409, 'student cannot swap to another class alone')
+const late = th.data.students.find((s) => s.username === `Late${stamp}`)
+await schoolB('POST', 'school/remove-student', { id: late.id })
+check((await kid2('GET', 'me')).data.account.class !== null, "school B cannot take out school A's student")
+await teacher('POST', 'teacher/remove-student', { id: late.id })
+check((await kid2('GET', 'me')).data.account.class === null, 'teacher takes the student out of the class')
 
 // 11) school logos: owner adds one, the student sees it, the school changes it
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -131,6 +139,57 @@ const badLogo = await schoolA('POST', 'school/logo', { logo: 'data:text/html;bas
 check(badLogo.status === 400, 'a non-picture "logo" is refused')
 const noLogo = await schoolB('POST', 'school/logo', { logo: null })
 check(noLogo.status === 200 && noLogo.data.logo === null, 'school B removes its logo')
+
+// 12) the teacher chooses which missions and lessons a class sees
+const visibleOf = async (p) => (await p('GET', 'me')).data.account.class?.visible
+check(JSON.stringify(await visibleOf(kid)) === '["@chapter1"]', 'a new class starts with Chapter 1')
+await teacher('POST', 'teacher/class-visible', { code: ok.data.code, visible: ['glow', 'switch'] })
+check(JSON.stringify(await visibleOf(kid)) === '["glow","switch"]', 'student gets the list the teacher chose')
+await teacher('POST', 'teacher/class-active', { code: ok.data.code, active: false })
+check(JSON.stringify(await visibleOf(kid)) === '["glow","switch"]', 'closing the class does not open every lesson')
+await teacher('POST', 'teacher/class-active', { code: ok.data.code, active: true })
+const notMine = await teacher('POST', 'teacher/class-visible', { code: owned.data.code, visible: null })
+check(notMine.status === 404, "a teacher cannot change another teacher's class")
+check((await kid('POST', 'teacher/class-visible', { code: ok.data.code, visible: null })).status === 401, 'a student cannot change the list')
+await teacher('POST', 'teacher/class-visible', { code: ok.data.code, visible: null })
+check((await visibleOf(kid)) === null, 'the teacher can open everything')
+
+// 13) the school and the teacher see what a student finished; another school does not
+const sid = k.id
+const seen = await schoolA('POST', 'school/student', { id: sid })
+check(seen.status === 200 && seen.data.steps.length === 2 && seen.data.steps.some((s) => s.id === 'glow'), 'school sees what its student finished')
+check((await teacher('POST', 'teacher/student', { id: sid })).data.steps?.length === 2, 'teacher sees what the student finished')
+check((await schoolB('POST', 'school/student', { id: sid })).status === 404, "school B cannot see school A's student")
+
+// 14) student logins: the owner's number per school, the school's share per teacher
+const newKid = async (name, code) => {
+  const p = person()
+  const r = await p('POST', 'register', { username: `${name}${stamp}`, avatar: '🐼', password: 'secret1', details: { email: 'p@example.com', age: 8, consent: true, ...(code ? { classCode: code } : {}) } })
+  return { p, status: r.status, code: r.data.code }
+}
+await admin('POST', 'school-seats', { id: sa.id, seats: 3 })
+home = await schoolA('GET', 'school/me')
+check(home.data.school.seats === 3 && home.data.students.length === 1, 'school sees its number: 1 of 3 used')
+check((await schoolA('POST', 'school/teacher-seats', { id: pending.id, seats: 4 })).status === 409, 'a share bigger than the school is refused')
+check((await schoolA('POST', 'school/teacher-seats', { id: pending.id, seats: 2 })).status === 200, 'school gives the teacher 2 logins')
+const ownT = home.data.teachers.find((t) => t.name === 'Mr Owner')
+check((await schoolA('POST', 'school/teacher-seats', { id: ownT.id, seats: 2 })).status === 409, 'shares cannot add up to more than the school has')
+check((await schoolB('POST', 'school/teacher-seats', { id: pending.id, seats: 1 })).status === 404, "school B cannot set school A's teacher")
+check((await schoolA('POST', 'school/teacher-seats', { id: pending.id, seats: 'lots' })).status === 400, 'a number that is not a number is refused')
+check((await admin('POST', 'school-seats', { id: sa.id, seats: 1 })).status === 409, 'owner cannot go below what the school gave to teachers')
+check((await newKid('Un', owned.data.code)).status === 200, 'teacher without a share: the last free login works')
+check((await newKid('Deux', owned.data.code)).code === 'full', "teacher without a share cannot use another teacher's logins")
+// many classes of one teacher share that teacher's logins; two students race for the last one
+const second = await teacher('POST', 'teacher/class', { name: 'Class 5A' })
+const race = await Promise.all([newKid('RaceA', second.data.code), newKid('RaceB', second.data.code)])
+check(race.filter((r) => r.status === 200).length === 1 && race.filter((r) => r.code === 'full').length === 1, 'two students race for the last login: only one gets in')
+check((await person()('GET', `class?code=${ok.data.code}`)).data.code === 'full', 'a full class says so while typing the code')
+const solo = await newKid('Solo')
+check(solo.status === 200 && (await solo.p('POST', 'account/class', { code: ok.data.code })).data.code === 'full', 'joining a full class later is refused too')
+await teacher('POST', 'teacher/remove-student', { id: sid })
+check((await solo.p('POST', 'account/class', { code: ok.data.code })).status === 200, 'taking a student out frees a login')
+await admin('POST', 'school-seats', { id: sa.id, seats: '' })
+check((await newKid('Free', owned.data.code)).status === 200, 'no number = no limit')
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

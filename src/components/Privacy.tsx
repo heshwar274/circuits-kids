@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 // TODO(owner): put the email address parents can write to here, e.g. 'hello@yourdomain.com'
 export const CONTACT_EMAIL = ''
 
-const UPDATED = '10 December 2026'
+const UPDATED = '15 December 2026'
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -69,7 +69,7 @@ export default function Privacy() {
             A child can type a <b>class code</b> from their teacher (at sign-up, or later in ⚙️ My account). Then that teacher, and the school's Circuit Kids
             account, can see the child's player name, picture, age group, class and progress. They <b>never</b> see the grown-up's email or the password.
           </p>
-          <p>Teachers get their accounts only after their school approves them; school accounts are made only by the Circuit Kids team. A child can leave the class at any time in ⚙️ My account.</p>
+          <p>Teachers get their accounts only after their school approves them; school accounts are made only by the Circuit Kids team. The teacher also chooses which lessons the class sees. To leave a class, ask the teacher or the school: they can take a child out at any time.</p>
         </Part>
 
         <Part title="Your choices">

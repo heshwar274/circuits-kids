@@ -5,7 +5,7 @@
 
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null } // visible: the steps the teacher opened, null = all
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null }
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
@@ -122,7 +122,8 @@ export type Student = {
   done_this_week: number
   teacher?: string
 }
-export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number }
+export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null }
 export type StaffTeacher = {
   id: string
   school_id: string
@@ -135,10 +136,11 @@ export type StaffTeacher = {
   created_at: number
   approved_at: number | null
   last_seen_at: number | null
+  seats: number | null // student logins this teacher may use, null = no number set
 }
-export type TeacherHome = { teacher: { name: string; email: string; school: string }; classes: StaffClass[]; students: Student[]; now: number }
+export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null }; classes: StaffClass[]; students: Student[]; now: number }
 export type SchoolHome = {
-  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null }
+  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null }
   teachers: StaffTeacher[]
   classes: StaffClass[]
   students: Student[]
@@ -157,6 +159,7 @@ export type SchoolRow = {
   teachers: number
   waiting: number
   students: number
+  seats: number | null
 }
 export type Approved = { email: string; password: string; code: string }
 
@@ -167,6 +170,8 @@ export const TeacherApi = {
   me: () => call<TeacherHome>('GET', 'teacher/me'),
   addClass: (name: string) => call<{ code: string }>('POST', 'teacher/class', { name }),
   setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
+  setVisible: (code: string, visible: string[] | null) => call<{ ok: true }>('POST', 'teacher/class-visible', { code, visible }),
+  student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'teacher/student', { id }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'teacher/password', { old, password }),
 }
@@ -177,6 +182,8 @@ export const SchoolApi = {
   me: () => call<SchoolHome>('GET', 'school/me'),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'school/password', { old, password }),
   setLogo: (logo: string | null) => call<{ logo: string | null }>('POST', 'school/logo', { logo }),
+  student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'school/student', { id }),
+  removeStudent: (id: string) => call<{ ok: true }>('POST', 'school/remove-student', { id }),
 }
 
 // approving and looking after teachers: the same actions for a school (its cookie) and the owner (admin key)
@@ -188,6 +195,7 @@ export type ManageApi = {
   teacherDelete: (id: string) => Promise<Answer<{ ok: true }>>
   teacherClass: (id: string, name: string) => Promise<Answer<{ code: string }>>
   classOn: (code: string, active: boolean) => Promise<Answer<{ ok: true }>>
+  teacherSeats: (id: string, seats: string) => Promise<Answer<{ ok: true }>> // '' = no limit
 }
 
 function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>): ManageApi {
@@ -199,6 +207,7 @@ function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>)
     teacherDelete: (id) => post('teacher-delete', { id }),
     teacherClass: (id, name) => post('teacher-class', { id, name }),
     classOn: (code, active) => post('class-on', { code, active }),
+    teacherSeats: (id, seats) => post('teacher-seats', { id, seats }),
   }
 }
 
@@ -209,9 +218,10 @@ export const OwnerSchools = {
   list: (key: string) => adminCall<{ schools: SchoolRow[] }>(key, 'GET', 'schools'),
   teachers: (key: string) => adminCall<{ teachers: StaffTeacher[]; classes: StaffClass[] }>(key, 'GET', 'teachers'),
   setLogo: (key: string, id: string, logo: string | null) => adminCall<{ logo: string | null }>(key, 'POST', 'school-logo', { id, logo }),
-  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
+  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string; seats?: string }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
   newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
   newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
+  setSeats: (key: string, id: string, seats: string) => adminCall<{ ok: true }>(key, 'POST', 'school-seats', { id, seats }), // '' = no limit
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),
 }

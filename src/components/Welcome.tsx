@@ -360,7 +360,7 @@ export default function Welcome() {
                 </Field>
                 {classInfo && (
                   <p className="rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    🏫 {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email).
+                    🏫 {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email), and chooses your lessons.
                   </p>
                 )}
                 {classIssue && <p className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{classIssue}</p>}

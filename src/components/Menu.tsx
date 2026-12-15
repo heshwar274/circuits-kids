@@ -3,7 +3,8 @@ import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { Fragment } from 'react'
 import { CHAPTERS, PATH } from '../path'
-import { BADGES, hasBadge } from '../badges'
+import { BADGES, chapterItems, hasBadge } from '../badges'
+import { isOpen, useOpenSteps } from '../openSteps'
 import { BadgeMedal, BadgeShelf } from './Badges'
 
 type MenuProps = {
@@ -21,8 +22,9 @@ const MISSION_COLORS = [
 const LESSON_COLOR = 'bg-indigo-200 hover:bg-indigo-100'
 
 export default function Menu({ completed, onPick, onHome }: MenuProps) {
-  const doneCount = PATH.filter((p) => completed.includes(p.id)).length
-  let missionNo = 0
+  const open = useOpenSteps()
+  const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
+  const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
 
   return (
@@ -37,14 +39,14 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
         <h1 className="text-4xl font-extrabold text-sky-700">📚 Classes</h1>
 
         <div className="mt-4 flex items-end gap-2">
-          <Mascot happy={doneCount === PATH.length} />
+          <Mascot happy={path.length > 0 && doneCount === path.length} />
           <p className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
             Follow the path: 🔧 missions to build, 📘 lessons to learn!
           </p>
         </div>
 
         <p className="font-extrabold text-amber-700">
-          ⭐ {doneCount} / {PATH.length} done
+          ⭐ {doneCount} / {path.length} done
         </p>
 
         <div className="mt-4 w-full">
@@ -52,51 +54,56 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
         </div>
 
         <div className="mt-6 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-          {PATH.map((item, i) => {
-            const isLesson = item.kind === 'lesson'
-            const color = isLesson ? LESSON_COLOR : MISSION_COLORS[missionNo++ % MISSION_COLORS.length]
-            // a chapter heading before the first item of each chapter
-            const ci = CHAPTERS.findIndex((c) => c.from === item.id)
-            const chapter = CHAPTERS[ci]
-            const chapterItems = chapter
-              ? PATH.slice(i, ci + 1 < CHAPTERS.length ? PATH.findIndex((p) => p.id === CHAPTERS[ci + 1].from) : PATH.length)
-              : []
+          {CHAPTERS.map((chapter, ci) => {
+            const items = path.filter((p) => chapterItems(ci).includes(p))
+            if (!items.length) return null // nothing open in this chapter
+            const earned = hasBadge(ci, completed)
             return (
-              <Fragment key={item.id}>
-              {chapter && (
-                <div className={`flex items-center gap-3 sm:col-span-2 ${i > 0 ? 'mt-6' : ''}`}>
+              <Fragment key={chapter.from}>
+                <div className={`flex items-center gap-3 sm:col-span-2 ${items[0] !== path[0] ? 'mt-6' : ''}`}>
                   <span className="text-3xl">{chapter.emoji}</span>
                   <h2 className="text-2xl font-extrabold text-sky-800">{chapter.title}</h2>
                   <span
-                    title={hasBadge(ci, completed) ? `You earned the ${BADGES[ci].name} badge!` : `Finish this chapter to earn the ${BADGES[ci].name} badge`}
+                    title={earned ? `You earned the ${BADGES[ci].name} badge!` : `Finish this chapter to earn the ${BADGES[ci].name} badge`}
                     className="flex items-center gap-1 rounded-full bg-white/70 py-0.5 pl-0.5 pr-2 text-xs font-extrabold text-slate-500 shadow-sm"
                   >
-                    <BadgeMedal badge={BADGES[ci]} locked={!hasBadge(ci, completed)} size={26} />
-                    {hasBadge(ci, completed) ? BADGES[ci].name : '🔒'}
+                    <BadgeMedal badge={BADGES[ci]} locked={!earned} size={26} />
+                    {earned ? BADGES[ci].name : '🔒'}
                   </span>
                   <span className="ml-auto rounded-full bg-white px-3 py-1 text-sm font-extrabold text-amber-700 shadow">
-                    ⭐ {chapterItems.filter((p) => completed.includes(p.id)).length} / {chapterItems.length}
+                    ⭐ {items.filter((p) => completed.includes(p.id)).length} / {items.length}
                   </span>
                 </div>
-              )}
-              <button
-                onClick={() => onPick(i)}
-                className={`flex items-center gap-4 rounded-3xl border-4 border-white p-5 text-left shadow-lg transition hover:-translate-y-1 active:scale-95 ${color}`}
-              >
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-2xl font-extrabold text-slate-700">
-                  {i + 1}
-                </span>
-                <span className="flex-1">
-                  <span className="block text-sm font-extrabold uppercase text-slate-500">
-                    {isLesson ? '📘 Lesson' : '🔧 Mission'}
-                  </span>
-                  <span className="block text-xl font-extrabold text-slate-800">{item.title}</span>
-                </span>
-                <span className="text-3xl">{completed.includes(item.id) ? '⭐' : '▶️'}</span>
-              </button>
+                {items.map((item) => {
+                  const isLesson = item.kind === 'lesson'
+                  // each mission keeps its colour, whatever else is open
+                  const missionNo = PATH.filter((p) => p.kind === 'mission').findIndex((p) => p.id === item.id)
+                  const color = isLesson ? LESSON_COLOR : MISSION_COLORS[missionNo % MISSION_COLORS.length]
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onPick(PATH.indexOf(item))}
+                      className={`flex items-center gap-4 rounded-3xl border-4 border-white p-5 text-left shadow-lg transition hover:-translate-y-1 active:scale-95 ${color}`}
+                    >
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-2xl font-extrabold text-slate-700">
+                        {path.indexOf(item) + 1}
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : '🔧 Mission'}</span>
+                        <span className="block text-xl font-extrabold text-slate-800">{item.title}</span>
+                      </span>
+                      <span className="text-3xl">{completed.includes(item.id) ? '⭐' : '▶️'}</span>
+                    </button>
+                  )
+                })}
               </Fragment>
             )
           })}
+          {!path.length && (
+            <p className="rounded-3xl bg-white p-6 text-center text-lg font-extrabold text-slate-600 shadow sm:col-span-2">
+              Your teacher has not opened any lessons yet. Come back soon! 🔋
+            </p>
+          )}
         </div>
       </div>
     </div>

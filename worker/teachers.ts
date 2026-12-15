@@ -13,7 +13,7 @@ import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './cr
 import { allowTry, clearTries } from './db'
 import type { Env } from './env'
 import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, readBody, sessionCookie, str } from './http'
-import { emailProblem } from '../src/rules'
+import { CHAPTER_1, emailProblem } from '../src/rules'
 
 const TEACHER_COOKIE = 'ck_teacher'
 const SCHOOL_COOKIE = 'ck_school'
@@ -37,29 +37,69 @@ export function tidyCode(v: unknown): string {
 async function makeClass(env: Env, teacherId: string, name: string): Promise<string> {
   for (let i = 0; i < 5; i++) {
     const code = newCode()
-    const res = await env.DB.prepare('INSERT OR IGNORE INTO classes (code, teacher_id, name, active, created_at) VALUES (?, ?, ?, 1, ?)').bind(code, teacherId, name, Date.now()).run()
+    const res = await env.DB.prepare('INSERT OR IGNORE INTO classes (code, teacher_id, name, active, created_at, visible) VALUES (?, ?, ?, 1, ?, ?)')
+      .bind(code, teacherId, name, Date.now(), JSON.stringify([CHAPTER_1])) // a new class starts with Chapter 1; the teacher opens more
+      .run()
     if (res.meta.changes) return code
   }
   throw new Problem('Could not make a class code. Try again.', 500)
 }
 
 // logo: the address of the school's logo picture, or null
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null }
+// visible: the steps the teacher opened for this class, or null = all of them
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null }
+
+function readVisible(raw: string | null): string[] | null {
+  if (raw === null) return null
+  try {
+    const v: unknown = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 const logoUrl = (schoolId: string, version: number) => `/api/logo/${schoolId}?v=${version}`
 
-// a working class (teacher and school switched on), for a student
-export async function findClass(env: Env, code: string): Promise<ClassInfo | null> {
+// a class to join: it must be open, with its teacher and school switched on.
+// member = true: the class a student is already in. A closed class keeps its students and its list of open lessons.
+export async function findClass(env: Env, code: string, member = false): Promise<ClassInfo | null> {
   if (!code) return null
   const row = await env.DB.prepare(
-    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible
      FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
-     WHERE c.code = ? AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`,
+     WHERE c.code = ? ${member ? '' : `AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`}`,
   )
     .bind(code)
-    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number }>()
+    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null }>()
   if (!row) return null
-  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null }
+  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible) }
+}
+
+// ---------- student logins ("seats"): one seat = one student in a class ----------
+
+const STUDENTS_OF = `SELECT COUNT(*) FROM players q JOIN classes qc ON qc.code = q.class_code JOIN teachers qt ON qt.id = qc.teacher_id`
+
+// SQL, true when one more student fits in the class. Used inside the INSERT/UPDATE that adds the student,
+// so two students joining at the same moment can never share the last seat.
+//  · the teacher's own share must not be full, and neither must the whole school
+//  · a teacher without a share uses only what the school has not given to other teachers
+export const hasRoom = (code: string) => `EXISTS (
+  SELECT 1 FROM classes rc JOIN teachers rt ON rt.id = rc.teacher_id JOIN schools rs ON rs.id = rt.school_id
+  WHERE rc.code = ${code}
+    AND (rt.seats IS NULL OR (${STUDENTS_OF} WHERE qt.id = rt.id) < rt.seats)
+    AND (rs.seats IS NULL OR (${STUDENTS_OF} WHERE qt.school_id = rs.id) < rs.seats)
+    AND (rs.seats IS NULL OR rt.seats IS NOT NULL OR
+      (${STUDENTS_OF} WHERE qt.school_id = rs.id AND qt.seats IS NULL) < rs.seats - (SELECT COALESCE(SUM(o.seats), 0) FROM teachers o WHERE o.school_id = rs.id)))`
+
+export const classFull = () => new Problem('This class is full. Ask your teacher to make room for you.', 409, 'full')
+
+// what was typed → a number of logins, or null for "no limit"
+function seatsFrom(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null
+  const n = Number(v)
+  if (!Number.isInteger(n) || n < 0 || n > 100_000) throw new Problem('Type how many student logins, like 40. Leave it empty for no limit.')
+  return n
 }
 
 // ---------- school logos (kept small in the database, sent with a long cache) ----------
@@ -97,6 +137,7 @@ async function lookUpClass(req: Request, env: Env): Promise<Response> {
   if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
   const info = await findClass(env, tidyCode(new URL(req.url).searchParams.get('code')))
   if (!info) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
+  if (!(await env.DB.prepare(`SELECT 1 WHERE ${hasRoom('?1')}`).bind(info.code).first())) throw classFull()
   return json({ class: info })
 }
 
@@ -108,8 +149,8 @@ const T = {
   school: { table: 'schools', sessions: 'school_sessions', idCol: 'school_id', cookie: SCHOOL_COOKIE },
 } as const
 
-type TeacherRow = { id: string; school_id: string; name: string; email: string; school: string; status: string; password: string | null; weekly_email: number }
-type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string }
+type TeacherRow = { id: string; school_id: string; name: string; email: string; school: string; status: string; password: string | null; weekly_email: number; seats: number | null }
+type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string; seats: number | null }
 
 async function current<R>(req: Request, env: Env, kind: Kind): Promise<R> {
   const t = T[kind]
@@ -209,12 +250,14 @@ async function teacherRequest(req: Request, env: Env): Promise<Response> {
   return json({ ok: true, school: school.name })
 }
 
+const withVisible = (classes: unknown[]) => (classes as { visible: string | null }[]).map((c) => ({ ...c, visible: readVisible(c.visible) }))
+
 // the teacher's page: their classes and the students in them
 async function teacherDashboard(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
   const [{ results: classes }, { results: students }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.code, c.name, c.active, c.created_at, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+      `SELECT c.code, c.name, c.active, c.created_at, c.visible, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
@@ -222,7 +265,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
        WHERE c.teacher_id = ?2 ORDER BY p.username COLLATE NOCASE`,
     ).bind(Date.now() - 7 * DAY, t.id),
   ])
-  return json({ teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email }, classes, students, now: Date.now() })
+  return json({ teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email, seats: t.seats }, classes: withVisible(classes), students, now: Date.now() })
 }
 
 async function teacherAddClass(req: Request, env: Env): Promise<Response> {
@@ -243,6 +286,29 @@ async function teacherClassActive(req: Request, env: Env): Promise<Response> {
   const b = await readBody<{ code: string; active: boolean }>(req)
   await env.DB.prepare('UPDATE classes SET active = ? WHERE code = ? AND teacher_id = ?').bind(b.active ? 1 : 0, tidyCode(b.code), t.id).run()
   return json({ ok: true })
+}
+
+// which missions and lessons the students of one class see (null = all of them)
+async function teacherClassVisible(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ code: string; visible: unknown }>(req)
+  const ok = b.visible === null || (Array.isArray(b.visible) && b.visible.length <= 1000 && b.visible.every((x) => typeof x === 'string' && x.length <= 80))
+  if (!ok) throw new Problem('That list of lessons did not work. Please try again.')
+  const list = b.visible === null ? null : JSON.stringify([...new Set(b.visible as string[])])
+  const res = await env.DB.prepare('UPDATE classes SET visible = ? WHERE code = ? AND teacher_id = ?').bind(list, tidyCode(b.code), t.id).run()
+  if (!res.meta.changes) throw new Problem('No such class.', 404)
+  return json({ ok: true })
+}
+
+// what one student finished, for their own teacher or school only
+async function finishedBy(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
+  const id = String(studentId ?? '')
+  const mine = await env.DB.prepare(`SELECT 1 FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE p.id = ?1 AND ${where} = ?2`)
+    .bind(id, staffId)
+    .first()
+  if (!mine) throw new Problem('No such student.', 404)
+  const { results } = await env.DB.prepare('SELECT step_id AS id, at FROM finished WHERE player_id = ?').bind(id).all<{ id: string; at: number }>()
+  return { steps: results }
 }
 
 async function teacherRemoveStudent(req: Request, env: Env): Promise<Response> {
@@ -279,18 +345,18 @@ async function manageList(env: Env, scope: Scope) {
   const [{ results: teachers }, { results: classes }] = await env.DB.batch([
     bind(
       env.DB.prepare(
-        `SELECT t.id, t.school_id, t.name, t.email, t.school, t.phone, t.message, t.status, t.created_at, t.approved_at, t.last_seen_at
+        `SELECT t.id, t.school_id, t.name, t.email, t.school, t.phone, t.message, t.status, t.created_at, t.approved_at, t.last_seen_at, t.seats
          FROM teachers t ${where} ORDER BY t.status = 'pending' DESC, t.created_at DESC`,
       ),
     ),
     bind(
       env.DB.prepare(
-        `SELECT c.code, c.teacher_id, c.name, c.active, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
          FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
       ),
     ),
   ])
-  return { teachers, classes }
+  return { teachers, classes: withVisible(classes) }
 }
 
 // switch a teacher on: a password + a first class (the school passes the password on to the teacher)
@@ -364,6 +430,22 @@ async function setClassOn(env: Env, scope: Scope, b: { code?: string; active?: b
   return { ok: true }
 }
 
+// how many student logins a teacher may use, over all their classes.
+// The shares of one school never add up to more than the school's own number (checked in the same UPDATE).
+async function setTeacherSeats(env: Env, scope: Scope, b: { id?: string; seats?: unknown }) {
+  const t = await teacherIn(env, scope, b.id)
+  if (t.status === 'pending') throw new Problem('Approve the teacher first.')
+  const seats = seatsFrom(b.seats)
+  const others = `(SELECT COALESCE(SUM(o.seats), 0) FROM teachers o WHERE o.school_id = teachers.school_id AND o.id != teachers.id)`
+  const total = `(SELECT s.seats FROM schools s WHERE s.id = teachers.school_id)`
+  const res = await env.DB.prepare(`UPDATE teachers SET seats = ?1 WHERE id = ?2 AND (?1 IS NULL OR ${total} IS NULL OR ?1 + ${others} <= ${total})`).bind(seats, t.id).run()
+  if (!res.meta.changes) {
+    const room = await env.DB.prepare(`SELECT ${total} AS total, ${total} - ${others} AS free FROM teachers WHERE id = ?`).bind(t.id).first<{ total: number; free: number }>()
+    throw new Problem(`The school has ${room?.total ?? 0} student logins. You can give this teacher ${Math.max(0, room?.free ?? 0)} at most: the rest is given to other teachers.`, 409, 'no-seats')
+  }
+  return { ok: true }
+}
+
 // the same actions, for both the school page and the owner page
 const MANAGE = {
   approve,
@@ -373,6 +455,7 @@ const MANAGE = {
   'teacher-delete': deleteTeacher,
   'teacher-class': addClassForTeacher,
   'class-on': setClassOn,
+  'teacher-seats': setTeacherSeats,
 } as const
 
 function manageRoutes(prefix: string, scopeOf: (req: Request, env: Env) => Promise<Scope>): Record<string, Route> {
@@ -402,17 +485,39 @@ async function schoolDashboard(req: Request, env: Env): Promise<Response> {
     .all()
   const logo = await env.DB.prepare('SELECT logo_version, logo IS NOT NULL AS has_logo FROM schools WHERE id = ?').bind(s.id).first<{ logo_version: number; has_logo: number }>()
   return json({
-    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
+    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, seats: s.seats, logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
     ...lists,
     students,
     now: Date.now(),
   })
 }
 
+async function schoolRemoveStudent(req: Request, env: Env): Promise<Response> {
+  const s = await current<SchoolRow>(req, env, 'school')
+  const { id } = await readBody<{ id: string }>(req)
+  await env.DB.prepare('UPDATE players SET class_code = NULL WHERE id = ? AND class_code IN (SELECT c.code FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = ?)')
+    .bind(String(id), s.id)
+    .run()
+  return json({ ok: true })
+}
+
+// owner only: how many student logins a school has (null = no limit). Students already in stay in.
+async function ownerSchoolSeats(req: Request, env: Env): Promise<Response> {
+  const b = await readBody<{ id: string; seats: unknown }>(req)
+  const seats = seatsFrom(b.seats)
+  const given = '(SELECT COALESCE(SUM(t.seats), 0) FROM teachers t WHERE t.school_id = ?2)'
+  const res = await env.DB.prepare(`UPDATE schools SET seats = ?1 WHERE id = ?2 AND (?1 IS NULL OR ?1 >= ${given})`).bind(seats, String(b.id)).run()
+  if (!res.meta.changes) {
+    const row = await env.DB.prepare('SELECT COALESCE(SUM(seats), 0) AS given FROM teachers WHERE school_id = ?').bind(String(b.id)).first<{ given: number }>()
+    throw new Problem(row?.given ? `This school already gave ${row.given} logins to its teachers. Lower the teachers' numbers first.` : 'No such school.', 409)
+  }
+  return json({ ok: true })
+}
+
 // owner only: make, list and look after school accounts
 async function ownerSchools(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.logo_version, s.logo IS NOT NULL AS has_logo,
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.logo_version, s.logo IS NOT NULL AS has_logo,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
        (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
@@ -422,7 +527,8 @@ async function ownerSchools(env: Env): Promise<Response> {
 }
 
 async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
-  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string }>(req)
+  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string; seats?: unknown }>(req)
+  const seats = seatsFrom(b.seats)
   const logo = b.logo ? cleanLogo(b.logo) : null
   const name = str(b.name, 80)
   const contact = str(b.contactName, 60)
@@ -433,10 +539,10 @@ async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
   for (let i = 0; i < 5; i++) {
     const joinCode = newCode()
     const res = await env.DB.prepare(
-      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)`,
+      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version, seats)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?)`,
     )
-      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo)
+      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo, seats)
       .run()
     if (res.meta.changes) return json({ email, password, joinCode })
   }
@@ -497,6 +603,11 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'GET /api/teacher/me': teacherDashboard,
   'POST /api/teacher/class': teacherAddClass,
   'POST /api/teacher/class-active': teacherClassActive,
+  'POST /api/teacher/class-visible': teacherClassVisible,
+  'POST /api/teacher/student': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    return json(await finishedBy(env, (await readBody<{ id: string }>(req)).id, 't.id', t.id))
+  },
   'POST /api/teacher/remove-student': teacherRemoveStudent,
   'POST /api/teacher/weekly': teacherWeekly,
   // schools
@@ -504,6 +615,11 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/school/logout': logoutRoute('school'),
   'POST /api/school/password': passwordRoute('school'),
   'GET /api/school/me': schoolDashboard,
+  'POST /api/school/student': async (req, env) => {
+    const s = await current<SchoolRow>(req, env, 'school')
+    return json(await finishedBy(env, (await readBody<{ id: string }>(req)).id, 't.school_id', s.id))
+  },
+  'POST /api/school/remove-student': schoolRemoveStudent,
   'POST /api/school/logo': async (req, env) => json(await saveLogo(env, (await current<SchoolRow>(req, env, 'school')).id, (await readBody<{ logo: string | null }>(req)).logo)),
   ...manageRoutes('/api/school', schoolScope),
 }
@@ -514,6 +630,7 @@ export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/admin/school': ownerAddSchool,
   'POST /api/admin/school-password': ownerSchoolPassword,
   'POST /api/admin/school-code': ownerSchoolCode,
+  'POST /api/admin/school-seats': ownerSchoolSeats,
   'POST /api/admin/school-on': ownerSchoolOn,
   'POST /api/admin/school-delete': ownerDeleteSchool,
   'POST /api/admin/school-logo': async (req, env) => {

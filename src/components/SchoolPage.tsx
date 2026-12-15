@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { SchoolApi, schoolManage } from '../cloud'
-import type { SchoolHome } from '../cloud'
-import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
+import type { SchoolHome, Student } from '../cloud'
+import { openSteps } from '../openSteps'
+import { PATH } from '../path'
+import { StudentProgress } from './StudentProgress'
+import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Message, Seats, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
 
 // ======================================================================
 // 🏫 /school: the school's own account (made by the owner).
@@ -11,6 +14,9 @@ import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Shell, St
 export default function SchoolPage() {
   const [data, setData] = useState<SchoolHome | null>(null)
   const [state, setState] = useState<'loading' | 'out' | 'in'>('loading')
+  const [teacherId, setTeacherId] = useState<string | null>(null) // looking at one teacher
+  const [student, setStudent] = useState<Student | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const load = async () => {
     const res = await SchoolApi.me()
@@ -58,6 +64,63 @@ export default function SchoolPage() {
     )
 
   const { school, teachers, classes, students, now } = data
+  const given = teachers.reduce((n, t) => n + (t.seats ?? 0), 0)
+  const removeStudent = async (s: Student) => {
+    if (!confirm(`Take ${s.username} out of their class? Their account and stars stay. Outside a class they see every lesson again.`)) return
+    const res = await SchoolApi.removeStudent(s.id)
+    if (!res.ok) return setError(res.error)
+    void load()
+  }
+  const popups = (
+    <>
+      {error && (
+        <Message kind="error" onClose={() => setError(null)}>
+          {error}
+        </Message>
+      )}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} onClose={() => setStudent(null)} />}
+    </>
+  )
+
+  // 📊 one teacher: their classes and students
+  const teacher = teachers.find((t) => t.id === teacherId)
+  if (teacher) {
+    const theirs = classes.filter((c) => c.teacher_id === teacher.id)
+    const codes = theirs.map((c) => c.code)
+    const theirStudents = students.filter((s) => codes.includes(s.class_code))
+    return (
+      <Shell
+        title={`👩‍🏫 ${teacher.name}`}
+        subtitle={`${school.name} · ${teacher.email}`}
+        actions={
+          <button onClick={() => setTeacherId(null)} className={btnSoft}>
+            ← All teachers
+          </button>
+        }
+      >
+        {popups}
+        <Card title={`🏫 Classes (${theirs.length})`} right={<span className="text-sm font-semibold text-slate-600"><Seats used={theirStudents.length} seats={teacher.seats} /></span>}>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {theirs.map((c) => {
+              const kids = theirStudents.filter((s) => s.class_code === c.code)
+              return (
+                <div key={c.code} className="rounded-xl p-3 ring-1 ring-slate-200">
+                  <p className="font-extrabold text-slate-800">
+                    {c.name} {!c.active && <span className="text-sm text-slate-500">(closed)</span>}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-500">
+                    👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? PATH.length} of {PATH.length} lessons open
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+        <StudentsTable key={teacher.id} students={theirStudents} classes={theirs} now={now} onOpen={setStudent} onRemove={(s) => void removeStudent(s)} />
+      </Shell>
+    )
+  }
+
   const invite = `Join Circuit Kids as a teacher at ${school.name}:\n1. Open ${window.location.origin}/teacher\n2. Tap "New teacher? Ask for an account"\n3. School code: ${school.joinCode}`
 
   return (
@@ -83,6 +146,18 @@ export default function SchoolPage() {
         </>
       }
     >
+      {popups}
+      <Card title="🎟️ Student logins">
+        <p className="font-bold text-slate-700">
+          <Seats used={students.length} seats={school.seats} />
+        </p>
+        <p className="mt-1 text-sm font-semibold text-slate-500">
+          One login = one student in a class.{' '}
+          {school.seats !== null && `You gave ${given} to your teachers; ${Math.max(0, school.seats - given)} are left to give. `}
+          Use 🎟️ Logins next to a teacher to set their number. Teachers without a number share what is left.
+        </p>
+      </Card>
+
       <Card title="🔑 Your school code (for teachers only)">
         <div className="flex flex-wrap items-center gap-2">
           <Code code={school.joinCode} />
@@ -107,9 +182,9 @@ export default function SchoolPage() {
         <p className="mt-2 text-sm font-semibold text-slate-500">Your students see this logo on their Home screen (after they join a class with its code).</p>
       </Card>
 
-      <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} />
+      <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} onOpen={(t) => setTeacherId(t.id)} />
 
-      <StudentsTable students={students} classes={classes} now={now} showTeacher />
+      <StudentsTable students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onRemove={(s) => void removeStudent(s)} />
     </Shell>
   )
 }

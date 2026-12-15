@@ -54,6 +54,7 @@ const SCHEMA = [
     expires_at INTEGER NOT NULL,
     tries INTEGER NOT NULL DEFAULT 0
   )`,
+  // seats (schools, teachers): how many students may be in their classes; NULL = no limit set
   // schools: made only by the owner. A school's account approves its own teachers.
   // join_code: the school shares it with its teachers, who type it when they ask for an account
   `CREATE TABLE IF NOT EXISTS schools (
@@ -68,7 +69,8 @@ const SCHEMA = [
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER,
     logo TEXT,
-    logo_version INTEGER NOT NULL DEFAULT 0
+    logo_version INTEGER NOT NULL DEFAULT 0,
+    seats INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS school_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -91,15 +93,18 @@ const SCHEMA = [
     created_at INTEGER NOT NULL,
     approved_at INTEGER,
     last_seen_at INTEGER,
-    last_report_at INTEGER
+    last_report_at INTEGER,
+    seats INTEGER
   )`,
+  // visible: the missions and lessons its students see, a JSON list of step ids; NULL = all of them
   // a class: students type its code at sign-up (or later in My account)
   `CREATE TABLE IF NOT EXISTS classes (
     code TEXT PRIMARY KEY,
     teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    visible TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS teacher_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -118,6 +123,9 @@ const LATER_COLUMNS = [
   'ALTER TABLE players ADD COLUMN class_code TEXT',
   'ALTER TABLE schools ADD COLUMN logo TEXT',
   'ALTER TABLE schools ADD COLUMN logo_version INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE schools ADD COLUMN seats INTEGER',
+  'ALTER TABLE teachers ADD COLUMN seats INTEGER',
+  'ALTER TABLE classes ADD COLUMN visible TEXT',
 ]
 
 let ready: Promise<void> | null = null

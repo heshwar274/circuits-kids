@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Answer, Approved, ManageApi, StaffClass, StaffTeacher, Student } from '../cloud'
 import { ageLabel } from '../rules'
-import { DAY, gmailLink, mailtoLink, teacherWelcome, when } from '../staffText'
+import { DAY, askSeats, gmailLink, mailtoLink, teacherWelcome, when } from '../staffText'
 import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
 
@@ -58,6 +58,33 @@ export function Message({ kind = 'info', children, onClose }: { kind?: 'info' | 
         </button>
       )}
     </div>
+  )
+}
+
+// a window on top of the page
+export function Popup({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 sm:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="mr-auto text-xl font-extrabold text-slate-800">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className={btnSoft}>
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+// "32 of 40 student logins used", red when full
+export function Seats({ used, seats }: { used: number; seats: number | null }) {
+  if (seats === null) return <span>👧 {used} students (no limit)</span>
+  return (
+    <span className={used >= seats ? 'font-extrabold text-rose-600' : ''}>
+      👧 {used} of {seats} student logins used
+    </span>
   )
 }
 
@@ -150,12 +177,14 @@ export function StudentsTable({
   classes,
   now,
   showTeacher,
+  onOpen,
   onRemove,
 }: {
   students: Student[]
   classes: StaffClass[]
   now: number
   showTeacher?: boolean
+  onOpen?: (s: Student) => void // show what this student finished
   onRemove?: (s: Student) => void
 }) {
   const [cls, setCls] = useState('')
@@ -202,7 +231,15 @@ export function StudentsTable({
               return (
                 <tr key={s.id} className="border-t border-slate-100">
                   <td className="whitespace-nowrap px-2 py-2 font-extrabold text-slate-800">
-                    {s.avatar} {s.username}
+                    {onOpen ? (
+                      <button onClick={() => onOpen(s)} title="See what they finished" className="text-sky-700 underline">
+                        {s.avatar} {s.username}
+                      </button>
+                    ) : (
+                      <>
+                        {s.avatar} {s.username}
+                      </>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">{className(s.class_code)}</td>
                   {showTeacher && <td className="whitespace-nowrap px-2 py-2">{s.teacher}</td>}
@@ -288,6 +325,7 @@ export function TeacherManager({
   now,
   reload,
   schools,
+  onOpen,
 }: {
   api: ManageApi
   teachers: StaffTeacher[]
@@ -295,6 +333,7 @@ export function TeacherManager({
   now: number
   reload: () => void
   schools?: { id: string; name: string }[] // owner page: pick the school when adding a teacher
+  onOpen?: (t: StaffTeacher) => void // school page: see this teacher's classes and students
 }) {
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -397,6 +436,7 @@ export function TeacherManager({
         <div className="space-y-3">
           {others.map((t) => {
             const theirs = classes.filter((c) => c.teacher_id === t.id)
+            const used = theirs.reduce((n, c) => n + c.students, 0)
             return (
               <div key={t.id} className={`rounded-xl p-3 ring-1 ${t.status === 'off' ? 'bg-slate-50 opacity-70 ring-slate-200' : 'ring-slate-200'}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -408,7 +448,24 @@ export function TeacherManager({
                       {schools ? `${t.school} · ` : ''}
                       {t.email} · last in {when(t.last_seen_at, now)}
                     </p>
+                    <p className="text-sm font-semibold text-slate-500">
+                      <Seats used={used} seats={t.seats} />
+                    </p>
                   </div>
+                  {onOpen && (
+                    <button onClick={() => onOpen(t)} className={btnMain}>
+                      📊 Classes & students
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      const n = askSeats(t.name, t.seats)
+                      if (n !== null) void run(api.teacherSeats(t.id, n))
+                    }}
+                    className={btnSoft}
+                  >
+                    🎟️ Logins
+                  </button>
                   <button
                     onClick={() => confirm(`Make a new password for ${t.name}? The old one stops working.`) && void run(api.teacherPassword(t.id), (a) => setPassOn(teacherNote(a)))}
                     className={btnSoft}

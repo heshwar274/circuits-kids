@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { OwnerSchools, adminManage } from '../cloud'
 import type { SchoolRow, StaffClass, StaffTeacher } from '../cloud'
-import { Card, LogoPicker, Message, PassOn, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
+import { Card, LogoPicker, Message, PassOn, Seats, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
 import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
-import { when } from '../staffText'
+import { askSeats, when } from '../staffText'
 
 // ======================================================================
 // Owner only (inside /admin): make one account per school, and look after every teacher.
@@ -19,7 +19,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [classes, setClasses] = useState<StaffClass[]>([])
   const [error, setError] = useState<string | null>(null)
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
-  const [form, setForm] = useState({ name: '', contactName: '', email: '' })
+  const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
   const [newLogo, setNewLogo] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
 
@@ -71,17 +71,18 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
             e.preventDefault()
             void act(OwnerSchools.add(adminKey, { ...form, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
               setPassOn({ text: schoolWelcome({ ...a, name: form.name }), to: a.email, subject: `Your Circuit Kids school account: ${form.name}` })
-              setForm({ name: '', contactName: '', email: '' })
+              setForm({ name: '', contactName: '', email: '', seats: '' })
               setNewLogo(null)
             })
           }}
-          className="mb-4 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4"
+          className="mb-4 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-5"
         >
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="school name" className={input} />
           <input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="contact person" className={input} />
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="school login email" className={input} />
+          <input type="number" min={0} value={form.seats} onChange={(e) => setForm({ ...form, seats: e.target.value })} placeholder="student logins" title="How many students may join. Empty = no limit" className={input} />
           <button className={btnMain}>➕ Make school account</button>
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-600 sm:col-span-4">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-600 sm:col-span-5">
             {newLogo ? <img src={newLogo} alt="" className="h-10 w-10 rounded-lg bg-white object-contain ring-1 ring-slate-200" /> : '🖼️'}
             {newLogo ? 'Logo ready (tap to change)' : 'School logo (optional, can be added later)'}
             <input
@@ -120,9 +121,21 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 </p>
                 <p className="text-sm font-semibold text-slate-500">
                   {s.contact_name} · {s.email} · code <span className="font-mono font-bold text-slate-700">{s.join_code}</span> · 👩‍🏫 {s.teachers}
-                  {s.waiting ? ` (+${s.waiting} waiting)` : ''} · 👧 {s.students} · last in {when(s.last_seen_at, now)}
+                  {s.waiting ? ` (+${s.waiting} waiting)` : ''} · last in {when(s.last_seen_at, now)}
+                </p>
+                <p className="text-sm font-semibold text-slate-500">
+                  <Seats used={s.students} seats={s.seats} />
                 </p>
               </div>
+              <button
+                onClick={() => {
+                  const n = askSeats(s.name, s.seats)
+                  if (n !== null) void act(OwnerSchools.setSeats(adminKey, s.id, n))
+                }}
+                className={btnSoft}
+              >
+                🎟️ Logins
+              </button>
               <button
                 onClick={() =>
                   confirm(`New password for ${s.name}? The old one stops working.`) &&

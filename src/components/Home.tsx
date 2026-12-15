@@ -2,6 +2,7 @@ import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { PATH } from '../path'
+import { isOpen, useOpenSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
@@ -18,7 +19,9 @@ type HomeProps = {
 
 // the first screen: just two big choices
 export default function Home({ completed, player, onClasses, onFreeBuild, onLogout }: HomeProps) {
-  const doneCount = PATH.filter((p) => completed.includes(p.id)).length
+  const open = useOpenSteps()
+  const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
+  const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
@@ -60,7 +63,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
         <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
 
         <div className="mt-6 flex items-end gap-2">
-          <Mascot happy={doneCount === PATH.length} />
+          <Mascot happy={path.length > 0 && doneCount === path.length} />
           <p className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
             {player ? `Hi ${player.username}! ` : 'Hi! '}Want to learn in Classes, or invent your own circuit in Free Build?
           </p>
@@ -75,7 +78,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
             <span className="text-3xl font-extrabold text-slate-800">Classes</span>
             <span className="text-base font-bold text-slate-600">Missions and lessons, step by step</span>
             <span className="rounded-full bg-white px-4 py-1 font-extrabold text-amber-700">
-              ⭐ {doneCount} / {PATH.length} done
+              ⭐ {doneCount} / {path.length} done
             </span>
           </button>
 

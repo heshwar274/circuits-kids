@@ -53,6 +53,7 @@ import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { CHAPTERS, PATH, nextLabel } from './path'
+import { isOpen, nextOpenStep, useOpenSteps } from './openSteps'
 import type { Mission, Status } from './missions'
 
 type ShelfCat = 'basics' | 'light' | 'move' | 'control' | 'boards' | 'sensors'
@@ -404,7 +405,9 @@ export default function Playground() {
   const shelfAll = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
-  const nextStepIndex = PATH.findIndex((p) => !completed.includes(p.id))
+  const open = useOpenSteps() // the missions and lessons this student's teacher opened
+  const nextStepIndex = PATH.findIndex((p) => isOpen(open, p.id) && !completed.includes(p.id))
+  const followingStep = nextOpenStep(open, step)
 
   // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
   const [picked, setPicked] = useState<number[]>([])
@@ -2860,8 +2863,8 @@ export default function Playground() {
         <Lesson
           key={step}
           lesson={current.lesson}
-          onNext={step < PATH.length - 1 ? () => startStep(step + 1) : undefined}
-          nextLabel={nextLabel(step + 1)}
+          onNext={followingStep !== -1 ? () => startStep(followingStep) : undefined}
+          nextLabel={nextLabel(followingStep)}
           onFreeBuild={() => startStep(-1)}
           onExit={exitToMenu}
         />

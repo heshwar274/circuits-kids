@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { TeacherApi } from '../cloud'
-import type { TeacherHome } from '../cloud'
-import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
+import type { StaffClass, Student, TeacherHome } from '../cloud'
+import { openSteps } from '../openSteps'
+import { PATH } from '../path'
+import { ClassLessons } from './ClassLessons'
+import { StudentProgress } from './StudentProgress'
+import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
 
 // ======================================================================
 // 👩‍🏫 /teacher: ask for an account (with the school code), log in, and see your students' progress.
@@ -61,6 +65,8 @@ export default function TeacherPage() {
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [lessonsFor, setLessonsFor] = useState<StaffClass | null>(null)
+  const [student, setStudent] = useState<Student | null>(null)
 
   const load = async () => {
     const res = await TeacherApi.me()
@@ -169,6 +175,10 @@ export default function TeacherPage() {
       >
         <p className="mb-3 text-sm font-semibold text-slate-500">
           Give each class its code. Students type it when they make their account, or later in ⚙️ My account. You will then see their progress here.
+          A new class starts with Chapter 1: tap <b>👁️ Lessons</b> to open more.
+        </p>
+        <p className="mb-3 text-sm font-bold text-slate-600">
+          <Seats used={students.length} seats={teacher.seats} />
         </p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {classes.map((c) => (
@@ -180,6 +190,9 @@ export default function TeacherPage() {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Code code={c.code} />
                 <CopyButton text={c.code} />
+                <button onClick={() => setLessonsFor(c)} className={btnSoft} title="Choose the missions and lessons this class sees">
+                  👁️ Lessons: {openSteps(c.visible)?.size ?? PATH.length} / {PATH.length}
+                </button>
                 <button
                   onClick={async () => {
                     const res = await TeacherApi.setClassOn(c.code, !c.active)
@@ -202,13 +215,28 @@ export default function TeacherPage() {
         students={students}
         classes={classes}
         now={now}
+        onOpen={setStudent}
         onRemove={async (s) => {
-          if (!confirm(`Take ${s.username} out of your class? (Their account and stars stay.)`)) return
+          if (!confirm(`Take ${s.username} out of your class? Their account and stars stay. Outside a class they see every lesson again.`)) return
           const res = await TeacherApi.removeStudent(s.id)
           if (!res.ok) return setError(res.error)
           void load()
         }}
       />
+      {lessonsFor && (
+        <ClassLessons
+          cls={lessonsFor}
+          onClose={() => setLessonsFor(null)}
+          save={async (visible) => {
+            const res = await TeacherApi.setVisible(lessonsFor.code, visible)
+            if (!res.ok) return res.error
+            setNote(`Saved: the lessons for ${lessonsFor.name} are changed.`)
+            void load()
+            return null
+          }}
+        />
+      )}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

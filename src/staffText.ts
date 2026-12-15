@@ -11,6 +11,9 @@ export const when = (t: number | null | undefined, now: number) => {
   return new Date(t).toLocaleDateString()
 }
 
+// ask for a number of student logins: null = cancelled, '' = no limit
+export const askSeats = (who: string, now: number | null) => prompt(`How many student logins for ${who}? Leave it empty for no limit.`, now === null ? '' : String(now))
+
 // the note to pass on to a teacher after approving them
 export const teacherWelcome = (a: { email: string; password: string; code?: string }, site = window.location.origin) =>
   `Your Circuit Kids teacher account is ready.\nLog in at ${site}/teacher\nEmail: ${a.email}\nPassword: ${a.password}${a.code ? `\nYour class code for students: ${a.code}` : ''}\n(You can change the password after logging in.)`

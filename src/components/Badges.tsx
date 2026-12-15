@@ -4,6 +4,8 @@ import type { Badge } from '../badges'
 import { CHAPTERS } from '../path'
 import { useCircuit } from '../store'
 import { BadgesSeen, useAuth } from '../auth'
+import { isOpen, useOpenSteps } from '../openSteps'
+import type { OpenSteps } from '../openSteps'
 import Mascot from './Mascot'
 
 // ======================================================================
@@ -33,23 +35,28 @@ export function BadgeMedal({ badge, locked = false, size = 64 }: { badge: Badge;
   )
 }
 
-// all eight badges in a row: earned ones in colour, the rest locked
+// a class sees only the badges of chapters its teacher opened (at least partly), plus any it already earned
+const badgesFor = (open: OpenSteps, completed: string[]) =>
+  BADGES.filter((b) => hasBadge(b.chapter, completed) || chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
+
+// the badges in a row: earned ones in colour, the rest locked
 export function BadgeShelf({ completed }: { completed: string[] }) {
   const count = earnedBadges(completed).length
+  const badges = badgesFor(useOpenSteps(), completed)
   // phones: one short row you swipe sideways; tap "See names" for the full shelf
   const [open, setOpen] = useState(false)
   return (
     <div className="w-full rounded-3xl border-4 border-white bg-white/70 px-4 py-3 shadow">
       <div className="mb-2 flex items-center justify-center gap-3">
         <p className="text-center text-lg font-extrabold text-sky-800">
-          🏅 My badges <span className="text-amber-600">{count} / {BADGES.length}</span>
+          🏅 My badges <span className="text-amber-600">{count} / {badges.length}</span>
         </p>
         <button onClick={() => setOpen(!open)} className="rounded-full bg-sky-100 px-3 py-0.5 text-sm font-extrabold text-sky-700 sm:hidden">
           {open ? 'Less ▲' : 'See names ▼'}
         </button>
       </div>
       <div className={`flex gap-3 sm:flex-wrap sm:justify-center ${open ? 'flex-wrap justify-center' : 'no-scrollbar flex-nowrap overflow-x-auto'}`}>
-        {BADGES.map((b) => {
+        {badges.map((b) => {
           const got = hasBadge(b.chapter, completed)
           const items = chapterItems(b.chapter)
           const done = items.filter((p) => completed.includes(p.id)).length
@@ -110,6 +117,7 @@ export function BadgeCelebration() {
   const screen = useCircuit((s) => s.screen)
   const openClasses = useCircuit((s) => s.openClasses)
   const player = useAuth((s) => s.player)
+  const open = useOpenSteps()
   const [seen, setSeen] = useState(() => readSeen(player?.id ?? null))
 
   const badge = screen === 'play' ? undefined : earnedBadges(completed).find((b) => !seen.includes(b.name))
@@ -121,7 +129,7 @@ export function BadgeCelebration() {
   if (!badge) return null
   const chapter = CHAPTERS[badge.chapter]
   const sum = chapterSummary(badge.chapter)
-  const nextBadge = BADGES[badge.chapter + 1]
+  const nextBadge = badgesFor(open, completed).find((b) => b.chapter > badge.chapter)
 
   const close = (thenClasses = false) => {
     const next = [...seen, badge.name]

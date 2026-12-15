@@ -74,3 +74,7 @@ export type Player = { id: string; username: string; avatar: string }
 export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[]; badgesSeen?: string[] }
 
 export const MIN_PASSWORD = 6
+
+// new classes start with this in their list of open steps: "everything in Chapter 1"
+// (the app knows which missions and lessons those are: see openSteps.ts)
+export const CHAPTER_1 = '@chapter1'

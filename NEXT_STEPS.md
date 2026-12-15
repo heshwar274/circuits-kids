@@ -4,6 +4,16 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 🆕 15 December 2026: user requests (LIVE)
+
+- **Student logins:** owner sets a number per school (`/admin` → 🎟️ Logins), the school sets a share per teacher (`/school` → 🎟️ Logins). One login = one student in a class. Empty = no limit. Shares can't add up to more than the school's number.
+- **Lessons per class:** teacher picks what each class sees (`/teacher` → 👁️ Lessons). New classes start with Chapter 1; classes made before this keep everything.
+- **School looks at one teacher:** `/school` → 📊 Classes & students → tap a student to see what they finished (teachers can do this too).
+- **Leaving a class:** only the teacher or school can take a student out.
+- Not covered: guests, and accounts made without a class code, still see every lesson.
+
+---
+
 ## ⭐ Latest (11 December 2026): cloud accounts + schools are LIVE
 
 **https://circuits-kids.heshwarece.workers.dev**: Cloudflare (Workers), connected to github.com/heshwar274/circuits-kids.
@@ -15,7 +25,7 @@ Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSW
 | Owner (you) | `/admin` | all players · make school accounts (password + school code + logo) · approve/manage any teacher |
 | School | `/school` | share the school code with teachers · approve teacher requests · new passwords · add classes · switch teachers off · see all its students |
 | Teacher | `/teacher` | ask for an account with the school code · see own classes + codes · see own students' progress |
-| Student | sign-up / ⚙️ My account | type a class code (optional), join later, leave · school logo on Home |
+| Student | sign-up / ⚙️ My account | type a class code (optional) or join later · sees the lessons the teacher opened · school logo on Home |
 
 "Done" messages (school/teacher passwords, codes) have **📧 Send with Gmail** / **✉️ Email app** buttons: they open a ready email from your own email; you press Send.
 

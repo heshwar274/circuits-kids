@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import Menu from './components/Menu'
 import Home from './components/Home'
 import Lesson from './components/Lesson'
@@ -6,7 +6,8 @@ import Playground from './Playground'
 import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
-import { useAuth } from './auth'
+import { refreshAccount, useAuth } from './auth'
+import { nextOpenStep, useOpenSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
 function App() {
@@ -24,6 +25,11 @@ function App() {
   const logout = useAuth((s) => s.logout)
 
   const item = PATH[step]
+  const open = useOpenSteps() // the missions and lessons this student's teacher opened
+  const next = nextOpenStep(open, step)
+  useEffect(() => {
+    if (screen === 'home' || screen === 'menu') void refreshAccount()
+  }, [screen])
   const finishLesson = useCallback(() => {
     if (item) completeStep(item.id)
   }, [item, completeStep])
@@ -49,8 +55,8 @@ function App() {
         <Lesson
           key={item.id}
           lesson={item.lesson}
-          onNext={step < PATH.length - 1 ? () => startStep(step + 1) : undefined}
-          nextLabel={nextLabel(step + 1)}
+          onNext={next !== -1 ? () => startStep(next) : undefined}
+          nextLabel={nextLabel(next)}
           onFreeBuild={() => startStep(-1)}
           onExit={exitToMenu}
           onFinish={finishLesson}

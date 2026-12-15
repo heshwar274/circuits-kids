@@ -77,7 +77,7 @@ function EmailSection() {
   )
 }
 
-// join a class with the code a teacher gave, or leave it
+// join a class with the code a teacher gave (only the teacher or the school can take a student out)
 function ClassSection() {
   const account = useAuth((s) => s.account)
   const setAccount = useAuth((s) => s.setAccount)
@@ -94,22 +94,17 @@ function ClassSection() {
     if (!res.ok) return setNote({ ok: false, text: res.error })
     setAccount(res.data.account)
     setCode('')
-    setNote({ ok: true, text: c ? `You joined ${res.data.account.class?.name ?? 'the class'} ✓` : 'You left the class ✓' })
+    setNote({ ok: true, text: `You joined ${res.data.account.class?.name ?? 'the class'} ✓` })
   }
 
   const cls = account.class
   return (
     <>
       {cls ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto font-bold text-slate-700">
-            🏫 {cls.name} · {cls.teacher} · {cls.school}
-            <span className="block text-sm text-slate-500">Your teacher can see your stars and progress.</span>
-          </p>
-          <button disabled={busy} onClick={() => confirm('Leave this class? Your teacher will not see your progress any more.') && void save('')} className={`${button} bg-white text-slate-600 hover:bg-slate-100`}>
-            Leave class
-          </button>
-        </div>
+        <p className="font-bold text-slate-700">
+          🏫 {cls.name} · {cls.teacher} · {cls.school}
+          <span className="block text-sm text-slate-500">Your teacher can see your stars and progress, and chooses your lessons. To leave the class, ask your teacher.</span>
+        </p>
       ) : (
         <form
           onSubmit={(e: FormEvent) => {

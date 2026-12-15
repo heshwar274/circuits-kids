@@ -377,6 +377,16 @@ if (restored) {
   })
 }
 
+// the teacher may open more lessons while a student is playing: look again when they come to Home or Classes
+let accountAt = 0
+export async function refreshAccount() {
+  const player = useAuth.getState().player
+  if (!player || !useAuth.getState().account?.class || Date.now() - accountAt < 20_000) return
+  accountAt = Date.now()
+  const res = await Cloud.me()
+  if (res.ok && useAuth.getState().player?.id === player.id) useAuth.getState().setAccount(res.data.account)
+}
+
 // the key a mission's code is saved under
 const missionKey = (step: number) => (step === -1 ? 'free' : PATH[step]?.id ?? 'free')
 

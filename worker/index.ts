@@ -12,7 +12,7 @@ import type { Env } from './env'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
-import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, findClass, serveLogo, tidyCode } from './teachers'
+import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFull, findClass, hasRoom, serveLogo, tidyCode } from './teachers'
 import type { ClassInfo } from './teachers'
 
 const COOKIE = 'ck_session'
@@ -30,7 +30,7 @@ type PlayerRow = {
 const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
 // what ⚙️ My account shows: the grown-up's email, the weekly email choice, and the class (if any)
 async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email' | 'class_code'>) {
-  const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code) : null
+  const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code, true) : null
   return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls }
 }
 
@@ -151,10 +151,11 @@ async function register(req: Request, env: Env): Promise<Response> {
   const id = randomId()
   const now = Date.now()
   try {
-    await env.DB.prepare(
+    // with a class code: added only if the class still has a free student login
+    const added = await env.DB.prepare(
       `INSERT INTO players (id, username, username_key, avatar, email, age, consent_at, grade, experience, language, country, school, trainer,
         password, weekly_email, created_at, last_seen_at, moved_from_device, class_code)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ${Array.from({ length: 19 }, (_, i) => `?${i + 1}`).join(', ')} WHERE ?19 IS NULL OR ${hasRoom('?19')}`,
     )
       .bind(
         id,
@@ -178,6 +179,7 @@ async function register(req: Request, env: Env): Promise<Response> {
         cls?.code ?? null,
       )
       .run()
+    if (!added.meta.changes) throw classFull()
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
     throw e
@@ -251,18 +253,20 @@ async function setEmail(req: Request, env: Env): Promise<Response> {
   return json({ account: await accountInfo(env, { email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code }) })
 }
 
-// join a class with a code from the teacher, or leave it (code '')
+// join a class with a code from the teacher. Only the teacher or the school can take a student out again
+// (a student who could leave would see every mission, whatever the teacher chose).
 async function setClass(req: Request, env: Env): Promise<Response> {
   const p = await currentPlayer(req, env)
   const typed = str((await readBody<{ code: string }>(req)).code, 12)
-  if (!typed) {
-    await env.DB.prepare('UPDATE players SET class_code = NULL WHERE id = ?').bind(p.id).run()
-    return json({ account: await accountInfo(env, { ...p, class_code: null }) })
-  }
+  if (p.class_code) throw new Problem('You are already in a class. Ask your teacher to take you out of it first.', 409, 'in-class')
+  if (!typed) throw new Problem('Type the class code from your teacher.')
   if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
   const cls = await findClass(env, tidyCode(typed))
   if (!cls) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
-  await env.DB.prepare('UPDATE players SET class_code = ?, school = ?, trainer = ? WHERE id = ?').bind(cls.code, cls.school, cls.teacher, p.id).run()
+  const joined = await env.DB.prepare(`UPDATE players SET class_code = ?1, school = ?2, trainer = ?3 WHERE id = ?4 AND class_code IS NULL AND ${hasRoom('?1')}`)
+    .bind(cls.code, cls.school, cls.teacher, p.id)
+    .run()
+  if (!joined.meta.changes) throw classFull()
   return json({ account: await accountInfo(env, { ...p, class_code: cls.code }) })
 }
 
