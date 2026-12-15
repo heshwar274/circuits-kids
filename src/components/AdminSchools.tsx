@@ -28,6 +28,8 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
   const [mode, setMode] = useState<TeachMode>('own')
   const [newLogo, setNewLogo] = useState<string | null>(null)
+  const [modeNote, setModeNote] = useState<{ id: string; ok: boolean; text: string } | null>(null) // shown in the school's own row
+  const [savingMode, setSavingMode] = useState(false)
   const [now] = useState(() => Date.now())
 
   const load = useCallback(async () => {
@@ -63,6 +65,16 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
     void load()
   }
 
+  const changeMode = async (s: SchoolRow, to: (typeof MODES)[number]) => {
+    if (!confirm(`Change ${s.name} to "${to.label}"? ${to.about} Classes keep the lessons that are open now.`)) return
+    setModeNote(null)
+    setSavingMode(true)
+    const res = await OwnerSchools.setTeachMode(adminKey, s.id, to.id)
+    if (res.ok) await load()
+    setSavingMode(false)
+    setModeNote({ id: s.id, ok: res.ok, text: res.ok ? `Saved: ${s.name} is now ${to.label} ✓` : `Not saved: ${res.error}` })
+  }
+
   return (
     <div className="space-y-4">
       {passOn && <PassOn note={passOn} who="the school" onClose={() => setPassOn(null)} />}
@@ -85,6 +97,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           }}
           className="mb-4 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-5"
         >
+          <h3 className="font-extrabold text-slate-800 sm:col-span-5">➕ Make a new school</h3>
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="school name" className={input} />
           <input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="contact person" className={input} />
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="school login email" className={input} />
@@ -144,7 +157,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                   {s.waiting ? ` (+${s.waiting} waiting)` : ''} · last in {when(s.last_seen_at, now)}
                 </p>
                 <p className="text-sm font-semibold text-slate-500">
-                  <Seats used={s.students} seats={s.seats} /> · {MODES.find((m) => m.id === s.teach_mode)?.label}
+                  <Seats used={s.students} seats={s.seats} />
                 </p>
               </div>
               <button
@@ -155,15 +168,6 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 className={btnSoft}
               >
                 🎟️ Logins
-              </button>
-              <button
-                onClick={() => {
-                  const to = MODES.find((m) => m.id !== s.teach_mode)!
-                  if (confirm(`Change ${s.name} to "${to.label}"? ${to.about} Classes keep the lessons that are open now.`)) void act(OwnerSchools.setTeachMode(adminKey, s.id, to.id))
-                }}
-                className={btnSoft}
-              >
-                🔀 Teaching
               </button>
               <button
                 onClick={() =>
@@ -203,6 +207,33 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
               >
                 🗑️
               </button>
+              <div className="flex w-full flex-wrap items-center gap-2 border-t border-slate-200 pt-2">
+                <span className="text-sm font-bold text-slate-600">How do the students learn?</span>
+                {MODES.map((m) => {
+                  const on = m.id === s.teach_mode
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={savingMode}
+                      title={m.about}
+                      onClick={() => !on && void changeMode(s, m)}
+                      className={`rounded-xl px-3 py-2 text-sm font-extrabold ring-2 disabled:opacity-60 ${on ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-slate-600 ring-slate-200 hover:ring-sky-400'}`}
+                    >
+                      {m.label}
+                      {on && ' ✓'}
+                    </button>
+                  )
+                })}
+              </div>
+              {modeNote?.id === s.id && (
+                <div className="w-full" role="status">
+                  <Message kind={modeNote.ok ? 'good' : 'error'} onClose={() => setModeNote(null)}>
+                    {modeNote.text}
+                  </Message>
+                </div>
+              )}
             </div>
           ))}
           {!schools.length && <p className="text-sm font-semibold text-slate-500">No schools yet. Make the first one above.</p>}

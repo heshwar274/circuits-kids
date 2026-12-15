@@ -16,7 +16,7 @@ _Saved on 11 December 2026. Pick up from here._
 
 ## 📽️ LIVE 15 December 2026: "Teach by teacher" or "Own teach"
 
-- **Owner chooses per school** (`/admin`, when making a school, or later 🔀 Teaching). **Own teach** = as before. Existing schools stay on Own teach.
+- **Owner chooses per school** (`/admin`, when making a school, or later with the two buttons in the school's row). **Own teach** = as before. Existing schools stay on Own teach.
 - **Teach by teacher:** `/teacher` shows 📽️ Teaching sessions: 59 sessions cover all 120 lessons and missions. 📝 Prepare (notes) → ▶ Teach (full screen, voice) → ✅ Taught opens them for that class. 🔓 Just open skips the teaching. New classes start with nothing open.
 - **Every session:** opening question, animated lesson, related ideas, high-end example, questions with answers. Chapter 3 also has live coding, find the mistake and homework. Chapters 4 to 8 show the mission's program as real code.
 - Texts: `src/teach/coding.ts` (Chapter 3) and `src/teach/others.ts`. Check: `npm run test:teach`, `npm run test:schools`.
