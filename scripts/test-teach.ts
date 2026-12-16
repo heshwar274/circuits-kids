@@ -6,8 +6,15 @@ import type { Runner } from '../src/arduino/run'
 import { BOARDS } from '../src/board'
 import { CHAPTERS, PATH } from '../src/path'
 import { BADGES, chapterItems, hasBadge } from '../src/badges'
+import { finishedMission } from '../src/finished'
+import { GUIDES } from '../src/guides'
+import { LIBRARIES } from '../src/libraries'
+import { nextHelp } from '../src/nextWire'
+import { simulate } from '../src/sim'
+import { DEFAULT_ROOM, buildCircuit } from '../src/store'
 import { barMagnet, clipsLifted, fieldAt, fieldLines } from '../src/magnets'
 import type { World } from '../src/program'
+import { BOOKS } from '../src/schoolBooks'
 import { SESSIONS, canRun, demoCode, pagesOf } from '../src/teach'
 
 let failures = 0
@@ -45,6 +52,16 @@ function run(code: string, board: 'arduino' | 'esp32', ms: number, opts: { analo
   }
   return { error: r.error, r, seen }
 }
+
+// ---------- My school book: two missions per chapter, and every ready one exists ----------
+for (const b of BOOKS)
+  b.chapters.forEach((c, i) => {
+    const where = `Class ${b.grade} chapter ${c.no}`
+    check(c.no === i + 1, `${where}: chapter numbers must go 1, 2, 3…`)
+    for (const x of c.items) if ('id' in x) check(PATH.some((p) => p.id === x.id), `${where}: "${x.id}" is not in path.ts`)
+    const missions = c.items.filter((x) => 'soon' in x || PATH.find((p) => p.id === x.id)?.kind === 'mission')
+    check(missions.length === 2, `${where}: needs 2 missions (found ${missions.length})`)
+  })
 
 // ---------- every step is in exactly one session, in its own chapter ----------
 const all = SESSIONS.flatMap((s) => s.steps)
@@ -130,5 +147,18 @@ console.log(`${SESSIONS.length} sessions (${coding.length} for coding), ${progra
 console.log(`Shown only, not run (they need a phone): ${shown.join('; ') || 'none'}`)
 const minutes = coding.map((s) => `${s.no}. ${s.title}: ${pagesOf(s).reduce((n, p) => n + p.minutes, 0)} min`)
 console.log(minutes.join('\n'))
+// ✨ the teacher's finished demos: every mission has its circuit (wired like the plan) and its code
+for (const p of PATH) {
+  if (p.kind !== 'mission') continue
+  const done = finishedMission(p.mission)
+  check(!!done, `${p.id}: no finished circuit (run npm run make:finished)`)
+  if (!done) continue
+  const { parts, wires } = buildCircuit(done.circuit)
+  const sim = simulate(parts, wires, true, { light: 0.8, room: DEFAULT_ROOM }, new Map())
+  check(!!GUIDES[p.id]?.some((g) => nextHelp(g, parts, wires, sim.nodeOf, true).kind === 'done'), `${p.id}: the finished circuit does not match its plan`)
+  if (parts.some((q) => q.type === 'arduino' || q.type === 'esp32')) check(!!done.program || !!done.code, `${p.id}: no finished code`)
+  if (done.code) check(compile(done.code, LIBRARIES.map((l) => l.id)).ok, `${p.id}: the finished code has a mistake`)
+}
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

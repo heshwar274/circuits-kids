@@ -5,8 +5,8 @@
 
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null } // visible: the steps the teacher opened, null = all
-export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[] } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
+export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string } // grade: the class they study in, '' = not asked yet
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
 
@@ -53,6 +53,7 @@ export const Cloud = {
   setEmail: (change: Partial<Account>) => call<{ account: Account }>('POST', 'account/email', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),
   setClass: (code: string) => call<{ account: Account }>('POST', 'account/class', { code }),
+  setGrade: (grade: string) => call<{ account: Account }>('POST', 'account/grade', { grade }),
   findClass: (code: string) => call<{ class: ClassInfo }>('GET', `class?code=${encodeURIComponent(code)}`),
   forgot: (username: string) => call<{ mail: boolean }>('POST', 'forgot', { username }),
   reset: (username: string, code: string, password: string) => call<Session>('POST', 'reset', { username, code, password }),
@@ -123,7 +124,7 @@ export type Student = {
   teacher?: string
 }
 export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
-export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number> } // taught: teaching sessions given, and when
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[] } // taught: teaching sessions given, and when
 export type StepCount = { code: string; id: string; n: number } // n students of this class finished this step
 export type TeachMode = 'own' | 'teacher' // own = students learn by themselves; teacher = teach a session, then open it
 export type StaffTeacher = {
@@ -174,6 +175,8 @@ export const TeacherApi = {
   addClass: (name: string) => call<{ code: string }>('POST', 'teacher/class', { name }),
   setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
   setVisible: (code: string, visible: string[] | null) => call<{ ok: true }>('POST', 'teacher/class-visible', { code, visible }),
+  setBooks: (code: string, books: number[], steps: string[]) => call<{ ok: true }>('POST', 'teacher/class-books', { code, books, steps }),
+  setGrade: (id: string, grade: string) => call<{ ok: true }>('POST', 'teacher/student-grade', { id, grade }),
   // open a session's lessons and missions for a class (taught = it was taught just now)
   session: (code: string, session: string, steps: string[], taught: boolean) => call<{ ok: true }>('POST', 'teacher/session', { code, session, steps, taught }),
   student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'teacher/student', { id }),

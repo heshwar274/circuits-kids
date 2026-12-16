@@ -4,9 +4,11 @@ import { BOARDS, boardTerminals } from './board'
 import { EMPTY_PROGRAM } from './program'
 import type { Program } from './program'
 import type { Circuit } from './missions'
+import type { Finished } from './finished'
 
 import { EMPTY_SKETCH } from './arduino/empty'
 import { savedCode } from './progress'
+import { LIBRARIES } from './libraries'
 import { DEFAULT_SENSOR_ROOM, NEW_SENSORS, SENSOR_INFO } from './sensors'
 import type { NewSensor, SensorRoom } from './sensors'
 export { EMPTY_SKETCH }
@@ -313,6 +315,12 @@ type CircuitState = {
   setRunning: (running: boolean) => void
 
   startStep: (index: number) => void
+  // a teacher shows a mission to the class: nothing of it is saved (auth.ts looks at `demo`)
+  demo: null | 'build' | 'finished'
+  demoRound: number // a new number for every start of a demo
+  ownLibraries: string[] // the player's own libraries, put back after the demo
+  startDemo: (index: number, finished?: Finished) => void // with `finished`: parts, wires and code are already in place
+  endDemo: () => void
   completeStep: (id: string) => void
   latchMission: () => void
   setLight: (light: number) => void
@@ -342,7 +350,7 @@ function freshFlags(state: { step: number; flags: string[] }): string[] {
 }
 
 // a mission's ready-made circuit as parts and wires (not in the history, so 🧹 Clear leaves it alone)
-function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wire[]; nextId: number } {
+export function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wire[]; nextId: number } {
   if (!c) return { parts: [], wires: [], nextId: 1 }
   const ids = new Map(c.parts.map((p, i) => [p.key, i + 1]))
   const parts: Part[] = c.parts.map(({ key, ...p }) => ({ ...p, id: ids.get(key)! }))
@@ -354,7 +362,7 @@ function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wire[]; n
   return { parts, wires, nextId: parts.length + wires.length + 1 }
 }
 
-export const useCircuit = create<CircuitState>((set) => ({
+export const useCircuit = create<CircuitState>((set, get) => ({
   parts: [],
   wires: [],
   history: [],
@@ -534,6 +542,32 @@ export const useCircuit = create<CircuitState>((set) => ({
           }
     ),
 
+  demo: null,
+  demoRound: 0,
+  ownLibraries: [],
+  startDemo: (index, finished) => {
+    // (say that it is a demo first, so nothing that follows is saved)
+    set((state) => ({ demo: finished ? 'finished' : 'build', ownLibraries: state.demo ? state.ownLibraries : state.libraries }))
+    get().startStep(index)
+    const m = PATH[index]?.kind === 'mission' ? PATH[index].mission : null
+    set((state) => ({
+      demoRound: state.demoRound + 1,
+      code: finished?.code ?? m?.code ?? EMPTY_SKETCH, // never the player's saved code
+      ...(finished && {
+        ...buildCircuit(finished.circuit),
+        ...(finished.program && { program: finished.program }),
+        completePopup: 'closed' as const, // no party while the teacher explains
+      }),
+      libraries: finished ? LIBRARIES.filter((l) => !l.builtIn).map((l) => l.id) : state.ownLibraries,
+    }))
+  },
+  endDemo: () =>
+    set((state) =>
+      state.demo
+        ? { demo: null, libraries: state.ownLibraries, screen: 'menu', step: -1, showLesson: false, missionLatched: false, running: false, selected: null, code: EMPTY_SKETCH, program: EMPTY_PROGRAM, parts: [], wires: [], history: [] }
+        : {},
+    ),
+
   completeStep: (id) =>
     set((state) => (state.completed.includes(id) ? {} : { completed: [...state.completed, id] })),
 
@@ -543,7 +577,7 @@ export const useCircuit = create<CircuitState>((set) => ({
       const id = PATH[state.step]?.id
       return {
         missionLatched: true,
-        completed: !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
+        completed: state.demo || !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
       }
     }),
 
@@ -587,7 +621,7 @@ export const useCircuit = create<CircuitState>((set) => ({
       return {
         showLesson: true,
         running: false,
-        completed: !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
+        completed: state.demo || !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
       }
     }),
 }))

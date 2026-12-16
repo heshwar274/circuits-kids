@@ -8,7 +8,7 @@ export type SignUpDetails = {
   email: string
   age: number
   consent: boolean
-  grade: string // school class, '' = skipped
+  grade: string // the class they study in
   experience: '' | 'never' | 'little' | 'yes' // done circuits before?
   language: string // the player's language (also for emails)
   country: string
@@ -58,6 +58,9 @@ export function emailProblem(email: string): string | null {
 }
 export function ageProblem(age: number): string | null {
   return AGES.includes(age) ? null : 'Pick how old you are.'
+}
+export function gradeProblem(grade: string): string | null {
+  return GRADES.includes(grade) ? null : 'Pick the class you study in.'
 }
 export function consentProblem(consent: boolean): string | null {
   return consent ? null : 'Ask a grown-up to read and tick the box that says they agree.'

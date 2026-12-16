@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { emailProblem, passwordProblem, useAuth } from '../auth'
 import { Cloud } from '../cloud'
+import ClassPicker from './ClassPicker'
 
 // ======================================================================
 // ⚙️ My account: weekly email, change password, delete the account.
@@ -229,7 +230,10 @@ export default function MyAccount({ onClose }: { onClose: () => void }) {
         <Section title="📧 Weekly email for a grown-up">
           <EmailSection />
         </Section>
-        <Section title="🏫 My class">
+        <Section title="🎒 The class I study in">
+          <ClassPicker />
+        </Section>
+        <Section title="🏫 My teacher's class">
           <ClassSection />
         </Section>
         <Section title="🔑 Change password">

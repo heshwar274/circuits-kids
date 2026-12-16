@@ -1,19 +1,80 @@
+import { useEffect } from 'react'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
+import { useAuth } from '../auth'
+import ClassPicker from './ClassPicker'
 import { PATH } from '../path'
-import { BOOK_CHAPTERS } from '../schoolBooks'
+import { BOOKS, bookGradeOf } from '../schoolBooks'
+import type { BookItem } from '../schoolBooks'
 import { isOpen, useOpenSteps } from '../openSteps'
+
+// where the student is in the book, so leaving a mission comes back to the same chapter
+export type BookPlace = { grade: number; no?: number }
 
 type SchoolBookProps = {
   completed: string[]
+  place: BookPlace | null // null = just opened: start at the student's own class
+  onPlace: (place: BookPlace) => void
   onPick: (index: number) => void
   onHome: () => void
 }
 
-// 📖 My school book: the missions and lessons that belong to a chapter of the school book
-export default function SchoolBook({ completed, onPick, onHome }: SchoolBookProps) {
+const chapterId = (no: number) => `book-chapter-${no}`
+
+// 📖 My school book: the missions and lessons that belong to each chapter of the school book
+export default function SchoolBook({ completed, place, onPlace, onPick, onHome }: SchoolBookProps) {
   const open = useOpenSteps() // a class opens only what its teacher opened
   const dark = useScreenTheme((s) => s.dark)
+  // a student sees only the book of their own class, and the books their teacher opened. Guests can look at all of them.
+  const guest = useAuth((s) => s.status === 'guest')
+  const account = useAuth((s) => s.account)
+  const myClass = account?.grade
+  const mine = bookGradeOf(myClass)
+  const books = BOOKS.filter((b) => guest || (myClass && (b.grade === mine || account?.class?.books?.includes(b.grade))))
+  const book = books.find((b) => b.grade === place?.grade) ?? books.find((b) => b.grade === mine) ?? books[0]
+
+  // back from a mission: show its chapter again (only when the page opens)
+  useEffect(() => {
+    if (place?.no) document.getElementById(chapterId(place.no))?.scrollIntoView({ block: 'start' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const row = (item: BookItem, no: number) => {
+    if ('soon' in item)
+      return (
+        <div key={item.soon} className="rounded-3xl border-4 border-dashed border-slate-300 bg-white/60 p-4">
+          <span className="block text-sm font-extrabold uppercase text-slate-500">🛠️ Coming soon</span>
+          <span className="block text-lg font-extrabold text-slate-600">{item.soon}</span>
+          <span className="block text-base font-bold text-slate-500">{item.why}</span>
+        </div>
+      )
+    const index = PATH.findIndex((p) => p.id === item.id)
+    if (index === -1) return null
+    const step = PATH[index]
+    const isLesson = step.kind === 'lesson'
+    const canOpen = isOpen(open, item.id)
+    return (
+      <button
+        key={item.id}
+        disabled={!canOpen}
+        onClick={() => {
+          if (book) onPlace({ grade: book.grade, no })
+          onPick(index)
+        }}
+        className={`flex items-center gap-4 rounded-3xl border-4 border-white p-4 text-left shadow-lg ${
+          canOpen ? `transition hover:-translate-y-1 active:scale-95 ${isLesson ? 'bg-indigo-200 hover:bg-indigo-100' : 'bg-lime-200 hover:bg-lime-100'}` : 'bg-slate-200'
+        }`}
+      >
+        <span className="flex-1">
+          <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : '🔧 Mission'}</span>
+          <span className="block text-lg font-extrabold text-slate-800">{step.title}</span>
+          <span className="block text-base font-bold text-slate-600">{canOpen ? item.why : 'Your teacher has not opened this yet.'}</span>
+        </span>
+        <span className="text-3xl">{!canOpen ? '🔒' : completed.includes(item.id) ? '⭐' : '▶️'}</span>
+      </button>
+    )
+  }
+
   return (
     <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
       <div className="mx-auto flex max-w-4xl flex-col items-center">
@@ -23,43 +84,45 @@ export default function SchoolBook({ completed, onPick, onHome }: SchoolBookProp
           </button>
           <ThemeButton />
         </div>
-        <h1 className="text-center text-4xl font-extrabold text-sky-700">📖 My school book</h1>
+        <h1 className="mt-2 text-center text-4xl font-extrabold text-sky-700">📖 My school book</h1>
 
-        {BOOK_CHAPTERS.map((c) => (
-          <section key={`${c.board}-${c.grade}-${c.no}`} className="mt-8 w-full">
-            <p className="font-extrabold text-slate-500">
-              {c.board} · Class {c.grade} · {c.book}
-            </p>
-            <h2 className="mt-1 text-2xl font-extrabold text-sky-800">
+        {!guest && !myClass && (
+          <div className="mt-6 w-full max-w-sm rounded-3xl bg-white p-5 shadow-lg">
+            <p className="mb-3 text-center text-xl font-extrabold text-sky-800">🎒 Which class do you study in?</p>
+            <ClassPicker />
+          </div>
+        )}
+        {myClass && !mine && (
+          <p className="mt-5 text-center text-lg font-bold text-slate-600">We have school books for Class 6 to Class 10 now. The book for your class is not here yet.</p>
+        )}
+
+        {books.length > 1 && (
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {books.map((b) => (
+            <button
+              key={b.grade}
+              aria-pressed={b === book}
+              onClick={() => onPlace({ grade: b.grade })}
+              className={`rounded-full px-4 py-2 text-lg font-extrabold shadow transition active:scale-95 ${b === book ? 'bg-sky-500 text-white' : 'bg-white text-sky-700 hover:bg-sky-50'}`}
+            >
+              Class {b.grade}
+              {b.grade === mine && ' 🎒'}
+            </button>
+          ))}
+        </div>
+        )}
+
+        {book && (
+          <p className="mb-2 mt-5 w-full font-extrabold text-slate-500">
+            {book.board} · Class {book.grade} Science · {book.book}
+          </p>
+        )}
+        {book?.chapters.map((c) => (
+          <section key={`${book.grade}-${c.no}`} id={chapterId(c.no)} className="mb-8 w-full scroll-mt-4">
+            <h2 className="text-2xl font-extrabold text-sky-800">
               {c.emoji} Chapter {c.no}: {c.title}
             </h2>
-            <p className="mt-2 text-base font-bold text-slate-600">{c.about}</p>
-            <div className="mt-4 grid grid-cols-1 gap-4">
-              {c.items.map(({ id, why }) => {
-                const index = PATH.findIndex((p) => p.id === id)
-                if (index === -1) return null
-                const item = PATH[index]
-                const isLesson = item.kind === 'lesson'
-                const canOpen = isOpen(open, id)
-                return (
-                  <button
-                    key={id}
-                    disabled={!canOpen}
-                    onClick={() => onPick(index)}
-                    className={`flex items-center gap-4 rounded-3xl border-4 border-white p-5 text-left shadow-lg ${
-                      canOpen ? `transition hover:-translate-y-1 active:scale-95 ${isLesson ? 'bg-indigo-200 hover:bg-indigo-100' : 'bg-lime-200 hover:bg-lime-100'}` : 'bg-slate-200'
-                    }`}
-                  >
-                    <span className="flex-1">
-                      <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : '🔧 Mission'}</span>
-                      <span className="block text-xl font-extrabold text-slate-800">{item.title}</span>
-                      <span className="block text-base font-bold text-slate-600">{canOpen ? why : 'Your teacher has not opened this yet.'}</span>
-                    </span>
-                    <span className="text-3xl">{!canOpen ? '🔒' : completed.includes(id) ? '⭐' : '▶️'}</span>
-                  </button>
-                )
-              })}
-            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{c.items.map((item) => row(item, c.no))}</div>
           </section>
         ))}
       </div>

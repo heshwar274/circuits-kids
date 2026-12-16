@@ -100,6 +100,7 @@ const SCHEMA = [
   )`,
   // visible: the missions and lessons its students see, a JSON list of step ids; NULL = all of them
   // taught: which teaching sessions the teacher has given, and when: JSON { session id: time }
+  // books: school books opened besides the student's own class, a JSON list of classes like [8]
   // a class: students type its code at sign-up (or later in My account)
   `CREATE TABLE IF NOT EXISTS classes (
     code TEXT PRIMARY KEY,
@@ -108,7 +109,8 @@ const SCHEMA = [
     active INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
     visible TEXT,
-    taught TEXT
+    taught TEXT,
+    books TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS teacher_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -132,6 +134,7 @@ const LATER_COLUMNS = [
   'ALTER TABLE classes ADD COLUMN visible TEXT',
   "ALTER TABLE schools ADD COLUMN teach_mode TEXT NOT NULL DEFAULT 'own'",
   'ALTER TABLE classes ADD COLUMN taught TEXT',
+  'ALTER TABLE classes ADD COLUMN books TEXT',
 ]
 
 let ready: Promise<void> | null = null
@@ -151,6 +154,12 @@ export function ensureSchema(db: D1Database): Promise<void> {
 // ---------- counting tries (simple rate limit) ----------
 
 // true = still allowed; counts this try
+// is this key used up? (looks only, counts nothing)
+export async function triesUsedUp(db: D1Database, key: string, max: number, windowMs: number): Promise<boolean> {
+  const row = await db.prepare('SELECT count, window_start FROM attempts WHERE key = ?').bind(key).first<{ count: number; window_start: number }>()
+  return !!row && Date.now() - row.window_start <= windowMs && row.count >= max
+}
+
 export async function allowTry(db: D1Database, key: string, max: number, windowMs: number): Promise<boolean> {
   const now = Date.now()
   const row = await db.prepare('SELECT count, window_start FROM attempts WHERE key = ?').bind(key).first<{ count: number; window_start: number }>()

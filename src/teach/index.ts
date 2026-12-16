@@ -63,6 +63,7 @@ export type Page =
   | { kind: 'lesson'; title: string; minutes: number; beats: string[]; item: PathItem & { kind: 'lesson' } }
   | { kind: 'ideas'; title: string; minutes: number; beats: string[] }
   | { kind: 'experiment'; title: string; minutes: number; beats: string[]; experiment: Experiment }
+  | { kind: 'mission'; title: string; minutes: number; beats: string[]; item: PathItem & { kind: 'mission' } }
   | { kind: 'code'; title: string; minutes: number; beats: string[]; demo: Demo }
   | { kind: 'bug'; title: string; minutes: number; beats: string[] }
   | { kind: 'high'; title: string; minutes: number; beats: string[] }
@@ -79,6 +80,8 @@ export function pagesOf(s: Session): Page[] {
     pages.push({ kind: 'experiment', title, minutes: 10, beats: [`You need: ${need.join(', ')}. ${safe}`, ...steps, see], experiment: s.experiment })
   }
   for (const demo of s.demos) pages.push({ kind: 'code', title: demo.title, minutes: 8, beats: demo.lines.map(([, say]) => say), demo })
+  for (const item of s.items)
+    if (item.kind === 'mission') pages.push({ kind: 'mission', title: `Mission: ${item.title}`, minutes: 5, beats: [], item })
   if (s.bug) pages.push({ kind: 'bug', title: 'Find the mistake', minutes: 4, beats: [s.bug.ask, s.bug.why] })
   pages.push({ kind: 'high', title: s.high.title, minutes: 4, beats: [s.high.text] })
   pages.push({ kind: 'asks', title: 'Questions for the class', minutes: 5, beats: s.asks.flatMap((a) => [a.q, a.a]) })

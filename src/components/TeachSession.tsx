@@ -6,6 +6,8 @@ import type { Session } from '../teach'
 import Lesson from './Lesson'
 import LiveCode from './LiveCode'
 import Mascot from './Mascot'
+import MissionDemo from './MissionDemo'
+import type { DemoMode } from './MissionDemo'
 
 // ======================================================================
 // ▶ Teaching one session, full screen for the projector.
@@ -28,6 +30,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(() => !canSpeak || localStorage.getItem('lesson-muted') === '1')
   const [lesson, setLesson] = useState(false) // the animated lesson is open on top
+  const [demo, setDemo] = useState<DemoMode | null>(null) // the page's mission is open on top
   const [spoken, setSpoken] = useState(-1) // the sentence being read aloud
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -79,7 +82,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
 
   // keyboard and presenter remotes (they send Page Up / Page Down)
   useEffect(() => {
-    if (lesson) return
+    if (lesson || demo) return
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest('textarea, input')) return
       if (e.key === 'ArrowRight' || e.key === 'PageDown') next()
@@ -89,7 +92,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lesson, next, back])
+  }, [lesson, demo, next, back])
 
   // the text, with the sentence being read in yellow
   const say = (t: string, current: boolean, offset = 0) =>
@@ -134,6 +137,29 @@ export default function TeachSession({ session, className, taught, onTaught, onC
             <p className="text-lg font-bold text-slate-600">Pause it whenever you want to explain more.</p>
           </div>
         )
+      case 'mission': {
+        const way = 'flex flex-col items-center gap-1 rounded-3xl px-8 py-6 text-2xl font-extrabold shadow-lg transition active:scale-95'
+        return (
+          <div className="mx-auto max-w-4xl space-y-5 text-center">
+            <ol className={`${box} list-decimal pl-12 text-left`}>
+              {page.item.mission.steps.map((s) => (
+                <li key={s.label}>{s.label}</li>
+              ))}
+            </ol>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <button onClick={() => setDemo('build')} className={`${way} bg-white text-sky-800 ring-4 ring-sky-400 hover:bg-sky-50`}>
+                🔨 Build it live
+                <span className="text-lg font-bold">Start like the students and do every step together</span>
+              </button>
+              <button onClick={() => setDemo('finished')} className={`${way} bg-green-700 text-white hover:bg-green-600`}>
+                ✨ Show it finished
+                <span className="text-lg font-bold">Everything is in place: press Start and explain</span>
+              </button>
+            </div>
+            <p className="text-lg font-bold text-slate-600">Only a demo: the students do the mission themselves afterwards. Short of time? Press Next.</p>
+          </div>
+        )
+      }
       case 'ideas':
         return (
           <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-2">
@@ -313,6 +339,8 @@ export default function TeachSession({ session, className, taught, onTaught, onC
           Next →
         </button>
       </footer>
+
+      {demo && page.kind === 'mission' && <MissionDemo id={page.item.id} mode={demo} exitLabel="← Back to the session" onClose={() => setDemo(null)} />}
 
       {lesson && page.kind === 'lesson' && (
         <Lesson

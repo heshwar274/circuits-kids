@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Answer, Approved, ManageApi, StaffClass, StaffTeacher, Student } from '../cloud'
-import { ageLabel } from '../rules'
+import { GRADES, ageLabel } from '../rules'
 import { DAY, askSeats, gmailLink, mailtoLink, teacherWelcome, when } from '../staffText'
 import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
@@ -178,6 +178,7 @@ export function StudentsTable({
   now,
   showTeacher,
   onOpen,
+  onGrade,
   onRemove,
 }: {
   students: Student[]
@@ -185,6 +186,7 @@ export function StudentsTable({
   now: number
   showTeacher?: boolean
   onOpen?: (s: Student) => void // show what this student finished
+  onGrade?: (s: Student, grade: string) => void // change the class this student studies in
   onRemove?: (s: Student) => void
 }) {
   const [cls, setCls] = useState('')
@@ -218,7 +220,7 @@ export function StudentsTable({
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500">
             <tr>
-              {['Student', 'Class', ...(showTeacher ? ['Teacher'] : []), 'Age', 'Progress', 'This week', 'Last played', ''].map((h) => (
+              {['Student', 'Class', ...(showTeacher ? ['Teacher'] : []), 'Studies in', 'Age', 'Progress', 'This week', 'Last played', ''].map((h) => (
                 <th key={h} className="whitespace-nowrap px-2 py-2">
                   {h}
                 </th>
@@ -243,6 +245,25 @@ export function StudentsTable({
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">{className(s.class_code)}</td>
                   {showTeacher && <td className="whitespace-nowrap px-2 py-2">{s.teacher}</td>}
+                  <td className="whitespace-nowrap px-2 py-2">
+                    {onGrade ? (
+                      <select
+                        aria-label={`The class ${s.username} studies in`}
+                        value={s.grade ?? ''}
+                        onChange={(e) => onGrade(s, e.target.value)}
+                        className="rounded-lg bg-white px-2 py-1 font-semibold ring-1 ring-slate-200"
+                      >
+                        <option value="" disabled>
+                          not picked
+                        </option>
+                        {GRADES.map((g) => (
+                          <option key={g}>{g}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      (s.grade ?? '—')
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-2 py-2">{ageLabel(s.age)}</td>
                   <td className="min-w-36 px-2 py-2">
                     <div className="flex items-center gap-2">
@@ -269,7 +290,7 @@ export function StudentsTable({
             })}
             {!shown.length && (
               <tr>
-                <td colSpan={8} className="px-2 py-6 text-center font-semibold text-slate-400">
+                <td colSpan={9} className="px-2 py-6 text-center font-semibold text-slate-400">
                   No students yet. Give the class code to your students: they type it when they make their account (or later in ⚙️ My account).
                 </td>
               </tr>

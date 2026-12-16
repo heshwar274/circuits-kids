@@ -4,6 +4,7 @@ import { TeacherApi } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
+import { ClassBooks } from './ClassBooks'
 import { ClassLessons } from './ClassLessons'
 import { StudentProgress } from './StudentProgress'
 import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
@@ -14,6 +15,7 @@ import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell
 
 // the teaching sessions are a big file: loaded only for schools with "Teach by teacher"
 const Sessions = lazy(() => import('./Sessions'))
+const MissionPicker = lazy(() => import('./MissionPicker'))
 
 function RequestForm({ onBack }: { onBack: () => void }) {
   const [f, setF] = useState({ name: '', email: '', schoolCode: '', phone: '', message: '' })
@@ -68,7 +70,9 @@ export default function TeacherPage() {
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false) // choosing a mission to show
   const [lessonsFor, setLessonsFor] = useState<StaffClass | null>(null)
+  const [booksFor, setBooksFor] = useState<StaffClass | null>(null)
   const [student, setStudent] = useState<Student | null>(null)
 
   const load = async () => {
@@ -206,6 +210,9 @@ export default function TeacherPage() {
                 <button onClick={() => setLessonsFor(c)} className={btnSoft} title="Choose the missions and lessons this class sees">
                   👁️ Lessons: {openSteps(c.visible)?.size ?? PATH.length} / {PATH.length}
                 </button>
+                <button onClick={() => setBooksFor(c)} className={btnSoft} title="Students see the school book of their own class. Open other books here">
+                  📖 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}
+                </button>
                 <button
                   onClick={async () => {
                     const res = await TeacherApi.setClassOn(c.code, !c.active)
@@ -223,6 +230,24 @@ export default function TeacherPage() {
           ))}
         </div>
       </Card>
+
+      <Card
+        title="🧪 Show a mission to the class"
+        right={
+          <button onClick={() => setPicking(true)} className={btnMain}>
+            🔧 Show a mission
+          </button>
+        }
+      >
+        <p className="text-sm font-semibold text-slate-500">
+          Open any mission on the projector while you teach: build it live with the class, or show it finished. Nothing is saved, and it does not open the mission for the students.
+        </p>
+      </Card>
+      {picking && (
+        <Suspense fallback={null}>
+          <MissionPicker onClose={() => setPicking(false)} />
+        </Suspense>
+      )}
 
       {teachFirst && (
         <Suspense fallback={<Card title="📽️ Teaching sessions">Loading…</Card>}>
@@ -245,6 +270,12 @@ export default function TeacherPage() {
         classes={classes}
         now={now}
         onOpen={setStudent}
+        onGrade={async (s, grade) => {
+          const res = await TeacherApi.setGrade(s.id, grade)
+          if (!res.ok) return setError(res.error)
+          setNote(`Saved: ${s.username} studies in ${grade}.`)
+          void load()
+        }}
         onRemove={async (s) => {
           if (!confirm(`Take ${s.username} out of your class? Their account and stars stay. Outside a class they see every lesson again.`)) return
           const res = await TeacherApi.removeStudent(s.id)
@@ -260,6 +291,19 @@ export default function TeacherPage() {
             const res = await TeacherApi.setVisible(lessonsFor.code, visible)
             if (!res.ok) return res.error
             setNote(`Saved: the lessons for ${lessonsFor.name} are changed.`)
+            void load()
+            return null
+          }}
+        />
+      )}
+      {booksFor && (
+        <ClassBooks
+          cls={booksFor}
+          onClose={() => setBooksFor(null)}
+          save={async (books, steps) => {
+            const res = await TeacherApi.setBooks(booksFor.code, books, steps)
+            if (!res.ok) return res.error
+            setNote(`Saved: the school books for ${booksFor.name} are changed.`)
             void load()
             return null
           }}

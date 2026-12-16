@@ -4,7 +4,7 @@
 // to the website files. Once a week (see "crons" in wrangler.jsonc) it sends the progress emails.
 // ======================================================================
 
-import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, ageGroupOf, ageProblem, consentProblem, emailProblem, passwordProblem, usernameProblem } from '../src/rules'
+import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, ageGroupOf, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, usernameProblem } from '../src/rules'
 import type { Progress, SignUpDetails } from '../src/rules'
 import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
@@ -12,7 +12,7 @@ import type { Env } from './env'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
-import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFull, findClass, hasRoom, serveLogo, tidyCode } from './teachers'
+import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFromCode, classFull, findClass, hasRoom, serveLogo } from './teachers'
 import type { ClassInfo } from './teachers'
 
 const COOKIE = 'ck_session'
@@ -25,13 +25,14 @@ type PlayerRow = {
   password: string
   weekly_email: number
   class_code: string | null
+  grade: string | null
 }
 
 const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
-// what ⚙️ My account shows: the grown-up's email, the weekly email choice, and the class (if any)
-async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email' | 'class_code'>) {
+// what ⚙️ My account shows: the grown-up's email, the weekly email choice, the teacher's class (if any) and the class they study in
+async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email' | 'class_code' | 'grade'>) {
   const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code, true) : null
-  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls }
+  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '' }
 }
 
 async function newSession(env: Env, playerId: string): Promise<string> {
@@ -134,19 +135,21 @@ async function register(req: Request, env: Env): Promise<Response> {
   const problem =
     usernameProblem(username) ??
     passwordProblem(password) ??
-    (moved ? (email ? emailProblem(email) : null) : (emailProblem(email) ?? ageProblem(age) ?? consentProblem(consent)))
+    (moved ? (email ? emailProblem(email) : null) : (emailProblem(email) ?? ageProblem(age) ?? gradeProblem(str(d.grade, 20)) ?? consentProblem(consent)))
   if (problem) throw new Problem(problem)
   if (password.length > 200) throw new Problem('That password is too long.')
-  if (!(await allowTry(env.DB, `signup:${ip(req)}`, 30, 60 * 60 * 1000)) && !moved)
-    throw new Problem('Lots of new accounts were made from here just now. Please wait an hour and try again.', 429)
-
   const taken = await env.DB.prepare('SELECT 1 FROM players WHERE username_key = ?').bind(username.toLowerCase()).first()
   if (taken) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
 
   // optional class code from a teacher: fills in the school and teacher
   const typedCode = str(d.classCode, 12)
-  const cls = typedCode ? await findClass(env, tidyCode(typedCode)) : null
+  const cls = typedCode ? await classFromCode(req, env, typedCode) : null
   if (typedCode && !cls) throw new Problem("That class code doesn't work. Check it with your teacher, or leave it empty.", 400, 'no-class')
+
+  // slow down fake accounts: 30 an hour from one internet connection. Students with a class code are counted
+  // per class instead, so a whole school on one Wi-Fi can sign up together.
+  const allowed = cls ? await allowTry(env.DB, `signup-class:${cls.code}`, 300, 60 * 60 * 1000) : await allowTry(env.DB, `signup:${ip(req)}`, 30, 60 * 60 * 1000)
+  if (!allowed && !moved) throw new Problem('Lots of new accounts were made from here just now. Please wait an hour and try again.', 429)
 
   const id = randomId()
   const now = Date.now()
@@ -189,7 +192,7 @@ async function register(req: Request, env: Env): Promise<Response> {
   const progress = b.progress ? await saveProgress(env, id, cleanProgress(b.progress), b.titles ?? {}, Number(b.total) || 0, 0) : emptyProgress()
   const token = await newSession(env, id)
   const player = { id, username, avatar: AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0] }
-  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent), class: cls } }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
+  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent), class: cls, grade: oneOf(d.grade, GRADES) || '' } }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -250,7 +253,19 @@ async function setEmail(req: Request, env: Env): Promise<Response> {
   }
   const weekly = b.weeklyEmail === undefined ? !!p.weekly_email : b.weeklyEmail === true
   await env.DB.prepare('UPDATE players SET email = ?, weekly_email = ? WHERE id = ?').bind(email || null, weekly && email ? 1 : 0, p.id).run()
-  return json({ account: await accountInfo(env, { email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code }) })
+  return json({ account: await accountInfo(env, { email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code, grade: p.grade }) })
+}
+
+// the class they study in ("Class 7"): My school book opens there
+async function setGrade(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const grade = str((await readBody<{ grade: string }>(req)).grade, 20)
+  const problem = gradeProblem(grade)
+  if (problem) throw new Problem(problem)
+  // in a teacher's class the teacher changes it (or a student could open any book)
+  if (p.class_code && p.grade) throw new Problem('Ask your teacher to change the class you study in.', 403, 'in-class')
+  await env.DB.prepare('UPDATE players SET grade = ? WHERE id = ?').bind(grade, p.id).run()
+  return json({ account: await accountInfo(env, { ...p, grade }) })
 }
 
 // join a class with a code from the teacher. Only the teacher or the school can take a student out again
@@ -260,8 +275,7 @@ async function setClass(req: Request, env: Env): Promise<Response> {
   const typed = str((await readBody<{ code: string }>(req)).code, 12)
   if (p.class_code) throw new Problem('You are already in a class. Ask your teacher to take you out of it first.', 409, 'in-class')
   if (!typed) throw new Problem('Type the class code from your teacher.')
-  if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
-  const cls = await findClass(env, tidyCode(typed))
+  const cls = await classFromCode(req, env, typed)
   if (!cls) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
   const joined = await env.DB.prepare(`UPDATE players SET class_code = ?1, school = ?2, trainer = ?3 WHERE id = ?4 AND class_code IS NULL AND ${hasRoom('?1')}`)
     .bind(cls.code, cls.school, cls.teacher, p.id)
@@ -411,6 +425,7 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/email': setEmail,
   'POST /api/account/delete': deleteAccount,
   'POST /api/account/class': setClass,
+  'POST /api/account/grade': setGrade,
   'POST /api/forgot': forgot,
   'POST /api/reset': resetWithCode,
   'GET /api/unsubscribe': unsubscribe,

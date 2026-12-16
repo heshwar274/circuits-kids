@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGUAGES, ageProblem, consentProblem, emailProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
+import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGUAGES, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
 import type { SignUpDetails } from '../auth'
 import { Cloud } from '../cloud'
 import type { ClassInfo } from '../cloud'
@@ -141,12 +141,14 @@ export default function Welcome() {
   const pwIssue = passwordProblem(password)
   const emailIssue = emailProblem(email.trim())
   const ageIssue = ageProblem(age)
+  const gradeIssue = gradeProblem(grade)
   const consentIssue = consentProblem(consent)
   const same = password.length > 0 && password === repeat
   const submitRegister = async (e: FormEvent) => {
     e.preventDefault()
     if (nameIssue) return setError(nameIssue)
     if (ageIssue) return setError(ageIssue)
+    if (gradeIssue) return setError(gradeIssue)
     if (emailIssue) return setError(emailIssue)
     if (pwIssue) return setError(pwIssue)
     if (!same) return setError('The two passwords are not the same. Type them again carefully.')
@@ -326,6 +328,17 @@ export default function Welcome() {
                 </select>
               </Field>
 
+              <Field label="Which class do you study in?">
+                <select value={grade} onChange={(e) => setGrade(e.target.value)} className={inputClass}>
+                  <option value="" disabled>
+                    Pick your class
+                  </option>
+                  {GRADES.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </select>
+              </Field>
+
               <Field label="A grown-up's email (ask a grown-up)">
                 <input
                   type="email"
@@ -399,24 +412,14 @@ export default function Welcome() {
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Your class">
-                    <select value={grade} onChange={(e) => setGrade(e.target.value)} className={inputClass}>
-                      <option value="">Skip</option>
-                      {GRADES.map((g) => (
-                        <option key={g}>{g}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Country">
-                    <select value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass}>
-                      <option value="">Skip</option>
-                      {COUNTRIES.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
+                <Field label="Country">
+                  <select value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass}>
+                    <option value="">Skip</option>
+                    {COUNTRIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </Field>
                 <Field label="Your language">
                   <select value={language} onChange={(e) => setLanguage(e.target.value)} className={inputClass}>
                     {LANGUAGES.map((l) => (
@@ -450,6 +453,7 @@ export default function Welcome() {
               <ul className="space-y-0.5 rounded-2xl bg-slate-50 px-4 py-2">
                 <Rule ok={!nameIssue}>Name: 3 to 16 letters or numbers, no spaces</Rule>
                 <Rule ok={!ageIssue}>Age picked</Rule>
+                <Rule ok={!gradeIssue}>Class picked</Rule>
                 <Rule ok={!emailIssue}>Email looks like name@example.com</Rule>
                 <Rule ok={!pwIssue}>Password: 6 characters or more</Rule>
                 <Rule ok={same}>Both passwords match</Rule>

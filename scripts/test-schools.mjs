@@ -80,17 +80,41 @@ const reg = await kid('POST', 'register', {
   username: `Kid${stamp}`,
   avatar: '🐼',
   password: 'secret1',
-  details: { email: 'parent@example.com', age: 8, consent: true, classCode: ok.data.code },
+  details: { email: 'parent@example.com', age: 8, grade: 'Class 7', consent: true, classCode: ok.data.code },
 })
 check(reg.status === 200 && reg.data.account.class?.code === ok.data.code, 'student signs up with the class code')
-const badReg = await person()('POST', 'register', { username: `Bad${stamp}`, avatar: '🐼', password: 'secret1', details: { email: 'p@example.com', age: 8, consent: true, classCode: 'ZZZ-999' } })
+const badReg = await person()('POST', 'register', { username: `Bad${stamp}`, avatar: '🐼', password: 'secret1', details: { email: 'p@example.com', age: 8, grade: 'Class 7', consent: true, classCode: 'ZZZ-999' } })
 check(badReg.status === 400 && badReg.data.code === 'no-class', 'sign-up with a wrong class code is refused')
 await kid('PUT', 'progress', { progress: { completed: ['glow', 'switch'], codes: {} }, titles: { glow: 'Make it glow', switch: 'Switch' }, total: 120 })
 
 const kid2 = person()
-await kid2('POST', 'register', { username: `Late${stamp}`, avatar: '🦊', password: 'secret1', details: { email: 'p2@example.com', age: 11, consent: true } })
+await kid2('POST', 'register', { username: `Late${stamp}`, avatar: '🦊', password: 'secret1', details: { email: 'p2@example.com', age: 11, grade: 'Class 7', consent: true } })
 const join = await kid2('POST', 'account/class', { code: ok.data.code })
 check(join.status === 200 && join.data.account.class?.name === 'Class 4B', 'second student joins later in My account')
+
+check(join.data.account.grade === 'Class 7', 'the class picked at sign-up is saved')
+check((await kid2('POST', 'account/grade', { grade: 'Class 8' })).status === 403, 'a student in a class cannot change the class they study in')
+const joined = (await teacher('GET', 'teacher/me')).data.students.find((s) => s.username === `Late${stamp}`)
+check((await teacher('POST', 'teacher/student-grade', { id: joined.id, grade: 'Class 8' })).status === 200 && (await kid2('GET', 'me')).data.account.grade === 'Class 8', 'the teacher can change it')
+check((await kid2('POST', 'teacher/student-grade', { id: joined.id, grade: 'Class 9' })).status === 401, 'a student cannot use the teacher way to change it')
+const alone = person()
+await alone('POST', 'register', { username: `Alone${stamp}`, avatar: '🦊', password: 'secret1', details: { email: 'p4@example.com', age: 11, grade: 'Class 7', consent: true } })
+check((await alone('POST', 'account/grade', { grade: 'Class 8' })).data.account?.grade === 'Class 8', 'a player without a teacher can change it')
+check((await teacher('POST', 'teacher/student-grade', { id: (await alone('GET', 'me')).data.player.id, grade: 'Class 9' })).status === 404, 'a teacher cannot change a player outside their classes')
+check((await kid2('GET', 'me')).data.account.class.books.length === 0, 'no extra school books at first')
+await teacher('POST', 'teacher/class-visible', { code: ok.data.code, visible: ['glow'] })
+const opened = await teacher('POST', 'teacher/class-books', { code: ok.data.code, books: [8], steps: ['ohm'] })
+const withBook = (await kid2('GET', 'me')).data.account.class
+check(opened.status === 200 && withBook.books.join() === '8' && withBook.visible.join() === 'glow,ohm', 'teacher opens the Class 8 book with its missions')
+check((await teacher('GET', 'teacher/me')).data.classes.find((c) => c.code === ok.data.code).books.join() === '8', 'teacher sees which books are open')
+check((await kid2('POST', 'teacher/class-books', { code: ok.data.code, books: [9], steps: [] })).status === 401, 'a student cannot open a book')
+check((await teacher('POST', 'teacher/class-books', { code: ok.data.code, books: ['x'], steps: [] })).status === 400, 'a strange book is refused')
+await teacher('POST', 'teacher/class-books', { code: ok.data.code, books: [], steps: [] })
+await teacher('POST', 'teacher/class-visible', { code: ok.data.code, visible: ['@chapter1'] })
+check((await kid2('GET', 'me')).data.account.class.books.length === 0, 'teacher closes the book again')
+check((await kid2('POST', 'account/grade', { grade: 'Class 99' })).status === 400, 'a class that does not exist is refused')
+const noGrade = await person()('POST', 'register', { username: `NoCls${stamp}`, avatar: '🦊', password: 'secret1', details: { email: 'p3@example.com', age: 11, consent: true } })
+check(noGrade.status === 400, 'sign-up without a class is refused')
 
 // 7) teacher and school see the students, never the email
 th = await teacher('GET', 'teacher/me')
@@ -164,7 +188,7 @@ check((await schoolB('POST', 'school/student', { id: sid })).status === 404, "sc
 // 14) student logins: the owner's number per school, the school's share per teacher
 const newKid = async (name, code) => {
   const p = person()
-  const r = await p('POST', 'register', { username: `${name}${stamp}`, avatar: '🐼', password: 'secret1', details: { email: 'p@example.com', age: 8, consent: true, ...(code ? { classCode: code } : {}) } })
+  const r = await p('POST', 'register', { username: `${name}${stamp}`, avatar: '🐼', password: 'secret1', details: { email: 'p@example.com', age: 8, grade: 'Class 7', consent: true, ...(code ? { classCode: code } : {}) } })
   return { p, status: r.status, code: r.data.code }
 }
 await admin('POST', 'school-seats', { id: sa.id, seats: 3 })
@@ -217,6 +241,23 @@ const starSchool = person()
 await starSchool('POST', 'school/login', { email: `star${stamp}@example.com`, password: tSchool.data.password })
 check((await starSchool('GET', 'school/me')).data.school.teachMode === 'teacher', 'owner can choose teach by teacher when making a school')
 check((await schoolB('GET', 'school/me')).data.school.teachMode === 'own', 'other schools stay on own teach')
+
+// 16) a whole school on one Wi-Fi: more than 30 students check the code, sign up and join in the same hour
+const lab = await teacher('POST', 'teacher/class', { name: 'Computer lab' })
+let checkedCode = 0
+let signedUp = 0
+for (let i = 0; i < 40; i++) {
+  if ((await person()('GET', `class?code=${lab.data.code}`)).status === 200) checkedCode++
+  if ((await newKid(`Lab${i}x`, lab.data.code)).status === 200) signedUp++
+}
+check(checkedCode === 40 && signedUp === 40, `40 students sign up together with a class code (${signedUp} of 40)`)
+// without a code the limit stays, and wrong codes are still counted (keep these last: they use up this address's tries)
+let fake = 0
+for (let i = 0; i < 31; i++) if ((await newKid(`Fake${i}x`)).status === 200) fake++
+check(fake < 31, 'without a class code, sign-ups from one address are still limited')
+let wrong
+for (let i = 0; i < 61; i++) wrong = await person()('GET', 'class?code=ZZZ-999')
+check(wrong.status === 429 && (await person()('GET', `class?code=${lab.data.code}`)).status === 429, 'guessing class codes is stopped')
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

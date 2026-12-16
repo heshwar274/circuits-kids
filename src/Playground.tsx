@@ -354,7 +354,10 @@ const roundButton =
 const zoomButton =
   'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-white/90 text-lg shadow-md hover:bg-white active:scale-95'
 
-export default function Playground() {
+// 🧪 a teacher shows this mission to the class (MissionDemo.tsx)
+type DemoProps = { finished: boolean; exitLabel: string; onExit: () => void }
+
+export default function Playground({ demo }: { demo?: DemoProps }) {
   const parts = useCircuit((s) => s.parts)
   const wires = useCircuit((s) => s.wires)
   const historyCount = useCircuit((s) => s.history.length)
@@ -378,7 +381,8 @@ export default function Playground() {
   const popup = useCircuit((s) => s.completePopup)
   const setPopup = useCircuit((s) => s.setCompletePopup)
   const startStep = useCircuit((s) => s.startStep)
-  const exitToMenu = useCircuit((s) => s.exitToMenu)
+  const leaveMission = useCircuit((s) => s.exitToMenu)
+  const exitToMenu = demo ? demo.onExit : leaveMission
   const light = useCircuit((s) => s.light)
   const setLight = useCircuit((s) => s.setLight)
   const meterOn = useCircuit((s) => s.meterOn)
@@ -1318,7 +1322,7 @@ export default function Playground() {
 
   // ---------- look & layout: theme, full screen, Volt, step list ----------
   const [focus, setFocus] = useState(false) // full screen: hide the top bar
-  const [voltMin, setVoltMin] = useState(false) // Volt shrunk to a small icon
+  const [voltMin, setVoltMin] = useState(!!demo?.finished) // Volt shrunk to a small icon
   const [showSteps, setShowSteps] = useState(false)
   const nextStepLabel = steps.find((s) => !s.done)?.label
   // 👻 trace typing: the lines the open step asks for, and the lines of the steps before it
@@ -1359,7 +1363,9 @@ export default function Playground() {
   const toolsRef = useRef<HTMLDivElement>(null)
 
   // keepInView: also bring the part back if it is outside the part of the board you can see
+  const tidy = !!demo?.finished // a finished demo is drawn neatly: its parts stay where they are
   const relocate = useCallback((onlyId?: number, keepInView = false) => {
+    if (tidy) return
     const svg = svgRef.current
     if (!svg) return
     const board = svg.getBoundingClientRect()
@@ -1395,7 +1401,26 @@ export default function Playground() {
       placed.set(p.id, { ...r, x: spot.x, y: spot.y })
       glide(p.id, p.x, p.y, p.x + spot.x - r.x, p.y + spot.y - r.y)
     }
-  }, [viewRef])
+  }, [viewRef, tidy])
+
+  // a finished demo always shows the whole circuit, as big as it fits (for the projector),
+  // also after the code or the window changes size
+  const [winSize, setWinSize] = useState('')
+  useEffect(() => {
+    if (!tidy) return
+    const onResize = () => setWinSize(`${window.innerWidth}x${window.innerHeight}`)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [tidy])
+  useEffect(() => {
+    if (!tidy || (phone && codeOpen)) return
+    const timer = setTimeout(() => {
+      const st = useCircuit.getState()
+      const corners = st.wires.flatMap((w) => (w.bends ?? []).map((b) => ({ ...b, w: 0, h: 0 })))
+      if (st.parts.length) fit([...st.parts.map(partBox), ...corners], phone ? 10 : 24, undefined, { max: 1.5, padY: 64 })
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [tidy, phone, codeOpen, codeWidth, focus, winSize, fit])
 
   // upright phones: when the code sheet opens, fit the circuit into the strip of board still showing
   // above it (so you see your LED blink while you type); when it closes, show the whole board again
@@ -1428,10 +1453,10 @@ export default function Playground() {
       if (!svg) return
       const r = svg.getBoundingClientRect()
       const boxes = useCircuit.getState().parts.map(partBox)
-      if (boxes.some((b) => b.x + b.w > r.width || b.y + b.h > r.height)) fit(boxes)
+      if (!tidy && boxes.some((b) => b.x + b.w > r.width || b.y + b.h > r.height)) fit(boxes)
     }, 150)
     return () => clearTimeout(timer)
-  }, [fit])
+  }, [fit, tidy])
 
   // when Volt's message, the Ohm card or the layout changes, check again
   useEffect(() => {
@@ -1484,17 +1509,19 @@ export default function Playground() {
     : 'drop-shadow(1px 2px 1.5px rgba(15,23,42,0.28)) drop-shadow(5px 9px 7px rgba(15,23,42,0.16))'
 
   return (
-    <div className={`flex h-dvh flex-col ${night ? 'bg-[#0b1026]' : 'bg-gradient-to-b from-sky-100 to-indigo-100'}`}>
+    <div className={`flex flex-col ${demo ? 'h-full' : 'h-dvh'} ${night ? 'bg-[#0b1026]' : 'bg-gradient-to-b from-sky-100 to-indigo-100'}`}>
       {/* top bar: exit, compact mission card, theme + full screen */}
       {!focus && (
         <header className={`relative flex items-center ${compact ? 'gap-2 px-2 py-1.5' : 'gap-3 px-3 py-2'}`}>
-          <button
-            onClick={exitToMenu}
-            aria-label="Exit"
-            className={`shrink-0 rounded-full bg-white font-extrabold text-slate-600 shadow hover:bg-slate-100 ${phone ? 'h-10 w-10' : 'px-4 py-2'}`}
-          >
-            🏠{!phone && ' Exit'}
-          </button>
+          {!demo && (
+            <button
+              onClick={exitToMenu}
+              aria-label="Exit"
+              className={`shrink-0 rounded-full bg-white font-extrabold text-slate-600 shadow hover:bg-slate-100 ${phone ? 'h-10 w-10' : 'px-4 py-2'}`}
+            >
+              🏠{!phone && ' Exit'}
+            </button>
+          )}
           <h1 className={`hidden shrink-0 text-xl font-extrabold xl:block ${night ? 'text-sky-200' : 'text-sky-700'}`}>
             Circuit Kids ⚡
           </h1>
@@ -1532,13 +1559,13 @@ export default function Playground() {
                     onClick={watchLesson}
                     className={`shrink-0 rounded-full bg-green-500 font-extrabold text-white shadow hover:bg-green-400 ${phone ? 'px-3 py-1 text-sm' : 'px-4 py-1.5'}`}
                   >
-                    {phone ? '🎓 Next ➜' : '🎓 Lesson & next ➜'}
+                    {demo ? '🎓 Lesson' : phone ? '🎓 Next ➜' : '🎓 Lesson & next ➜'}
                   </button>
                 )}
                 {showSteps && (
                   <div
                     className={`z-40 overflow-y-auto rounded-2xl border-4 border-yellow-300 bg-yellow-50 p-3 shadow-xl ${
-                      phone ? 'fixed inset-x-2 top-14 max-h-[60dvh]' : 'absolute left-0 right-0 top-full mt-2 max-h-[70dvh]'
+                      phone ? `fixed inset-x-2 max-h-[60dvh] ${demo ? 'top-28' : 'top-14'}` : 'absolute left-0 right-0 top-full mt-2 max-h-[70dvh]'
                     }`}
                   >
                     {steps.map((s, i) => (
@@ -2063,8 +2090,8 @@ export default function Playground() {
         {/* 🔍 zoom buttons, and on upright phones the 🧰 tools button (right side of the board) */}
         {!hideCircuit && (
           <div
-            className={`absolute top-1/2 z-10 flex -translate-y-1/2 flex-col gap-1.5 ${
-              !phone && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
+            className={`absolute z-10 flex gap-1.5 ${tidy && !phone ? 'top-3' : 'top-1/2 -translate-y-1/2 flex-col'} ${
+              !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
             }`}
           >
             <button onClick={() => boardView.zoomBy(1.25)} title="Zoom in" aria-label="Zoom in" className={zoomButton}>➕</button>
@@ -2096,7 +2123,7 @@ export default function Playground() {
         )}
 
         {/* 👆 first time on a touch screen: how to move around the board (a bubble next to the ✋ button) */}
-        {!hideCircuit && moveTip && !moveMode && (
+        {!hideCircuit && moveTip && !moveMode && !tidy && (
           <button
             onClick={closeMoveTip}
             className={`absolute top-1/2 z-10 w-56 -translate-y-1/2 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${
@@ -2586,7 +2613,7 @@ export default function Playground() {
           >
             {exploring && (
               <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-green-600">
-                🔧 Explore mode · click “Lesson & next ➜” at the top when you're ready
+                🔧 Explore mode · click “{demo ? '🎓 Lesson' : 'Lesson & next ➜'}” at the top when you're ready
               </p>
             )}
             {hint ? (
@@ -2656,7 +2683,7 @@ export default function Playground() {
               <Mascot happy />
               <h2 className="mt-2 text-3xl font-extrabold text-sky-700">🎉 Mission complete!</h2>
               <p className="mt-2 text-lg font-bold text-slate-600">
-                You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?
+                {demo ? 'Keep showing the circuit, or watch the lesson together?' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
                 {ideas.length > 0 && ' Volt has some fun experiments for you to try!'}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -2670,7 +2697,7 @@ export default function Playground() {
                   onClick={watchLesson}
                   className="rounded-full bg-green-500 px-5 py-3 font-extrabold text-white shadow hover:bg-green-400"
                 >
-                  🎓 Watch the lesson & continue ➜
+                  {demo ? '🎓 Watch the lesson' : '🎓 Watch the lesson & continue ➜'}
                 </button>
               </div>
             </div>
@@ -2863,9 +2890,9 @@ export default function Playground() {
         <Lesson
           key={step}
           lesson={current.lesson}
-          onNext={followingStep !== -1 ? () => startStep(followingStep) : undefined}
-          nextLabel={nextLabel(followingStep)}
-          onFreeBuild={() => startStep(-1)}
+          onNext={demo ? demo.onExit : followingStep !== -1 ? () => startStep(followingStep) : undefined}
+          nextLabel={demo ? demo.exitLabel : nextLabel(followingStep)}
+          onFreeBuild={demo ? undefined : () => startStep(-1)}
           onExit={exitToMenu}
         />
       )}

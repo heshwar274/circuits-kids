@@ -50,10 +50,10 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
     zoomAt(factor, r.width / 2, r.height / 2)
   }
 
-  // show all these boxes (world units), never zooming in past normal size
-  // area: only use the top part of the board (something covers the rest)
+  // show all these boxes (world units), never zooming in past normal size (or past `max`)
+  // area: only use the top part of the board (something covers the rest); padY: more room above and below
   const fit = useCallback(
-    (boxes: Box[], pad = 24, area?: { width: number; height: number }) => {
+    (boxes: Box[], pad = 24, area?: { width: number; height: number }, { max = 1, padY = pad } = {}) => {
       const svg = svgRef.current
       if (!svg) return
       const r = area ?? svg.getBoundingClientRect()
@@ -62,7 +62,7 @@ export function useBoardView(svgRef: RefObject<SVGSVGElement | null>, onGestureS
       const t = Math.min(...boxes.map((b) => b.y))
       const w = Math.max(...boxes.map((b) => b.x + b.w)) - l
       const h = Math.max(...boxes.map((b) => b.y + b.h)) - t
-      const s = clampZoom(Math.min(1, (r.width - 2 * pad) / w, (r.height - 2 * pad) / h))
+      const s = clampZoom(Math.min(max, (r.width - 2 * pad) / w, (r.height - 2 * padY) / h))
       setView({ s, x: (r.width - w * s) / 2 - l * s, y: (r.height - h * s) / 2 - t * s })
     },
     [svgRef, setView],

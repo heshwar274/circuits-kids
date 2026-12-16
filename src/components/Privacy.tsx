@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 // TODO(owner): put the email address parents can write to here, e.g. 'hello@yourdomain.com'
 export const CONTACT_EMAIL = ''
 
-const UPDATED = '15 December 2026'
+const UPDATED = '16 December 2026'
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -39,8 +39,8 @@ export default function Privacy() {
           <p>When a child makes an account, a grown-up gives us:</p>
           <ul className="list-disc pl-6">
             <li>a <b>player name</b> (we ask for a made-up name, not a real full name) and a picture (an emoji)</li>
-            <li>the child's <b>age</b> and a <b>grown-up's email address</b></li>
-            <li>if you choose to: school class, country, experience, email language, school name, trainer's name</li>
+            <li>the child's <b>age</b>, the <b>class</b> they study in (to open the right school book) and a <b>grown-up's email address</b></li>
+            <li>if you choose to: country, experience, email language, school name, trainer's name</li>
             <li>a <b>password</b>, stored only in scrambled form (we can never read it)</li>
           </ul>
           <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries and the code they typed.</p>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Menu from './components/Menu'
 import Home from './components/Home'
 import SchoolBook from './components/SchoolBook'
+import type { BookPlace } from './components/SchoolBook'
+import ClassQuestion from './components/ClassQuestion'
 import Lesson from './components/Lesson'
 import Playground from './Playground'
 import { useCircuit } from './store'
@@ -27,8 +29,10 @@ function App() {
 
   // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Classes
   const [book, setBook] = useState(false)
+  const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
   const openFrom = (fromBook: boolean) => () => {
     setBook(fromBook)
+    setBookPlace(null)
     openClasses()
   }
 
@@ -50,6 +54,7 @@ function App() {
     return (
       <>
         <Home completed={completed} player={player} onClasses={openFrom(false)} onSchoolBook={openFrom(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        <ClassQuestion key={player?.id ?? 'guest'} />
         {party}
       </>
     )
@@ -57,7 +62,7 @@ function App() {
   return (
     <>
       {book ? (
-        <SchoolBook completed={completed} onPick={startStep} onHome={goHome} />
+        <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
       ) : (
         <Menu completed={completed} onPick={startStep} onHome={goHome} />
       )}

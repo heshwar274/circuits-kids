@@ -14,6 +14,28 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 📖 My school book: all NCERT classes 6 to 10 (LIVE 16 December 2026)
+
+- **The class they study in** is a must at sign-up. Older accounts are asked once after login ("Ask me later" is allowed), and it can be changed in ⚙️ My account.
+- **A student sees only the book of their own class.** 63 chapters in all, 26 ready mission places, 100 marked 🛠️ Coming soon. Leaving a mission returns to its chapter. Guests see all five books.
+- **Teachers open other books per class:** `/teacher` → 📖 Books (for example Class 8 for Class 7A). The book's ready missions open with it. Closing the book hides it, but its missions stay open until changed in 👁️ Lessons.
+- **In a teacher's class, only the teacher changes the class a student studies in** (Students list → Studies in). Players without a teacher change it in ⚙️ My account.
+- **Whole class signing up together:** students with a correct class code no longer count in the limit of 30 new accounts an hour per internet connection (300 an hour per class instead). 60 wrong class codes an hour are allowed, then codes stop for that connection.
+- **When a mission is built:** in `src/schoolBooks.ts`, change its `soon(...)` to `ready(id, ...)`. `npm run test:teach` checks 2 missions per chapter.
+- **Next:** build the 18 Class 7 missions, starting with Chapters 1 and 2.
+
+---
+
+## 🧪 Show a mission to the class (LIVE 16 December 2026)
+
+- **`/teacher` → 🔧 Show a mission:** any mission, with a search box, also ones not open for the class. For both Teach by teacher and Own teach.
+- **In a teaching session** every mission has its own page. ← Back returns to the same page.
+- **🔨 Build it live** starts like the students' version. **✨ Show it finished** has parts, wires and code ready. **↺ Start again** clears it for the next class.
+- Nothing is saved, and it does not open the mission for the students. The Secret code lock starts as the AND lock: turn it into the OR lock with the class.
+- Files: `src/components/MissionDemo.tsx`, `MissionPicker.tsx`, `src/finished.ts` (typed code), `src/finishedCircuits.ts` (made by `npm run make:finished`: run it after adding a mission or changing a plan in `src/guides.ts`). `npm run test:teach` checks them.
+
+---
+
 ## 🧲 Magnets (built 15 December 2026)
 
 - **Three lessons in Chapter 2:** What is a magnetic field? · Make a magnet with electricity · Motor and generator (after the fan mission). Each has its own teaching session with a **🧪 Try it** page: a real class experiment with safety notes.

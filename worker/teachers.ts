@@ -10,10 +10,10 @@
 // ======================================================================
 
 import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './crypto'
-import { allowTry, clearTries } from './db'
+import { allowTry, clearTries, triesUsedUp } from './db'
 import type { Env } from './env'
 import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, readBody, sessionCookie, str } from './http'
-import { CHAPTER_1, emailProblem } from '../src/rules'
+import { CHAPTER_1, emailProblem, gradeProblem } from '../src/rules'
 
 const TEACHER_COOKIE = 'ck_teacher'
 const SCHOOL_COOKIE = 'ck_school'
@@ -50,13 +50,23 @@ async function makeClass(env: Env, teacherId: string, name: string): Promise<str
 
 // logo: the address of the school's logo picture, or null
 // visible: the steps the teacher opened for this class, or null = all of them
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null }
+// books: school books opened besides the student's own class ([8] = also the Class 8 book)
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books: number[] }
 
 function readVisible(raw: string | null): string[] | null {
   if (raw === null) return null
   try {
     const v: unknown = JSON.parse(raw)
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function readBooks(raw: string | null): number[] {
+  try {
+    const v: unknown = JSON.parse(raw ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : []
   } catch {
     return []
   }
@@ -69,14 +79,25 @@ const logoUrl = (schoolId: string, version: number) => `/api/logo/${schoolId}?v=
 export async function findClass(env: Env, code: string, member = false): Promise<ClassInfo | null> {
   if (!code) return null
   const row = await env.DB.prepare(
-    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible, c.books
      FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
      WHERE c.code = ? ${member ? '' : `AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`}`,
   )
     .bind(code)
-    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null }>()
+    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null; books: string | null }>()
   if (!row) return null
-  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible) }
+  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible), books: readBooks(row.books) }
+}
+
+// the class for a code a student typed. Only wrong codes are counted, per internet connection: a whole school
+// behind one Wi-Fi can join in the same hour, and nobody can keep guessing codes.
+export async function classFromCode(req: Request, env: Env, typed: string): Promise<ClassInfo | null> {
+  const key = `classcode:${ip(req)}`
+  const HOUR = 60 * 60 * 1000
+  if (await triesUsedUp(env.DB, key, 60, HOUR)) throw new Problem('Too many wrong class codes. Please wait an hour.', 429)
+  const cls = await findClass(env, tidyCode(typed))
+  if (!cls) await allowTry(env.DB, key, 60, HOUR)
+  return cls
 }
 
 // ---------- student logins ("seats"): one seat = one student in a class ----------
@@ -135,10 +156,9 @@ export async function serveLogo(env: Env, schoolId: string): Promise<Response> {
   return new Response(bytes, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=31536000, immutable' } })
 }
 
-// for a student's screen: is the code right? (counted, so codes cannot be guessed one by one)
+// for a student's screen: is the code right? (wrong codes are counted, so codes cannot be guessed one by one)
 async function lookUpClass(req: Request, env: Env): Promise<Response> {
-  if (!(await allowTry(env.DB, `classcode:${ip(req)}`, 30, 60 * 60 * 1000))) throw new Problem('Too many tries. Please wait an hour.', 429)
-  const info = await findClass(env, tidyCode(new URL(req.url).searchParams.get('code')))
+  const info = await classFromCode(req, env, new URL(req.url).searchParams.get('code') ?? '')
   if (!info) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
   if (!(await env.DB.prepare(`SELECT 1 WHERE ${hasRoom('?1')}`).bind(info.code).first())) throw classFull()
   return json({ class: info })
@@ -265,14 +285,14 @@ function readTaught(raw: string | null): Record<string, number> {
   }
 }
 const withLists = (classes: unknown[]) =>
-  (classes as { visible: string | null; taught: string | null }[]).map((c) => ({ ...c, visible: readVisible(c.visible), taught: readTaught(c.taught) }))
+  (classes as { visible: string | null; taught: string | null; books: string | null }[]).map((c) => ({ ...c, visible: readVisible(c.visible), taught: readTaught(c.taught), books: readBooks(c.books) }))
 
 // the teacher's page: their classes and the students in them
 async function teacherDashboard(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
   const [{ results: classes }, { results: students }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, c.books, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
@@ -332,6 +352,34 @@ async function teacherClassVisible(req: Request, env: Env): Promise<Response> {
   const list = b.visible === null ? null : JSON.stringify([...new Set(b.visible as string[])])
   const res = await env.DB.prepare('UPDATE classes SET visible = ? WHERE code = ? AND teacher_id = ?').bind(list, tidyCode(b.code), t.id).run()
   if (!res.meta.changes) throw new Problem('No such class.', 404)
+  return json({ ok: true })
+}
+
+// school books opened for the class besides each student's own; steps: the missions that open with them
+async function teacherClassBooks(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ code: string; books: unknown; steps: unknown }>(req)
+  const okBooks = Array.isArray(b.books) && b.books.length <= 12 && b.books.every((x) => Number.isInteger(x) && x >= 1 && x <= 12)
+  const okSteps = Array.isArray(b.steps) && b.steps.length <= 1000 && b.steps.every((x) => typeof x === 'string' && x.length <= 80)
+  if (!okBooks || !okSteps) throw new Problem('That list of books did not work. Please try again.')
+  const code = tidyCode(b.code)
+  const c = await env.DB.prepare('SELECT visible FROM classes WHERE code = ? AND teacher_id = ?').bind(code, t.id).first<{ visible: string | null }>()
+  if (!c) throw new Problem('No such class.', 404)
+  const open = readVisible(c.visible) // null = everything is open already
+  const visible = open && JSON.stringify([...new Set([...open, ...(b.steps as string[])])])
+  await env.DB.prepare('UPDATE classes SET visible = ?, books = ? WHERE code = ?').bind(visible, JSON.stringify([...new Set(b.books as number[])]), code).run()
+  return json({ ok: true })
+}
+
+// the class a student studies in: set by their teacher (a wrong pick at sign-up, or a new school year)
+async function teacherStudentGrade(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ id: string; grade: string }>(req)
+  const grade = str(b.grade, 20)
+  const problem = gradeProblem(grade)
+  if (problem) throw new Problem(problem)
+  const res = await env.DB.prepare('UPDATE players SET grade = ? WHERE id = ? AND class_code IN (SELECT code FROM classes WHERE teacher_id = ?)').bind(grade, String(b.id), t.id).run()
+  if (!res.meta.changes) throw new Problem('No such student.', 404)
   return json({ ok: true })
 }
 
@@ -403,7 +451,7 @@ async function manageList(env: Env, scope: Scope) {
     ),
     bind(
       env.DB.prepare(
-        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, c.books, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
          FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
       ),
     ),
@@ -664,6 +712,8 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/teacher/class': teacherAddClass,
   'POST /api/teacher/class-active': teacherClassActive,
   'POST /api/teacher/class-visible': teacherClassVisible,
+  'POST /api/teacher/class-books': teacherClassBooks,
+  'POST /api/teacher/student-grade': teacherStudentGrade,
   'POST /api/teacher/session': teacherSession,
   'POST /api/teacher/student': async (req, env) => {
     const t = await current<TeacherRow>(req, env, 'teacher')

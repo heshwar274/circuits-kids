@@ -393,7 +393,7 @@ const missionKey = (step: number) => (step === -1 ? 'free' : PATH[step]?.id ?? '
 setCodeLookup((key) => (useAuth.getState().status === 'in' ? progress.codes[key] : undefined))
 
 useCircuit.subscribe((state, prev) => {
-  if (applying || !useAuth.getState().player) return
+  if (applying || state.demo || prev.demo || !useAuth.getState().player) return // (a teacher's demo is never saved)
   let dirty = false
   if (state.completed !== prev.completed) {
     progress = { ...progress, completed: [...new Set([...progress.completed, ...state.completed])] }
