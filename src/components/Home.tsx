@@ -6,7 +6,6 @@ import { isOpen, useOpenSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
-import SchoolBook from './SchoolBook'
 import { useState } from 'react'
 import { useAuth } from '../auth'
 
@@ -15,20 +14,18 @@ type HomeProps = {
   player: Player | null // null = playing as a guest
   onClasses: () => void
   onFreeBuild: () => void
+  onSchoolBook: () => void
   onLogout: () => void
 }
 
 // the first screen: three big choices
-export default function Home({ completed, player, onClasses, onFreeBuild, onLogout }: HomeProps) {
+export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onLogout }: HomeProps) {
   const open = useOpenSteps()
   const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
-  const [book, setBook] = useState(false) // 📖 My school book is open
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
-
-  if (book) return <SchoolBook onHome={() => setBook(false)} />
 
   return (
     <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
@@ -96,11 +93,12 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onLogo
           </button>
 
           <button
-            onClick={() => setBook(true)}
+            onClick={onSchoolBook}
             className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 sm:col-span-2"
           >
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">📖</span>
             <span className="text-3xl font-extrabold text-slate-800">My school book</span>
+            <span className="text-base font-bold text-slate-600">Missions for the chapters you learn at school</span>
           </button>
         </div>
 

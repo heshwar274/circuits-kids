@@ -1,6 +1,7 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Menu from './components/Menu'
 import Home from './components/Home'
+import SchoolBook from './components/SchoolBook'
 import Lesson from './components/Lesson'
 import Playground from './Playground'
 import { useCircuit } from './store'
@@ -24,6 +25,13 @@ function App() {
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
 
+  // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Classes
+  const [book, setBook] = useState(false)
+  const openFrom = (fromBook: boolean) => () => {
+    setBook(fromBook)
+    openClasses()
+  }
+
   const item = PATH[step]
   const open = useOpenSteps() // the missions and lessons this student's teacher opened
   const next = nextOpenStep(open, step)
@@ -41,16 +49,20 @@ function App() {
   if (screen === 'home')
     return (
       <>
-        <Home completed={completed} player={player} onClasses={openClasses} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        <Home completed={completed} player={player} onClasses={openFrom(false)} onSchoolBook={openFrom(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
         {party}
       </>
     )
 
   return (
     <>
-      <Menu completed={completed} onPick={startStep} onHome={goHome} />
+      {book ? (
+        <SchoolBook completed={completed} onPick={startStep} onHome={goHome} />
+      ) : (
+        <Menu completed={completed} onPick={startStep} onHome={goHome} />
+      )}
 
-      {/* a reading lesson opens on top of the menu */}
+      {/* a reading lesson opens on top of the menu (or the school book) */}
       {screen === 'lesson' && item?.kind === 'lesson' && (
         <Lesson
           key={item.id}
