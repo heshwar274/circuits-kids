@@ -1,5 +1,5 @@
 // ======================================================================
-// The "Sensors in real life" modules: 14 more sensors, all described in one place.
+// The "Sensors in real life" modules: 16 more sensors, all described in one place.
 // store.ts builds the part list from this, sim.ts asks it what voltage each sensor
 // puts out, and the playground uses the names, help and readings.
 // ======================================================================
@@ -19,6 +19,8 @@ export const NEW_SENSORS = [
   'irrecv',
   'keypad',
   'rfid',
+  'probes',
+  'hall',
 ] as const
 export type NewSensor = (typeof NEW_SENSORS)[number]
 export const isNewSensor = (t: string): t is NewSensor => (NEW_SENSORS as readonly string[]).includes(t)
@@ -43,6 +45,8 @@ export type SensorRoom = {
   keypadCode: number // the code typed on the keypad and sent with ✓ (shown for 3 seconds), 0 = none
   keypadTyping: string // keys typed so far, before ✓
   card: number // the card held on the reader, 0 = none
+  material: number // what lies between the two test probes (its place in MATERIALS), 0 = nothing
+  magnet: number // 0 no magnet near … 1 a magnet right at the magnet sensor
 }
 export const DEFAULT_SENSOR_ROOM: SensorRoom = {
   touch: false,
@@ -63,6 +67,8 @@ export const DEFAULT_SENSOR_ROOM: SensorRoom = {
   keypadCode: 0,
   keypadTyping: '',
   card: 0,
+  material: 0,
+  magnet: 0,
 }
 
 // The cards that come with the reader: their number and who they belong to.
@@ -71,6 +77,30 @@ export const CARDS = [
   { id: 102, name: 'Arjun', emoji: '👦', color: '#60a5fa' },
   { id: 999, name: 'Unknown', emoji: '❓', color: '#94a3b8' },
 ]
+
+// what the test probes can touch. level: how well it carries electricity here (0 not at all … 1 like metal)
+export const MATERIALS = [
+  { name: 'Nothing', emoji: '✋', level: 0 },
+  { name: 'Iron key', emoji: '🔑', level: 1 },
+  { name: 'Steel spoon', emoji: '🥄', level: 1 },
+  { name: 'Copper coin', emoji: '🟤', level: 1 },
+  { name: 'Pencil lead', emoji: '✏️', level: 0.7 },
+  { name: 'Wood', emoji: '🌳', level: 0 },
+  { name: 'Plastic ruler', emoji: '📏', level: 0 },
+  { name: 'Rubber balloon', emoji: '🎈', level: 0 },
+  { name: 'Pure water', emoji: '💧', level: 0.02 },
+  { name: 'Tap water', emoji: '🚰', level: 0.15 },
+  { name: 'Salt water', emoji: '🌊', level: 0.55 },
+  { name: 'Sugar in pure water', emoji: '🍬', level: 0.02 },
+  { name: 'Lemon juice', emoji: '🍋', level: 0.4 },
+  // closed boxes with two metal dots: what is inside? (a gap, a wire, a resistor)
+  { name: 'Box A', emoji: '📦', level: 0 },
+  { name: 'Box B', emoji: '📦', level: 1 },
+  { name: 'Box C', emoji: '📦', level: 0.5 },
+]
+
+// how much of a lamp's light reaches the sensor: twice as far away = a quarter of the light
+export const lampLight = (cm: number) => Math.min(1, (20 / Math.max(1, cm)) ** 2)
 
 type Pin = { name: string; dx: number; dy: number; label: string }
 const three = (out = 'OUT'): Pin[] => [
@@ -178,6 +208,16 @@ export const SENSOR_INFO: Record<NewSensor, SensorInfo> = {
     help: 'VCC to {power}, GND to GND, SDA and SCL to the board\'s SDA/SCL pins. Hold a card near it: the "card number" block gives the card\'s number (0 = no card).',
     reading: (r) => (r.card ? `card ${r.card}` : 'no card'), level: (r) => (r.card ? 1 : 0),
   },
+  probes: {
+    name: 'Test probes', short: 'test probes', emoji: '🔬', shelf: 'bg-yellow-200 hover:bg-yellow-100', pins: three('AO'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, AO to an analog pin. Touch something with the two metal tips: the more electricity it lets through, the bigger the number. Metals give a big number, plastic gives 0.',
+    reading: (r) => (r.material ? MATERIALS[r.material].name : 'nothing'), level: (r) => MATERIALS[r.material]?.level ?? 0,
+  },
+  hall: {
+    name: 'Magnet sensor', short: 'magnet (Hall) sensor', emoji: '🧭', shelf: 'bg-red-200 hover:bg-red-100', pins: three('AO'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, AO to an analog pin. It feels a magnet without touching it: no magnet gives a small number, a near magnet a big one. (Many real ones rest in the middle and go up for one pole and down for the other.)',
+    reading: (r) => (r.magnet > 0.6 ? 'strong!' : r.magnet > 0.1 ? 'weak' : 'no magnet'), level: (r) => r.magnet,
+  },
 }
 
 // the voltage on each output pin, for a given supply voltage (pins not listed are not driven)
@@ -200,6 +240,10 @@ export function sensorOutputs(type: NewSensor, supply: number, r: SensorRoom): [
       return hi(r.onLine)
     case 'gas':
       return [['out', supply * (0.08 + 0.85 * r.gas)]]
+    case 'probes':
+      return [['out', supply * (MATERIALS[r.material]?.level ?? 0)]]
+    case 'hall':
+      return [['out', supply * (0.02 + 0.95 * r.magnet)]]
     case 'joystick':
       return [
         ['vrx', supply * (0.5 + 0.5 * r.joyX)],

@@ -93,7 +93,7 @@ function resistivePieces(parts: Part[], find: (k: string) => string, key: (id: n
     if (p.type === 'ldr') pieces.push({ a, b, ohms: ldrOhms(env.light), partId: p.id, kind: 'resistor' })
     if (p.type === 'switch' && p.closed) pieces.push({ a, b, ohms: SWITCH_ON_RESISTANCE, partId: p.id, kind: 'switch' })
     if (p.type === 'button' && p.pressed) pieces.push({ a, b, ohms: SWITCH_ON_RESISTANCE, partId: p.id, kind: 'switch' })
-    if (p.type === 'motor' || p.type === 'pump') pieces.push({ a, b, ohms: MOTOR_OHMS, partId: p.id, kind: 'motor' })
+    if (p.type === 'motor' || p.type === 'pump' || p.type === 'emagnet') pieces.push({ a, b, ohms: MOTOR_OHMS, partId: p.id, kind: 'motor' })
     if (p.type === 'pot') {
       // a potentiometer is two resistors joined at the wiper
       const w = at(p, 'w')

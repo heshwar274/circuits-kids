@@ -1,0 +1,208 @@
+// Plays every school-book mission: its finished circuit with its program, as blocks and as typed code.
+// All steps must pass with the program, and the last ones must NOT pass without it.
+// Run: npm run test:missions (after npm run make:finished). Give a word to play only missions with that id.
+import { compile } from '../src/arduino/lang'
+import { newRunner, runRunner } from '../src/arduino/run'
+import { BOARDS, isBoard } from '../src/board'
+import type { BoardType } from '../src/board'
+import { BOOK_MISSIONS } from '../src/book'
+import type { Act, BookMission } from '../src/book/kit'
+import { computeFacts } from '../src/facts'
+import { FINISHED_CIRCUITS } from '../src/finishedCircuits'
+import type { Status } from '../src/missions'
+import { EMPTY_PROGRAM, newMachine, programToCode, stepMachine } from '../src/program'
+import type { Outputs, World } from '../src/program'
+import { START_CAR } from '../src/runtime'
+import type { CodeView } from '../src/runtime'
+import { lampLight } from '../src/sensors'
+import { simulate } from '../src/sim'
+import type { BoardDrive } from '../src/sim'
+import { DEFAULT_ROOM, buildCircuit } from '../src/store'
+import type { Part } from '../src/store'
+
+const TICK = 50
+let failures = 0
+const fail = (what: string) => {
+  console.log(`✗ ${what}`)
+  failures++
+}
+const nothing = (): Outputs => ({ drive: new Map(), tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] })
+
+type Mode = 'blocks' | 'typed' | 'none'
+function play(b: BookMission, mode: Mode) {
+  const m = b.mission
+  const { parts, wires } = buildCircuit(FINISHED_CIRCUITS[m.id])
+  const board = parts.find((p) => isBoard(p.type))
+  const type = board?.type as BoardType | undefined
+  const def = type && BOARDS[type]
+  let room = { ...DEFAULT_ROOM }
+  let sun = 0.8
+  const flags = new Set<string>()
+  const machine = mode !== 'typed' && board ? newMachine(mode === 'blocks' ? b.program! : EMPTY_PROGRAM, 0) : null
+  const src = b.program && type ? programToCode(b.program, type) : ''
+  const compiled = mode === 'typed' ? compile(src) : null
+  if (compiled && !compiled.ok) {
+    fail(`${m.id}: typed code does not compile: line ${compiled.error.line}: ${compiled.error.msg}\n${src}`)
+    return null
+  }
+  const runner = compiled?.ok ? newRunner(compiled.sketch, type!, 0) : null
+  const out = machine?.out ?? runner?.out ?? nothing()
+  const env = () => ({ light: m.lamp ? lampLight(room.distance) : sun, room })
+  let status!: Status
+  const log: string[] = []
+
+  const look = () => {
+    const sim = simulate(parts, wires, true, env(), out.drive as BoardDrive)
+    const node = (partId: number, term: string) => sim.nodeOf({ partId, term })
+    const servoAngles = new Map<number, number>()
+    for (const p of parts.filter((x) => x.type === 'servo')) {
+      const pin = def?.digital.find((d) => node(board!.id, d) === node(p.id, 'sig'))
+      servoAngles.set(p.id, pin ? (out.servos.get(pin) ?? 90) : 90)
+    }
+    const screen = parts.find((p) => p.type === 'display')
+    const view = { info: compiled?.info ?? null, error: null, runError: null, weakPins: [], floatPins: [], inLoop: true, serialMissed: false } as unknown as CodeView
+    const facts = computeFacts({
+      parts,
+      wires,
+      sim,
+      running: true,
+      requireResistor: true,
+      env: env(),
+      room,
+      light: env().light,
+      program: mode === 'none' ? EMPTY_PROGRAM : (b.program ?? EMPTY_PROGRAM),
+      lang: mode === 'typed' ? 'code' : 'blocks',
+      code: view,
+      typed: compiled ? { src, result: compiled } : null,
+      out,
+      car: START_CAR,
+      phone: { switches: {}, holds: {}, sliders: {} },
+      servoAngles,
+      displayOn: !!screen && sim.powered.has(screen.id) && !!out.lcd.join('').trim(),
+    })
+    const bright = [...sim.lit.values()]
+    const leds = parts.filter((p) => p.type === 'led')
+    status = {
+      hasBattery: parts.some((p) => p.type === 'battery'),
+      hasLed: leds.length > 0,
+      hasResistor: parts.some((p) => p.type === 'resistor'),
+      wired: sim.wired,
+      lit: bright.length > 0,
+      softGlow: bright.length > 0 && Math.max(...bright) <= 0.5,
+      running: true,
+      buzzing: sim.sounding.size > 0,
+      ledCount: leds.length,
+      resistorCount: parts.filter((p) => p.type === 'resistor').length,
+      flags: [...flags],
+      facts,
+      bellReady: simulate(parts.map((p) => (p.type === 'button' ? { ...p, pressed: true } : p)), wires, true, env()).sounding.size > 0,
+    } as Status
+    // (a moment is remembered for the next look, like in the app)
+    facts.forEach((f) => flags.add(f))
+    facts.filter((f) => f in (m.watch ?? {})).forEach((f) => fail(`${m.id}: the moment "${f}" has the name of a fact`))
+    Object.entries(m.watch ?? {}).forEach(([name, when]) => when(status) && flags.add(name))
+    status = { ...status, flags: [...flags] }
+    const line = facts.filter((f) => /^(lcd|lit|sound|servo|spin|speed|pump|relayOn|magnetOn|rgb|tempNow|press|knobNow|lightNow)/.test(f)).join(' ')
+    if (log[log.length - 1] !== line) log.push(line)
+  }
+
+  let t = 0
+  const act = (a: Act) => {
+    if (a.room) room = { ...room, ...a.room }
+    if (a.light !== undefined) sun = a.light
+    if (a.ohms) parts.filter((p) => p.type === 'resistor').forEach((p, i) => (p.ohms = a.ohms![i] ?? p.ohms))
+    if (a.switches !== undefined) parts.filter((p) => p.type === 'switch').forEach((p, i) => (p.closed = i < a.switches!))
+    const at = (p: Part, term: string) => simulate(parts, wires, true, env()).nodeOf({ partId: p.id, term })
+    for (const [k, pin] of [[a.knob, 'A0'], [a.knob2, 'A1']] as const) {
+      if (k === undefined) continue
+      const p = parts.find((x) => x.type === 'pot' && at(x, 'w') === at(board!, pin))
+      if (!p) fail(`${m.id}: no knob on ${pin}`)
+      else p.knob = at(p, 'a') === at(board!, 'GND') ? k : 1 - k // a knob wired the other way round turns the other way
+    }
+    if (a.press !== undefined) {
+      const buttons = parts.filter((p) => p.type === 'button')
+      buttons.forEach((p) => (p.pressed = false))
+      if (a.press) {
+        const hit = board ? buttons.find((p) => [at(p, 'a'), at(p, 'b')].includes(at(board, a.press!))) : buttons[Number(a.press.slice(3)) - 1]
+        if (hit) hit.pressed = true
+        else fail(`${m.id}: no button on ${a.press}`)
+      }
+    }
+    for (const end = t + (a.secs ?? 1.5) * 1000; t < end; t += TICK) {
+      if (board) {
+        const sim = simulate(parts, wires, true, env(), out.drive as BoardDrive)
+        const gnd = sim.voltageAt({ partId: board.id, term: 'GND' }) ?? 0
+        const volts = (pin: string) => (sim.voltageAt({ partId: board.id, term: pin }) ?? 0) - gnd
+        const joined = (p: Part, term: string, pin: string) => sim.nodeOf({ partId: p.id, term }) === sim.nodeOf({ partId: board.id, term: pin })
+        const has = (kind: string, ok: (p: Part) => boolean) => parts.some((p) => p.type === kind && sim.powered.has(p.id) && ok(p))
+        const world: World = {
+          board: type!,
+          volts,
+          analog: (pin) => Math.max(0, Math.min(def!.adcMax, Math.round((volts(pin) / def!.logicV) * def!.adcMax))),
+          sonar: (trig, echo) => (has('distance', (p) => joined(p, 'trig', trig) && joined(p, 'echo', echo)) ? room.distance : 0),
+          phoneSwitch: () => false,
+          phoneHold: () => false,
+          phoneSlider: () => 50,
+          dht: () => null,
+          irButton: () => 0,
+          bus: (kind) => (kind === 'card' && has('rfid', (p) => joined(p, 'sda', def!.sda) && joined(p, 'scl', def!.scl)) ? room.card : 0),
+        }
+        if (machine) stepMachine(machine, world, t)
+        if (runner) {
+          runRunner(runner, world, t)
+          if (runner.error) {
+            fail(`${m.id}: typed code stops: ${runner.error}`)
+            return
+          }
+        }
+        // the same little world rules as runtime.ts
+        const dt = TICK / 1000
+        const runsNow = (kind: string) => parts.some((p) => p.type === kind && sim.motors.has(p.id))
+        room = { ...room, moisture: Math.max(0, Math.min(1, room.moisture + (runsNow('pump') ? 0.25 : parts.some((p) => p.type === 'soil') ? -0.01 : 0) * dt)) }
+        if (runsNow('motor') && parts.some((p) => p.type === 'temp')) room = { ...room, temp: Math.max(16, room.temp - 2.5 * dt) }
+        if (m.heater) {
+          const heating = sim.relaysOn.size > 0
+          if (heating || room.temp > 20) room = { ...room, temp: Math.max(heating ? 0 : 20, Math.min(45, room.temp + (heating ? 2 : -1) * dt)) }
+        }
+      }
+      look()
+    }
+  }
+  look()
+  if (mode !== 'none' || !b.program) m.steps.slice(0, b.guide[0].wiring + 1).forEach((s) => !s.check(status) && fail(`${m.id}: wiring step does not pass: ${s.label}`))
+  b.play.forEach(act)
+  return { status, log, failed: m.steps.filter((s) => !s.check(status)).map((s) => s.label), flags }
+}
+
+const only = process.argv[2]
+let played = 0
+for (const b of BOOK_MISSIONS) {
+  const m = b.mission
+  if (only && !m.id.includes(only)) continue
+  if (!FINISHED_CIRCUITS[m.id]) {
+    fail(`${m.id}: no finished circuit (run npm run make:finished)`)
+    continue
+  }
+  played++
+  const modes: Mode[] = b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
+  for (const mode of modes) {
+    const r = play(b, mode)
+    if (r?.failed.length) {
+      fail(`${m.id} (${mode}): ${r.failed.join(' | ')}`)
+      if (only) console.log(r.log.join('\n'), [...r.flags].filter((f) => !f.includes(':')).join(' '))
+    }
+  }
+  if (b.program) {
+    const r = play(b, 'none')
+    const tests = m.steps.slice(b.guide[0].wiring + 2)
+    tests.forEach((s) => r && s.check(r.status) && fail(`${m.id}: passes without any code: ${s.label}`))
+    const texts = [...JSON.stringify(b.program).matchAll(/"t":"lcd","line":\d,"text":"([^"]*)","value":(null|\{)/g)]
+    texts.filter(([, text, v]) => text.length > (v === 'null' ? 16 : 13)).forEach(([, text]) => fail(`${m.id}: too long for the screen: "${text}"`))
+  }
+  if (new Set(m.steps.map((s) => s.label)).size !== m.steps.length) fail(`${m.id}: two steps have the same name`)
+  // newer emojis show as empty boxes on Windows 10
+  const odd = JSON.stringify(m).match(/[\u{1FA70}-\u{1FAFF}\u{1F9CA}-\u{1F9CF}]/u)
+  if (odd) fail(`${m.id}: ${odd[0]} does not show on older computers`)
+}
+console.log(failures ? `${failures} problem${failures === 1 ? '' : 's'} in ${played} missions` : `All ${played} school-book missions can be finished, as blocks and as typed code.`)
+process.exitCode = failures ? 1 : 0

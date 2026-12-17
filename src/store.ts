@@ -36,6 +36,7 @@ export type PartType =
   | 'display' // 16×2 LCD screen (I2C)
   | 'relay' // relay module
   | 'pump' // water pump
+  | 'emagnet' // electromagnet: a coil round an iron nail
   | 'car' // robot car kit
   | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
@@ -139,6 +140,10 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'a', dx: 30, dy: 84 },
     { name: 'b', dx: 70, dy: 84 },
   ],
+  emagnet: [
+    { name: 'a', dx: 30, dy: 84 },
+    { name: 'b', dx: 70, dy: 84 },
+  ],
   transistor: [
     { name: 'e', dx: 15, dy: 104 },
     { name: 'base', dx: 35, dy: 104 },
@@ -204,6 +209,7 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   buzzer: { x: 580, y: 100 },
   motor: { x: 580, y: 100 },
   pump: { x: 580, y: 100 },
+  emagnet: { x: 580, y: 100 },
   transistor: { x: 460, y: 260 },
   arduino: { x: 120, y: 240 },
   esp32: { x: 120, y: 240 },
@@ -232,6 +238,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   buzzer: { w: 90, h: 110 },
   motor: { w: 100, h: 100 },
   pump: { w: 100, h: 90 },
+  emagnet: { w: 100, h: 90 },
   transistor: { w: 70, h: 110 },
   arduino: { w: BOARDS.arduino.w, h: BOARDS.arduino.h },
   esp32: { w: BOARDS.esp32.w, h: BOARDS.esp32.h },

@@ -1,5 +1,6 @@
 // Types and names for the real-life worlds behind the board (drawn in components/Worlds.tsx).
 import type { Room } from './store'
+import { BOOK_MISSIONS } from './book'
 
 export type WorldKind =
   | 'farm' // soil sensor
@@ -149,6 +150,8 @@ export const MISSION_WORLDS: Record<string, { kind: WorldKind; night?: boolean }
   phonelight: { kind: 'livingroom' },
   dashboard: { kind: 'room' },
   smartplant: { kind: 'farm' },
+  // My school book: only where the place really fits (the others just show the circuit)
+  ...Object.fromEntries(BOOK_MISSIONS.flatMap((b) => (b.world ? [[b.mission.id, b.world]] : []))),
 }
 
 // Free Build: pick a world from the sensors on the board

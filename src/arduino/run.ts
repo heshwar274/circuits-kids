@@ -697,12 +697,18 @@ export function runRunner(r: Runner, w: World, now: number): boolean {
   if (now < r.waitUntil) return changed
   r.waitMs = 0
   const before = outputKey(r)
+  // setup() just gave a pin its pull-up: let the circuit feel it before loop() reads the pin
+  // (or a button that nobody touches would look pressed for one moment)
+  const pullups = () => [...r.out.drive.values()].filter((d) => d.mode === 'pullup').length
+  const pulledBefore = pullups()
+  const loopLine = r.sketch.funcs.get('loop')?.line ?? 0
   for (let ops = 0; ops < 2000; ops++) {
     const p = advance(r)
     if (!p) break
     r.line = p.line
+    if (!p.wait && r.loops === 0 && p.line >= loopLine && pullups() > pulledBefore) break
     if (p.wait) {
-      r.waitUntil = now + p.wait
+      r.waitUntil = (now - r.waitUntil < 100 ? r.waitUntil : now) + p.wait // (from the end of the last delay: no time is lost)
       r.waitMs = p.wait
       break
     }

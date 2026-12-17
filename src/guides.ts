@@ -1,4 +1,7 @@
-import type { LedColor, PartType } from './store'
+import { bat, buzzerOn, esp, i2c, ledOn, lightInto, module3, one, safeLoop, servo, stage, uno } from './plans'
+import type { Guide, Stage } from './plans'
+import { BOOK_MISSIONS } from './book'
+export type { Guide, Role, Stage } from './plans'
 
 // ======================================================================
 // 💡 "Help me": one correct way to wire every mission.
@@ -11,56 +14,6 @@ import type { LedColor, PartType } from './store'
 // The help compares connections, not places on the board: any tidy layout with the
 // same connections counts. Swappable legs (resistor ends, switch sides…) may be either way round.
 // ======================================================================
-
-export type Role = { type: PartType; ohms?: number; color?: LedColor }
-export type Stage = {
-  from: number // used from this step on (the first stage starts at 0)
-  wiring: number // the step that proves this wiring works: once it passes, help moves on
-  roles: Record<string, Role>
-  nets: string[][]
-}
-export type Guide = Stage[]
-
-type Plan = { roles: Record<string, Role>; nets: string[][] }
-const plan = (...parts: Plan[]): Plan => ({
-  roles: Object.assign({}, ...parts.map((p) => p.roles)),
-  nets: parts.flatMap((p) => p.nets),
-})
-const stage = (from: number, wiring: number, ...parts: Plan[]): Stage => ({ from, wiring, ...plan(...parts) })
-const one = (wiring: number, ...parts: Plan[]): Guide => [stage(0, wiring, ...parts)]
-
-// ---------- building blocks ----------
-const bat: Plan = { roles: { bat: { type: 'battery' } }, nets: [] }
-const uno: Plan = { roles: { B: { type: 'arduino' } }, nets: [] }
-const esp: Plan = { roles: { B: { type: 'esp32' } }, nets: [] }
-
-// pin → resistor → LED → GND
-const ledOn = (pin: string, led = 'led', r = 'r', color?: LedColor, ohms?: number): Plan => ({
-  roles: { [led]: { type: 'led', color }, [r]: { type: 'resistor', ohms } },
-  nets: [[`B.${pin}`, `${r}.a`], [`${r}.b`, `${led}.anode`], [`${led}.cathode`, 'B.GND']],
-})
-// a 3-pin module: VCC, GND and its signal pin
-const module3 = (role: string, type: PartType, pin: string, out = 'out'): Plan => ({
-  roles: { [role]: { type } },
-  nets: [[`${role}.vcc`, 'B.PWR'], [`${role}.gnd`, 'B.GND'], [`${role}.${out}`, `B.${pin}`]],
-})
-// I²C: VCC, GND, SDA → A4, SCL → A5 (Arduino)
-const i2c = (role: string, type: PartType): Plan => ({
-  roles: { [role]: { type } },
-  nets: [[`${role}.vcc`, 'B.PWR'], [`${role}.gnd`, 'B.GND'], [`${role}.sda`, 'B.A4'], [`${role}.scl`, 'B.A5']],
-})
-const servo = (pin = 'D9'): Plan => module3('servo', 'servo', pin, 'sig')
-const buzzerOn = (pin: string): Plan => ({ roles: { bz: { type: 'buzzer' } }, nets: [['bz.pos', `B.${pin}`], ['bz.neg', 'B.GND']] })
-// a light divider into an analog pin: power → light sensor → pin → resistor → GND
-const lightInto = (pin: string, r: string): Plan => ({
-  roles: { ldr: { type: 'ldr' }, [r]: { type: 'resistor', ohms: 10000 } },
-  nets: [['B.PWR', 'ldr.a'], ['ldr.b', `B.${pin}`, `${r}.a`], [`${r}.b`, 'B.GND']],
-})
-// battery + → LED → resistor → battery − (the safe LED loop)
-const safeLoop: Plan = plan(bat, {
-  roles: { led: { type: 'led' }, r: { type: 'resistor' } },
-  nets: [['bat.pos', 'led.anode'], ['led.cathode', 'r.a'], ['r.b', 'bat.neg']],
-})
 
 export const GUIDES: Record<string, Guide> = {
   // ---------- chapter 1: electricity basics ----------
@@ -195,6 +148,9 @@ export const GUIDES: Record<string, Guide> = {
   dashboard: one(0, esp, module3('t', 'temp', 'D34')),
   smartplant: one(0, esp, module3('soil', 'soil', 'D34')),
   btrobot: one(0, esp, { roles: { car: { type: 'car' } }, nets: [['car.vcc', 'B.PWR'], ['car.gnd', 'B.GND'], ['car.left', 'B.D25'], ['car.right', 'B.D26']] }),
+
+  // ---------- My school book ----------
+  ...Object.fromEntries(BOOK_MISSIONS.map((b) => [b.mission.id, b.guide])),
 }
 
 // the plan for the step the kid is on

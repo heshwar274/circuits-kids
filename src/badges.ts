@@ -7,6 +7,7 @@ import { CHAPTERS, PATH } from './path'
 
 export type Badge = { chapter: number; emoji: string; name: string; ring: string; fill: string }
 
+const FIRST_CLASS_CHAPTER = CHAPTERS.findIndex((c) => c.grade)
 // same order as CHAPTERS
 export const BADGES: Badge[] = [
   { chapter: 0, emoji: '⚡', name: 'Spark Starter', ring: '#f59e0b', fill: '#fef3c7' },
@@ -17,6 +18,14 @@ export const BADGES: Badge[] = [
   { chapter: 5, emoji: '🔥', name: 'Real-World Inventor', ring: '#f97316', fill: '#ffedd5' },
   { chapter: 6, emoji: '🤖', name: 'Robot Maker', ring: '#8b5cf6', fill: '#ede9fe' },
   { chapter: 7, emoji: '📶', name: 'Internet Wizard', ring: '#0ea5e9', fill: '#e0f2fe' },
+  // My school book: one badge per class, in the same order as the class chapters
+  ...[
+    { emoji: '🔍', name: 'Class 6 Explorer', ring: '#65a30d', fill: '#ecfccb' },
+    { emoji: '🔬', name: 'Class 7 Scientist', ring: '#0d9488', fill: '#ccfbf1' },
+    { emoji: '⚗️', name: 'Class 8 Inventor', ring: '#c026d3', fill: '#fae8ff' },
+    { emoji: '🧭', name: 'Class 9 Engineer', ring: '#2563eb', fill: '#dbeafe' },
+    { emoji: '🧬', name: 'Class 10 Expert', ring: '#db2777', fill: '#fce7f3' },
+  ].map((b, i) => ({ ...b, chapter: FIRST_CLASS_CHAPTER + i })),
 ]
 
 // the lessons and missions of one chapter

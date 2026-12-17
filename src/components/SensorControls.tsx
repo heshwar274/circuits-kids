@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useCircuit } from '../store'
-import { CARDS } from '../sensors'
+import { CARDS, MATERIALS } from '../sensors'
+import type { SensorWords } from '../missions'
 import type { NewSensor } from '../sensors'
 
 // The tools-corner controls for the "Sensors in real life" modules:
@@ -84,57 +85,64 @@ function JoyPad() {
   )
 }
 
-export default function SensorControls({ types }: { types: NewSensor[] }) {
+type ControlsProps = {
+  types: NewSensor[]
+  words?: Partial<Record<string, SensorWords>> // what the controls are called in this mission
+  cards?: { emoji: string; name: string }[]
+  materials?: number[] // what the test probes can touch (all when not given)
+}
+
+export default function SensorControls({ types, words = {}, materials, cards }: ControlsProps) {
   const room = useCircuit((s) => s.room)
   const setRoom = useCircuit((s) => s.setRoom)
   const has = (t: NewSensor) => types.includes(t)
   return (
     <>
       {has('touch') && (
-        <Box title="👆 Touch pad" color="border-pink-300 bg-pink-50">
+        <Box title={words.touch?.title ?? '👆 Touch pad'} color="border-pink-300 bg-pink-50">
           <button
             onPointerDown={() => setRoom({ touch: true })}
             onPointerUp={() => setRoom({ touch: false })}
             onPointerLeave={() => setRoom({ touch: false })}
             className={`${btn} w-full ${room.touch ? 'bg-pink-500 text-white' : 'bg-white text-slate-700'}`}
           >
-            {room.touch ? '👆 Touching!' : 'Hold to touch the pad'}
+            {room.touch ? '👆 Touching!' : (words.touch?.on ?? 'Hold to touch the pad')}
           </button>
         </Box>
       )}
       {has('flame') && (
-        <Box title="🔥 Fire" color="border-orange-300 bg-orange-50">
-          <Toggle on={room.flame > 0.3} onText="💧 Put the fire out" offText="🔥 Light a fire" set={(v) => setRoom({ flame: v ? 1 : 0 })} color="bg-orange-500" />
+        <Box title={words.flame?.title ?? '🔥 Fire'} color="border-orange-300 bg-orange-50">
+          <Toggle on={room.flame > 0.3} onText={words.flame?.off ?? '💧 Put the fire out'} offText={words.flame?.on ?? '🔥 Light a fire'} set={(v) => setRoom({ flame: v ? 1 : 0 })} color="bg-orange-500" />
         </Box>
       )}
       {has('rain') && (
-        <Box title={`🌧️ Rain: ${room.rain > 0.2 ? 'raining!' : 'dry'}`} color="border-sky-300 bg-sky-50">
-          <Slider value={room.rain} set={(rain) => setRoom({ rain })} left="☀️" right="🌧️" accent="accent-sky-500" />
+        <Box title={words.rain?.title ?? `🌧️ Rain: ${room.rain > 0.2 ? 'raining!' : 'dry'}`} color="border-sky-300 bg-sky-50">
+          <Slider value={room.rain} set={(rain) => setRoom({ rain })} left={words.rain?.ends?.[0] ?? '☀️'} right={words.rain?.ends?.[1] ?? '🌧️'} accent="accent-sky-500" />
         </Box>
       )}
       {has('reed') && (
-        <Box title="🚪 Door with a magnet" color="border-red-300 bg-red-50">
-          <Toggle on={room.doorOpen} onText="🚪 Close the door" offText="🚪 Open the door" set={(doorOpen) => setRoom({ doorOpen })} color="bg-red-500" />
+        <Box title={words.reed?.title ?? '🚪 Door with a magnet'} color="border-red-300 bg-red-50">
+          <Toggle on={room.doorOpen} onText={words.reed?.off ?? '🚪 Close the door'} offText={words.reed?.on ?? '🚪 Open the door'} set={(doorOpen) => setRoom({ doorOpen })} color="bg-red-500" />
         </Box>
       )}
       {has('tilt') && (
-        <Box title="📦 Treasure box" color="border-amber-300 bg-amber-50">
-          <Toggle on={room.tilted} onText="📦 Put it down" offText="🖐️ Lift the box" set={(tilted) => setRoom({ tilted })} color="bg-amber-500" />
+        <Box title={words.tilt?.title ?? '📦 Treasure box'} color="border-amber-300 bg-amber-50">
+          <Toggle on={room.tilted} onText={words.tilt?.off ?? '📦 Put it down'} offText={words.tilt?.on ?? '🖐️ Lift the box'} set={(tilted) => setRoom({ tilted })} color="bg-amber-500" />
         </Box>
       )}
       {has('irsensor') && (
-        <Box title="🚧 In front of the IR sensor" color="border-teal-300 bg-teal-50">
-          <Toggle on={room.obstacle} onText="✋ Take it away" offText="✋ Put something close" set={(obstacle) => setRoom({ obstacle })} color="bg-teal-500" />
+        <Box title={words.irsensor?.title ?? '🚧 In front of the IR sensor'} color="border-teal-300 bg-teal-50">
+          <Toggle on={room.obstacle} onText={words.irsensor?.off ?? '✋ Take it away'} offText={words.irsensor?.on ?? '✋ Put something close'} set={(obstacle) => setRoom({ obstacle })} color="bg-teal-500" />
         </Box>
       )}
       {has('line') && (
-        <Box title="⚫ Under the line sensor" color="border-zinc-300 bg-zinc-50">
-          <Toggle on={room.onLine} onText="⚫ Black (tap for white)" offText="⚪ White (tap for black)" set={(onLine) => setRoom({ onLine })} color="bg-zinc-800" />
+        <Box title={words.line?.title ?? '⚫ Under the line sensor'} color="border-zinc-300 bg-zinc-50">
+          <Toggle on={room.onLine} onText={words.line?.off ?? '⚫ Black (tap for white)'} offText={words.line?.on ?? '⚪ White (tap for black)'} set={(onLine) => setRoom({ onLine })} color="bg-zinc-800" />
         </Box>
       )}
       {has('gas') && (
-        <Box title={`💨 Gas in the air: ${Math.round(room.gas * 100)}%`} color="border-stone-300 bg-stone-50">
-          <Slider value={room.gas} set={(gas) => setRoom({ gas })} left="🌿" right="💨" accent="accent-stone-500" />
+        <Box title={`${words.gas?.title ?? '💨 Gas in the air'}: ${Math.round(room.gas * 100)}%`} color="border-stone-300 bg-stone-50">
+          <Slider value={room.gas} set={(gas) => setRoom({ gas })} left={words.gas?.ends?.[0] ?? '🌿'} right={words.gas?.ends?.[1] ?? '💨'} accent="accent-stone-500" />
         </Box>
       )}
       {has('joystick') && (
@@ -199,10 +207,30 @@ export default function SensorControls({ types }: { types: NewSensor[] }) {
           </div>
         </Box>
       )}
+      {has('probes') && (
+        <Box title={words.probes?.title ?? '🔬 Touch this with the probes'} color="border-yellow-300 bg-yellow-50">
+          <div className="grid grid-cols-2 gap-1.5">
+            {(materials ?? MATERIALS.map((_, i) => i)).map((i) => (
+              <button
+                key={i}
+                onClick={() => setRoom({ material: i })}
+                className={`${btn} flex items-center gap-1 !px-1.5 text-left !text-xs leading-tight ${room.material === i ? 'bg-yellow-400 text-slate-900' : 'bg-white text-slate-700'}`}
+              >
+                <span className="text-lg">{MATERIALS[i].emoji}</span> {MATERIALS[i].name}
+              </button>
+            ))}
+          </div>
+        </Box>
+      )}
+      {has('hall') && (
+        <Box title={words.hall?.title ?? `🧲 Magnet: ${room.magnet > 0.6 ? 'very near' : room.magnet > 0.1 ? 'a little near' : 'far away'}`} color="border-red-300 bg-red-50">
+          <Slider value={room.magnet} set={(magnet) => setRoom({ magnet })} left="far" right="🧲" accent="accent-red-500" />
+        </Box>
+      )}
       {has('rfid') && (
         <Box title="💳 Cards (tap one to hold it on the reader)" color="border-fuchsia-300 bg-fuchsia-50">
           <div className="flex gap-1.5">
-            {CARDS.map((c) => (
+            {CARDS.map((c, i) => ({ ...c, ...cards?.[i] })).map((c) => (
               <button
                 key={c.id}
                 onClick={() => flash('card', c.id, 3000)}

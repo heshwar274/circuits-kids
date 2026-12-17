@@ -15,7 +15,7 @@ export type HelpAction =
   | { kind: 'done' } // the wiring matches the plan
 
 // legs that may be either way round
-const SWAPPABLE: Partial<Record<PartType, true>> = { resistor: true, switch: true, button: true, motor: true, pump: true, ldr: true, pot: true }
+const SWAPPABLE: Partial<Record<PartType, true>> = { resistor: true, switch: true, button: true, motor: true, pump: true, emagnet: true, ldr: true, pot: true }
 
 type Slot = { refs: TerminalRef[]; prefer: TerminalRef } // one leg of the plan (a board slot may accept several pins)
 
@@ -27,7 +27,11 @@ export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r:
   const assigned = new Map<string, Part>()
   const swapped = new Set<string>()
   const used = new Set<number>()
-  const roleNames = Object.keys(stage.roles).sort((a, b) => Number(b === 'B') - Number(a === 'B') || Number(b === 'bat') - Number(a === 'bat'))
+  // the board first, then parts that go straight to their own pin: they tell many equal LEDs apart
+  const hasPin = (role: string) => stage.nets.some((n) => n.some((l) => l.startsWith(`${role}.`)) && n.some((l) => /^B\.[DA]\d/.test(l)))
+  const roleNames = Object.keys(stage.roles).sort(
+    (a, b) => Number(b === 'B') - Number(a === 'B') || Number(b === 'bat') - Number(a === 'bat') || Number(hasPin(b)) - Number(hasPin(a)),
+  )
   const board = () => assigned.get('B')
 
   // a board leg like "B.GND" or "B.any:D13" → the pins it may use

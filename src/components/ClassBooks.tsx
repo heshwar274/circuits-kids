@@ -31,7 +31,7 @@ export function ClassBooks({ cls, save, onClose }: ClassBooksProps) {
   return (
     <Popup title={`📖 School books for ${cls.name}`} onClose={onClose}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
-        Every student always sees the book of the class they study in. Tick a book to open it for <b>all</b> students of {cls.name} as well. Its ready missions open with it.
+        Every student can always open the book of the class they study in, with all its missions. Tick a book to open it for <b>all</b> students of {cls.name} as well. Its ready missions open with it.
       </p>
       <div className="space-y-2">
         {BOOKS.map((b) => (
@@ -51,7 +51,7 @@ export function ClassBooks({ cls, save, onClose }: ClassBooksProps) {
           </label>
         ))}
       </div>
-      <p className="mt-3 text-sm font-semibold text-slate-500">If you close a book again, its missions stay open on the Classes page. Change those with 👁️ Lessons.</p>
+      <p className="mt-3 text-sm font-semibold text-slate-500">If you close a book again, its missions stay open for this class. Change those with 👁️ Lessons.</p>
       {error && (
         <div className="mt-3">
           <Message kind="error">{error}</Message>

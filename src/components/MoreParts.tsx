@@ -171,6 +171,44 @@ export function Pump({ x, y, speed = 0 }: { x: number; y: number; speed?: number
 }
 
 // ======================================================================
+// Electromagnet: a copper coil around an iron nail, with paper clips it lifts while it is ON
+// ======================================================================
+export function Electromagnet({ x, y, on = false }: { x: number; y: number; on?: boolean }) {
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <Cable d="M 26 22 C 4 30, 10 70, 30 84" color="#dc2626" />
+      <Cable d="M 74 22 C 96 30, 90 70, 70 84" color="#111827" />
+      {/* the nail: a flat head on the left, its point on the right */}
+      <rect x="8" y="8" width="6" height="26" rx="2" fill="#94a3b8" stroke={INK} strokeWidth="1.5" />
+      <path d="M 14 16 H 84 L 94 21 L 84 26 H 14 Z" fill={METAL} stroke={INK} strokeWidth="1.5" />
+      {/* the turns of copper wire */}
+      {Array.from({ length: 10 }).map((_, i) => (
+        <ellipse key={i} cx={28 + i * 5} cy="21" rx="3" ry="11" fill="none" stroke={COPPER} strokeWidth="3" />
+      ))}
+      {on &&
+        [16, 24].map((r) => (
+          <ellipse key={r} cx="50" cy="21" rx={40 + r / 2} ry={r} fill="none" stroke="#f472b6" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.7">
+            <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1s" repeatCount="indefinite" />
+          </ellipse>
+        ))}
+      {/* paper clips: stuck to the nail while the current flows, on the table when it stops */}
+      {[38, 50, 62].map((cx) => (
+        <path
+          key={cx}
+          d={`M ${cx - 3} 0 V 14 A 3 3 0 0 0 ${cx + 3} 14 V 3 A 2 2 0 0 0 ${cx - 1} 3 V 12`}
+          fill="none"
+          stroke="#475569"
+          strokeWidth="1.6"
+          style={{ transform: `translateY(${on ? 33 : 62}px)`, transition: 'transform 0.25s' }}
+        />
+      ))}
+      <Terminal x={30} y={84} color="#dc2626" />
+      <Terminal x={70} y={84} color="#111827" />
+    </g>
+  )
+}
+
+// ======================================================================
 // Transistor: a black TO-92 "2N2222"
 // ======================================================================
 export function Transistor({ x, y, on = false, rotation = 0 }: { x: number; y: number; on?: boolean; rotation?: number }) {

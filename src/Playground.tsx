@@ -8,7 +8,7 @@ import LDR from './components/LDR'
 import PushButton from './components/PushButton'
 import Buzzer from './components/Buzzer'
 import { useBuzzSound, useMuted } from './sound'
-import { Board, Display, Motor, Pump, Relay, RgbLed, RobotCar, SensorModule, Servo, Transistor } from './components/MoreParts'
+import { Board, Display, Electromagnet, Motor, Pump, Relay, RgbLed, RobotCar, SensorModule, Servo, Transistor } from './components/MoreParts'
 import CodePanel from './components/CodePanel'
 import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
@@ -19,7 +19,7 @@ import { useBoardView } from './useBoardView'
 import { usePhone, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
 import SensorControls from './components/SensorControls'
-import { NEW_SENSORS, SENSOR_INFO, isNewSensor } from './sensors'
+import { NEW_SENSORS, SENSOR_INFO, isNewSensor, lampLight } from './sensors'
 import type { NewSensor } from './sensors'
 import { SOLUTIONS } from './solutions'
 import { missingBlocks } from './codeHelp'
@@ -52,7 +52,7 @@ import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
 import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
-import { CHAPTERS, PATH, nextLabel } from './path'
+import { CHAPTERS, PATH, gradeOfStep, isBookStep, nextLabel } from './path'
 import { isOpen, nextOpenStep, useOpenSteps } from './openSteps'
 import type { Mission, Status } from './missions'
 
@@ -106,6 +106,7 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; c
   { type: 'display', name: 'Screen', emoji: '📺', color: 'bg-green-300 hover:bg-green-200', cat: 'light' },
   { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200', cat: 'control' },
   { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200', cat: 'move' },
+  { type: 'emagnet', name: 'Electromagnet', emoji: '🧲', color: 'bg-rose-300 hover:bg-rose-200', cat: 'move' },
   { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200', cat: 'move' },
   ...NEW_SENSORS.map((t) => ({ type: t, name: SENSOR_INFO[t].name, emoji: SENSOR_INFO[t].emoji, color: SENSOR_INFO[t].shelf, cat: 'sensors' as ShelfCat })),
 ]
@@ -136,6 +137,7 @@ const MEASURE_ENDS: Partial<Record<PartType, [TerminalRef['term'], TerminalRef['
   buzzer: ['pos', 'neg'],
   motor: ['a', 'b'],
   pump: ['a', 'b'],
+  emagnet: ['a', 'b'],
   transistor: ['c', 'e'],
 }
 const PART_NAMES: Record<PartType, string> = {
@@ -161,6 +163,7 @@ const PART_NAMES: Record<PartType, string> = {
   display: 'screen',
   relay: 'relay',
   pump: 'pump',
+  emagnet: 'electromagnet',
   car: 'robot car',
   ...(Object.fromEntries(NEW_SENSORS.map((t) => [t, SENSOR_INFO[t].short])) as Record<NewSensor, string>),
 }
@@ -186,6 +189,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
   display: { title: '📺 Screen (16×2 LCD)', text: 'VCC to {power}, GND to GND. SDA and SCL must go to the board’s SDA and SCL pins (Uno: A4 and A5, ESP32: 21 and 22).' },
   relay: { title: '🧲 Relay', text: 'A switch worked by a tiny magnet. VCC to {power}, GND to GND, IN to a pin. When IN is HIGH, COM and NO join up, and a separate battery can run a pump or motor.' },
   pump: { title: '💧 Water pump', text: 'A motor that pushes water. It needs lots of current: run it from a battery through a relay.' },
+  emagnet: { title: '🧲 Electromagnet', text: 'A coil of wire around an iron nail. It is a magnet only while current flows. It needs lots of current: use a battery with a button or a relay, never a board pin.' },
   car: { title: '🚗 Robot car kit', text: 'Has its own batteries for the wheels. VCC to {power}, GND to GND. LEFT and RIGHT set each wheel’s speed (use dimming pins). TRIG and ECHO are its front distance sensor: read it with "distance cm".' },
 }
 
@@ -383,7 +387,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const startStep = useCircuit((s) => s.startStep)
   const leaveMission = useCircuit((s) => s.exitToMenu)
   const exitToMenu = demo ? demo.onExit : leaveMission
-  const light = useCircuit((s) => s.light)
+  const sun = useCircuit((s) => s.light)
   const setLight = useCircuit((s) => s.setLight)
   const meterOn = useCircuit((s) => s.meterOn)
   const toggleMeter = useCircuit((s) => s.toggleMeter)
@@ -404,13 +408,14 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const item = PATH[step]
   const current: Mission | undefined = item?.kind === 'mission' ? item.mission : undefined
   const sandbox = !current
+  const words = current?.words ?? {} // what the sensors' controls are called in this mission
   const requireResistor = current ? current.requireResistor : true
   const [shelfCat, setShelfCat] = useState<ShelfCat>('basics')
   const shelfAll = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const open = useOpenSteps() // the missions and lessons this student's teacher opened
-  const nextStepIndex = PATH.findIndex((p) => isOpen(open, p.id) && !completed.includes(p.id))
+  const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && gradeOfStep(i) === gradeOfStep(step))
   const followingStep = nextOpenStep(open, step)
 
   // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
@@ -492,6 +497,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
   // ---------- run the simulator (Ohm's law lives in sim.ts) ----------
   const room = useCircuit((s) => s.room)
+  const light = current?.lamp ? lampLight(room.distance) : sun // how bright it is at the light sensor
   const setRoom = useCircuit((s) => s.setRoom)
   const program = useCircuit((s) => s.program)
   const setProgram = useCircuit((s) => s.setProgram)
@@ -499,7 +505,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const setCode = useCircuit((s) => s.setCode)
   const lang = useCircuit((s) => s.lang)
   const setLang = useCircuit((s) => s.setLang)
-  const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room } })
+  const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room }, heater: !!current?.heater })
   // the code in the editor, checked as it is typed (for mission steps)
   const libraries = useCircuit((s) => s.libraries)
   const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code, libraries) } : null), [lang, code, libraries])
@@ -696,7 +702,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (!current) return null
     const ends = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
     const LEG_WORDS: Record<string, string> = { pos: '+', neg: '−', anode: 'long (+)', cathode: 'short (−)', a: 'left', b: 'right', w: 'middle', e: 'E', base: 'B', c: 'C' }
-    const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'ldr', 'transistor', 'pot']
+    const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'emagnet', 'ldr', 'transistor', 'pot']
     for (const p of parts) {
       if (!CHECKED.includes(p.type) || !current.parts.includes(p.type)) continue
       const name = PART_NAMES[p.type]
@@ -1539,7 +1545,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   className={`flex min-w-0 flex-1 items-center text-left ${phone ? 'gap-1.5' : 'gap-3'}`}
                 >
                   <span className={`truncate font-extrabold text-amber-700 ${phone ? 'text-sm' : ''}`}>
-                    ⭐ {step + 1}. {current.title}
+                    ⭐ {isBookStep(step) ? '' : `${step + 1}. `}{current.title}
                   </span>
                   <span className="hidden min-w-0 truncate text-sm font-bold text-slate-500 lg:inline">
                     {missionDone ? '🎉 Mission complete!' : nextStepLabel ? `Next: ${nextStepLabel}` : ''}
@@ -1792,6 +1798,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               {p.type === 'buzzer' && <Buzzer x={p.x} y={p.y} loudness={loudnessOf(p.id)} />}
               {p.type === 'motor' && <Motor x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} rotation={p.rotation ?? 0} />}
               {p.type === 'pump' && <Pump x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} />}
+              {p.type === 'emagnet' && <Electromagnet x={p.x} y={p.y} on={running && sim.motors.has(p.id)} />}
               {p.type === 'transistor' && <Transistor x={p.x} y={p.y} on={running && sim.transistorsOn.has(p.id)} rotation={p.rotation ?? 0} />}
               {isBoard(p.type) && (
                 <Board
@@ -2230,14 +2237,15 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 </p>
               </div>
             )}
-            {hasLdr && (
+            {hasLdr && !current?.lamp && (
               <div className="rounded-2xl border-4 border-orange-300 bg-orange-50 p-3 shadow-lg">
                 <p className="text-sm font-extrabold text-orange-700">
+                  {words.ldr && `${words.ldr.title}: `}
                   {light >= 0.7 ? '☀️ Sunny' : light >= 0.35 ? '⛅ Cloudy' : '🌙 Dark'} · sensor{' '}
                   {formatOhms(ldrOhms(light))}
                 </p>
                 <label className="mt-1 flex items-center gap-2 text-lg">
-                  🌑
+                  {words.ldr?.ends?.[0] ?? '🌑'}
                   <input
                     type="range"
                     min={0}
@@ -2247,15 +2255,15 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                     onChange={(e) => setLight(Number(e.target.value))}
                     className="w-full cursor-pointer accent-orange-500"
                   />
-                  ☀️
+                  {words.ldr?.ends?.[1] ?? '☀️'}
                 </label>
               </div>
             )}
             {has('temp') && (
               <RoomSlider
-                label={`🌡️ Room temperature: ${Math.round(room.temp)} °C ${room.temp >= 30 ? '🥵' : room.temp <= 15 ? '🥶' : ''}`}
-                min={0}
-                max={45}
+                label={`${words.temp?.title ?? '🌡️ Room temperature'}: ${Math.round(room.temp)} °C ${words.temp ? '' : room.temp >= 30 ? '🥵' : room.temp <= 15 ? '🥶' : ''}`}
+                min={words.temp?.range?.[0] ?? 0}
+                max={words.temp?.range?.[1] ?? 45}
                 step={1}
                 value={room.temp}
                 onChange={(temp) => setRoom({ temp })}
@@ -2265,7 +2273,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             )}
             {has('distance') && (
               <RoomSlider
-                label={`📏 Hand distance: ${Math.round(room.distance)} cm`}
+                label={`${words.distance?.title ?? '📏 Hand distance'}: ${Math.round(room.distance)} cm`}
                 min={2}
                 max={200}
                 step={1}
@@ -2277,7 +2285,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             )}
             {has('soil') && (
               <RoomSlider
-                label={`🌱 Soil: ${Math.round(room.moisture * 100)}% wet ${room.moisture < 0.3 ? '(dry!)' : ''}`}
+                label={words.soil ? `${words.soil.title}: ${Math.round(room.moisture * 100)}%` : `🌱 Soil: ${Math.round(room.moisture * 100)}% wet ${room.moisture < 0.3 ? '(dry!)' : ''}`}
                 min={0}
                 max={1}
                 step={0.01}
@@ -2296,7 +2304,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                       room.motion ? 'border-lime-500 bg-lime-300' : 'border-lime-300 bg-lime-50'
                     }`}
                   >
-                    🚶 {room.motion ? 'Someone is there' : 'Walk past'}
+                    {words.pir ? (room.motion ? words.pir.off : words.pir.on) : `🚶 ${room.motion ? 'Someone is there' : 'Walk past'}`}
                   </button>
                 )}
                 {has('sound') && (
@@ -2306,12 +2314,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                       room.sound >= 0.5 ? 'border-purple-500 bg-purple-300' : 'border-purple-300 bg-purple-50'
                     }`}
                   >
-                    👏 Clap!
+                    {words.sound?.on ?? '👏 Clap!'}
                   </button>
                 )}
               </div>
             )}
-            <SensorControls types={NEW_SENSORS.filter((t) => has(t))} />
+            <SensorControls types={NEW_SENSORS.filter((t) => has(t))} words={current?.words} materials={current?.materials} cards={current?.cards} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
             {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
               <Phone

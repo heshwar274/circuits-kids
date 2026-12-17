@@ -14,6 +14,18 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 📖 School book missions: all 98 built (LIVE 17 December 2026)
+
+- **Every chapter of Classes 6 to 10 now has its two missions.** The 100 "Coming soon" places are filled by 98 new missions (two are shared: Mirror beam alarm in Classes 7 and 10, Electromagnet crane in Classes 8 and 10).
+- Each one has steps with hints, 💡 Help me, a finished version for teachers, a lesson with a quiz question, and works with blocks and typed code.
+- **60 new teaching sessions** on `/teacher`, one for each book chapter with new missions (122 sessions in all).
+- New parts: test probes 🔬, magnet sensor 🧭, electromagnet. A heater is a red light on a relay.
+- Bug fixed on the way: with typed code, a button nobody touched could look pressed for a moment just after Start.
+- **Where things are:** `src/book/class6.ts` … `class10.ts` (missions, made with `src/book/kit.ts`), `src/teach/books6to8.ts` and `books9to10.ts` (sessions).
+- **Checks:** `npm run test:missions` plays all 98 (add ` -- word` for some), `npm run test:teach`. After a change in a circuit: `npm run make:finished -- word`.
+- **A student's own class book is always open**, without waiting for the teacher (`src/openSteps.ts`). The Classes page still shows only what the teacher opened.
+- **To do:** a few missions should be tried by a real class, and a teacher should read the science.
+
 ## 📖 My school book: all NCERT classes 6 to 10 (LIVE 16 December 2026)
 
 - **The class they study in** is a must at sign-up. Older accounts are asked once after login ("Ask me later" is allowed), and it can be changed in ⚙️ My account.

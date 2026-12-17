@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useCircuit } from './store'
-import { PATH } from './path'
+import { PATH, gradeOfStep } from './path'
+import { bookGradeOf } from './schoolBooks'
 import { setCodeLookup } from './progress'
 import { Cloud } from './cloud'
 import type { Account, Session, Upload } from './cloud'
@@ -63,6 +64,8 @@ function joinProgress(theirs: Progress, mine: Progress): Progress {
   }
 }
 
+// how many steps count for a student: the main path and the missions of their own class's book
+const totalSteps = (grade?: string | null) => PATH.filter((_, i) => gradeOfStep(i) === undefined || gradeOfStep(i) === bookGradeOf(grade)).length
 const titleOf = (id: string) => PATH.find((p) => p.id === id)?.title ?? id
 
 // ---------- accounts from before the cloud ----------
@@ -93,7 +96,7 @@ function oldProgressOf(a: OldAccount): Progress {
 async function moveOldAccount(a: OldAccount, password: string): Promise<{ session?: Session; error?: string }> {
   if ((await oldHash(password, a.salt)) !== a.hash) return { error: 'That password is not right. Try again!' }
   const progress = oldProgressOf(a)
-  const upload: Upload = { progress, titles: Object.fromEntries(progress.completed.map((id) => [id, titleOf(id)])), total: PATH.length }
+  const upload: Upload = { progress, titles: Object.fromEntries(progress.completed.map((id) => [id, titleOf(id)])), total: totalSteps(a.grade) }
   const details: Partial<SignUpDetails> = {
     email: a.email ?? '',
     age: a.age,
@@ -297,7 +300,7 @@ async function flushSave(): Promise<void> {
     useAuth.setState({ syncing: 'saving' })
     const titles = Object.fromEntries(progress.completed.filter((id) => !sentCompleted.has(id)).map((id) => [id, titleOf(id)]))
     const sent = progress
-    const res = await Cloud.save({ progress: sent, titles, total: PATH.length })
+    const res = await Cloud.save({ progress: sent, titles, total: totalSteps(useAuth.getState().account?.grade) })
     if (useAuth.getState().player?.id !== player.id) return // logged out meanwhile
     if (res.ok) {
       sentCompleted = new Set(res.data.progress.completed)

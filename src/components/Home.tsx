@@ -1,8 +1,7 @@
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { PATH } from '../path'
-import { isOpen, useOpenSteps } from '../openSteps'
+import { classSteps, useTeacherSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
@@ -20,8 +19,8 @@ type HomeProps = {
 
 // the first screen: three big choices
 export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onLogout }: HomeProps) {
-  const open = useOpenSteps()
-  const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
+  const open = useTeacherSteps()
+  const path = classSteps(open) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)

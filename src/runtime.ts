@@ -90,6 +90,7 @@ type Params = {
   lang: 'blocks' | 'code'
   requireResistor: boolean
   env: Environment
+  heater?: boolean // this mission's relay switches a (model) heater
 }
 
 // what the code editor shows about the typed sketch while it runs
@@ -126,7 +127,7 @@ const NO_VIEW: CodeView = {
   serialMissed: false,
 }
 
-export function useRuntime({ running, program, code, lang, requireResistor, env }: Params) {
+export function useRuntime({ running, program, code, lang, requireResistor, env, heater }: Params) {
   const parts = useCircuit((s) => s.parts)
   const board = parts.find((p) => isBoard(p.type))
   const boardType = board?.type as BoardType | undefined
@@ -345,9 +346,15 @@ export function useRuntime({ running, program, code, lang, requireResistor, env 
         const fan = Math.max(0, ...state.parts.filter((p) => p.type === 'motor').map((p) => Math.abs(sim.motors.get(p.id) ?? 0)))
         if (fan > 0.05 && room.temp > 16) state.setRoom({ temp: Math.max(16, room.temp - 2.5 * fan * dt) })
       }
+
+      // 6. a heater (switched by a relay) warms things up; without it they slowly cool down to 20 °C
+      if (heater) {
+        const heating = sim.relaysOn.size > 0
+        if (heating || room.temp > 20) state.setRoom({ temp: Math.max(heating ? 0 : 20, Math.min(45, room.temp + (heating ? 2 : -1) * dt)) })
+      }
     }, TICK_MS)
     return () => clearInterval(timer)
-  }, [active, requireResistor, boardType, makeWorld, publish])
+  }, [active, requireResistor, boardType, heater, makeWorld, publish])
 
   // 👣 run exactly one line of the typed code
   const step = useCallback(() => {

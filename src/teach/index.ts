@@ -5,7 +5,10 @@ import { CHAPTERS, PATH } from '../path'
 import type { PathItem } from '../path'
 import { programToCode } from '../program'
 import { SOLUTIONS } from '../solutions'
+import { BOOK_6, BOOK_7, BOOK_8 } from './books6to8'
+import { BOOK_9, BOOK_10 } from './books9to10'
 import { CODING_SESSIONS } from './coding'
+import { make } from './make'
 import { OTHER_SESSIONS } from './others'
 import type { Demo, Experiment, SessionText } from './types'
 
@@ -36,11 +39,14 @@ export const demoCode = (d: Demo, upTo = d.lines.length) => d.lines.slice(0, upT
 // the phone and Bluetooth programs need the full mission screen: here they are only shown
 export const canRun = (code: string) => compile(code).ok
 
+// the school-book missions of each class
+const BOOK_SESSIONS: Record<number, SessionText[]> = { 6: BOOK_6.map(make), 7: BOOK_7.map(make), 8: BOOK_8.map(make), 9: BOOK_9.map(make), 10: BOOK_10.map(make) }
+
 let no = 0
-export const SESSIONS: Session[] = CHAPTERS.flatMap((_, chapter) =>
-  (chapter === 2 ? CODING_SESSIONS : OTHER_SESSIONS[chapter]).map((s): Session => {
+export const SESSIONS: Session[] = CHAPTERS.flatMap(({ grade }, chapter) =>
+  (grade ? BOOK_SESSIONS[grade] : chapter === 2 ? CODING_SESSIONS : OTHER_SESSIONS[chapter]).map((s): Session => {
     const items = s.steps.map((id) => PATH.find((p) => p.id === id)).filter((p) => p !== undefined)
-    const board: BoardType = chapter === 7 ? 'esp32' : 'arduino'
+    const board: BoardType = items.some((p) => p.kind === 'mission' && p.mission.parts.includes('esp32')) || chapter === 7 ? 'esp32' : 'arduino'
     const lessons = items.filter((p) => p.kind === 'lesson')
     return {
       ...s,

@@ -81,7 +81,7 @@ for (const s of SESSIONS) {
     const code = demoCode(d)
     if (!canRun(code)) {
       shown.push(`${s.title}: ${d.title}`)
-      check(s.chapter === 7, `${s.title}: "${d.title}" does not compile: ${run(code, s.board, 0).error}`)
+      check(s.board === 'esp32', `${s.title}: "${d.title}" does not compile: ${run(code, s.board, 0).error}`)
       continue
     }
     programs++
@@ -139,7 +139,7 @@ check(Math.abs(size(600) / size(1200) - 8) < 0.2, `twice as far is about 8 times
 check(fieldLines(bar).every((l) => Math.hypot(l.at(-1)![0] + 30, l.at(-1)![1]) < 6), 'field lines from N end at S')
 check(clipsLifted(10, 1) < 8 && clipsLifted(50, 3) >= 8, 'the crane starts too weak and can lift 8 clips')
 for (let i = 0; i < CHAPTERS.length; i++)
-  check(chapterItems(i).some((p) => p.kind === 'lesson' && p.lesson.slides.some((x) => x.title.startsWith('🧲 Magnet moment'))), `${CHAPTERS[i].title} needs a Magnet moment`)
+  if (!CHAPTERS[i].grade) check(chapterItems(i).some((p) => p.kind === 'lesson' && p.lesson.slides.some((x) => x.title.startsWith('🧲 Magnet moment'))), `${CHAPTERS[i].title} needs a Magnet moment`)
 const old = PATH.filter((p) => !['learn-magnets', 'learn-electromagnets', 'learn-generators'].includes(p.id)).map((p) => p.id)
 check(hasBadge(1, old, [BADGES[1].name]) && !hasBadge(1, old), 'a badge earned before the magnet lessons stays')
 

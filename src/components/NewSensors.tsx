@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { HeaderPins, Label, Print } from './MoreParts'
 import { Slab } from './shade3d'
-import { SENSOR_INFO } from '../sensors'
+import { MATERIALS, SENSOR_INFO } from '../sensors'
 import type { NewSensor, SensorRoom } from '../sensors'
 
 // ======================================================================
@@ -202,6 +202,37 @@ function Body({ type, powered, room, rotation }: Omit<Props, 'x' | 'y'> & { rota
           <rect x="38" y="16" width="34" height="38" rx="4" fill="#0f172a" stroke="#334155" strokeWidth="2" />
           <circle cx="55" cy="32" r="9" fill="#1e293b" stroke="#475569" strokeWidth="2" />
           {on && <Pulse cx={55} cy={32} r={10} color="#f87171" />}
+        </Pcb>
+      )
+    case 'probes': {
+      const thing = MATERIALS[room.material]
+      return (
+        <Pcb w={w} fill="#a16207" edge="#713f12" name="PROBES" powered={powered} rotation={rotation}>
+          {/* two metal tips, touching the thing to test */}
+          <path d="M 36 56 V 34 M 74 56 V 34" stroke="#e2e8f0" strokeWidth="4" strokeLinecap="round" />
+          <path d="M 36 34 V 26 M 74 34 V 26" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+          {room.material > 0 && (
+            <>
+              <rect x="26" y="17" width="58" height="22" rx="8" fill="#fef9c3" stroke="#ca8a04" strokeWidth="1.5" />
+              <text x="55" y="33.5" fontSize="15" textAnchor="middle">
+                {thing.emoji}
+              </text>
+            </>
+          )}
+          {powered && thing.level > 0.1 && <Pulse cx={55} cy={28} r={14} color="#fde047" />}
+        </Pcb>
+      )
+    }
+    case 'hall':
+      return (
+        <Pcb w={w} fill="#b91c1c" edge="#7f1d1d" name="HALL" powered={powered} rotation={rotation}>
+          {/* the small black chip that feels the magnet */}
+          <rect x="22" y="26" width="18" height="20" rx="2" fill="#111827" stroke="#000" />
+          {powered && room.magnet > 0.1 && <Pulse cx={31} cy={36} r={8 + 8 * room.magnet} color="#fca5a5" />}
+          <g style={{ transform: `translateX(${(1 - room.magnet) * 22}px)`, transition: 'transform 0.2s' }}>
+            <rect x="46" y="28" width="16" height="16" fill="#dc2626" stroke="#fff" />
+            <rect x="62" y="28" width="16" height="16" fill="#2563eb" stroke="#fff" />
+          </g>
         </Pcb>
       )
     case 'keypad':

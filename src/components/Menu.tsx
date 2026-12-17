@@ -5,7 +5,7 @@ import { Fragment, useState } from 'react'
 import { CHAPTERS, PATH } from '../path'
 import { BADGES, chapterItems, hasBadge } from '../badges'
 import { BadgesSeen } from '../auth'
-import { isOpen, useOpenSteps } from '../openSteps'
+import { classSteps, useTeacherSteps } from '../openSteps'
 import { BadgeMedal, BadgeShelf } from './Badges'
 
 type MenuProps = {
@@ -23,9 +23,9 @@ const MISSION_COLORS = [
 const LESSON_COLOR = 'bg-indigo-200 hover:bg-indigo-100'
 
 export default function Menu({ completed, onPick, onHome }: MenuProps) {
-  const open = useOpenSteps()
+  const open = useTeacherSteps()
   const [seen] = useState(BadgesSeen.get)
-  const path = PATH.filter((p) => isOpen(open, p.id)) // a class sees only what its teacher opened
+  const path = classSteps(open) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
 

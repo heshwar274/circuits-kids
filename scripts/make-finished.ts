@@ -6,6 +6,7 @@
 // A small search picks the order of the parts and lanes with the fewest crossings.
 import { writeFileSync } from 'node:fs'
 import { BOARDS, isBoard } from '../src/board'
+import { FINISHED_CIRCUITS } from '../src/finishedCircuits'
 import { GUIDES } from '../src/guides'
 import type { Stage } from '../src/guides'
 import type { Circuit } from '../src/missions'
@@ -18,7 +19,7 @@ import { DEFAULT_ROOM, PART_SIZES, TERMINALS, buildCircuit } from '../src/store'
 const FIRST_STAGE = ['lock']
 const LANE = 16
 const GAP = 30
-const FLIPS = ['resistor', 'switch', 'button', 'ldr', 'motor', 'pump', 'pot']
+const FLIPS = ['resistor', 'switch', 'button', 'ldr', 'motor', 'pump', 'emagnet', 'pot']
 
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
@@ -192,10 +193,17 @@ function solve(stage: Stage) {
   return layout(stage, best!.s, nets, base)
 }
 
+// words after the command: draw only missions with that in their id (and new ones), keep the others as they are
+const redo = process.argv.slice(2)
 const out: Record<string, Circuit> = {}
 let failures = 0
 for (const item of PATH) {
   if (item.kind !== 'mission' || item.mission.circuit) continue
+  const kept = FINISHED_CIRCUITS[item.id]
+  if (redo.length && kept && !redo.some((w) => item.id.includes(w))) {
+    out[item.id] = kept
+    continue
+  }
   const guide = GUIDES[item.id]
   const stage = guide && (FIRST_STAGE.includes(item.id) ? guide[0] : guide[guide.length - 1])
   if (!stage) {

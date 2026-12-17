@@ -1,29 +1,11 @@
-import type { Experiment, SessionText } from './types'
+import { make } from './make'
+import type { Short } from './make'
+import type { SessionText } from './types'
 
 // ======================================================================
 // Teaching sessions for every chapter except 3 (that one is in coding.ts).
 // From Chapter 4 on, the player adds a live-coding page by itself: the mission's program as real code.
 // ======================================================================
-
-type Short = [
-  title: string,
-  steps: string[],
-  hook: string,
-  ideas: [title: string, text: string][],
-  high: [emoji: string, title: string, text: string],
-  asks: [q: string, a: string][],
-  experiment?: Experiment,
-]
-
-const make = ([title, steps, hook, ideas, high, asks, experiment]: Short): SessionText => ({
-  title,
-  steps,
-  hook,
-  ideas: ideas.map(([t, text]) => ({ title: t, text })),
-  high: { emoji: high[0], title: high[1], text: high[2] },
-  asks: asks.map(([q, a]) => ({ q, a })),
-  experiment,
-})
 
 // ---------- Chapter 1: Electricity basics ----------
 

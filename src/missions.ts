@@ -4,6 +4,7 @@ import { MISSIONS2 } from './missions2'
 import { MISSIONS3 } from './missions3'
 import { MISSIONS3B } from './missions3b'
 import { MISSIONS_REAL } from './missionsReal'
+import { BOOK_MISSIONS } from './book'
 
 // What the app knows about the board right now.
 export type Status = {
@@ -193,8 +194,16 @@ export type Mission = {
   phone?: 'wifi' | 'bluetooth' // how the ESP32 talks to the phone in this mission
   trace?: 'full' | 'start' // 👻 ghost letters: the whole line (default) or only its first word
   keepFlags?: string[] // flags from an earlier run that still count after the code is changed (normally all are wiped)
+  materials?: number[] // 🔬 what the test probes can touch in this mission (places in MATERIALS)
+  words?: Partial<Record<PartType, SensorWords>> // what a sensor's control is called in this mission
+  cards?: { emoji: string; name: string }[] // 💳 what the cards of the card reader are in this mission
+  lamp?: boolean // a lamp shines at the light sensor: its light fades with the distance (inverse square)
+  heater?: boolean // a relay switches a (model) heater: it warms the room, and the room cools down by itself
   circuit?: Circuit // 🐞 fix-the-bug missions: the circuit is already built when the mission starts
 }
+
+// on: the button that makes it happen, off: the button that stops it. Sliders only use the title and the two ends.
+export type SensorWords = { title: string; on?: string; off?: string; ends?: [string, string]; range?: [number, number] }
 
 // A ready-made circuit: parts with a short name (key), and wires between "key.leg" ends.
 export type Circuit = {
@@ -903,6 +912,7 @@ export const MISSIONS: Mission[] = [
   },
   ...MISSIONS2,
   ...MISSIONS_REAL,
+  ...BOOK_MISSIONS.map((b) => b.mission),
   ...MISSIONS3,
   ...MISSIONS3B,
 ]

@@ -23,7 +23,7 @@ const chapterId = (no: number) => `book-chapter-${no}`
 
 // 📖 My school book: the missions and lessons that belong to each chapter of the school book
 export default function SchoolBook({ completed, place, onPlace, onPick, onHome }: SchoolBookProps) {
-  const open = useOpenSteps() // a class opens only what its teacher opened
+  const open = useOpenSteps() // their own book, and what their teacher opened
   const dark = useScreenTheme((s) => s.dark)
   // a student sees only the book of their own class, and the books their teacher opened. Guests can look at all of them.
   const guest = useAuth((s) => s.status === 'guest')

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { BADGES, chapterItems, chapterSummary, earnedBadges, hasBadge } from '../badges'
 import type { Badge } from '../badges'
 import { CHAPTERS } from '../path'
+import { bookGradeOf } from '../schoolBooks'
 import { useCircuit } from '../store'
 import { BadgesSeen, useAuth } from '../auth'
-import { isOpen, useOpenSteps } from '../openSteps'
+import { isOpen, useTeacherSteps } from '../openSteps'
 import type { OpenSteps } from '../openSteps'
 import Mascot from './Mascot'
 
@@ -36,14 +37,20 @@ export function BadgeMedal({ badge, locked = false, size = 64 }: { badge: Badge;
 }
 
 // a class sees only the badges of chapters its teacher opened (at least partly), plus any it already earned
-const badgesFor = (open: OpenSteps, completed: string[], seen?: string[]) =>
-  BADGES.filter((b) => hasBadge(b.chapter, completed, seen) || chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
+// (a class-book badge shows only to students of that class, or once it is earned)
+const badgesFor = (open: OpenSteps, completed: string[], seen?: string[]) => {
+  const mine = bookGradeOf(useAuth.getState().account?.grade)
+  return BADGES.filter((b) => {
+    const { grade } = CHAPTERS[b.chapter]
+    return hasBadge(b.chapter, completed, seen) || (grade ? grade === mine : chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
+  })
+}
 
 // the badges in a row: earned ones in colour, the rest locked
 export function BadgeShelf({ completed }: { completed: string[] }) {
   const [seen] = useState(BadgesSeen.get)
   const count = earnedBadges(completed, seen).length
-  const badges = badgesFor(useOpenSteps(), completed, seen)
+  const badges = badgesFor(useTeacherSteps(), completed, seen)
   // phones: one short row you swipe sideways; tap "See names" for the full shelf
   const [open, setOpen] = useState(false)
   return (
@@ -69,7 +76,7 @@ export function BadgeShelf({ completed }: { completed: string[] }) {
             >
               <BadgeMedal badge={b} locked={!got} size={56} />
               <span className={`mt-1 text-xs font-extrabold leading-tight sm:block ${open ? 'block' : 'hidden'} ${got ? 'text-slate-800' : 'text-slate-400'}`}>{b.name}</span>
-              {!got && <span className={`text-[10px] font-bold text-slate-400 sm:block ${open ? 'block' : 'hidden'}`}>Chapter {b.chapter + 1}</span>}
+              {!got && <span className={`text-[10px] font-bold text-slate-400 sm:block ${open ? 'block' : 'hidden'}`}>{CHAPTERS[b.chapter].grade ? 'My school book' : `Chapter ${b.chapter + 1}`}</span>}
             </div>
           )
         })}
@@ -118,7 +125,7 @@ export function BadgeCelebration() {
   const screen = useCircuit((s) => s.screen)
   const openClasses = useCircuit((s) => s.openClasses)
   const player = useAuth((s) => s.player)
-  const open = useOpenSteps()
+  const open = useTeacherSteps()
   const [seen, setSeen] = useState(() => readSeen(player?.id ?? null))
 
   const badge = screen === 'play' ? undefined : earnedBadges(completed).find((b) => !seen.includes(b.name))

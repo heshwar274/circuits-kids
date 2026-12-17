@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Answer, FinishedStep, StaffClass, Student } from '../cloud'
 import { chapterItems } from '../badges'
-import { isOpen, openSteps } from '../openSteps'
+import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { when } from '../staffText'
 import { Message, Popup } from './staff'
@@ -25,7 +25,7 @@ export function StudentProgress({
 }) {
   const [done, setDone] = useState<Map<string, number> | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const open = openSteps(cls?.visible)
+  const open = studentSteps(cls?.visible, student.grade)
 
   useEffect(() => {
     let alive = true
@@ -42,7 +42,7 @@ export function StudentProgress({
   return (
     <Popup title={`${student.avatar} ${student.username}`} onClose={onClose}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
-        {cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not opened for this class
+        {cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not open for this student
       </p>
       {error && <Message kind="error">{error}</Message>}
       {!done && !error && <p className="font-semibold text-slate-500">Loading…</p>}

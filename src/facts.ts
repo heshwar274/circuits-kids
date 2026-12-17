@@ -82,6 +82,13 @@ export function computeFacts(i: Input): string[] {
   const buzzing = [...sim.sounding.keys()].some((id) => byCode(idle?.sounding ?? new Set(), id))
   if (running && turning('motor')) f.push('spin')
   if (running && turning('pump')) f.push('pumping')
+  if (running && turning('emagnet')) f.push('magnetOn')
+  if (!hasBoard && types.has('emagnet')) {
+    const test = simulate(parts.map((p) => ({ ...p, pressed: true, closed: true })), i.wires, i.requireResistor, i.env)
+    if (parts.some((p) => p.type === 'emagnet' && test.motors.has(p.id))) f.push('magnetWired')
+  }
+  if (litLeds.length) f.push(`litCount:${litLeds.length}`)
+  if (running && turning('motor')) f.push(`speed:${Math.round(10 * Math.max(...parts.filter((p) => p.type === 'motor').map((p) => Math.abs(sim.motors.get(p.id) ?? 0))))}`)
   if (running && sim.transistorsOn.size) f.push('transistorOn')
   // the light divider: a light sensor and a resistor meet at a transistor's B leg
   const transistors = parts.filter((p) => p.type === 'transistor')
@@ -116,9 +123,10 @@ export function computeFacts(i: Input): string[] {
     if (test.lit.size > 0 && test.burnt.size === 0) f.push('ledWired')
     if (parts.filter((p) => p.type === 'led').length >= 3 && parts.filter((p) => p.type === 'led').every((p) => test.lit.has(p.id)))
       f.push('allLedsWired')
+    if (test.burnt.size === 0 && leds.every((p) => test.lit.has(p.id))) f.push(`ledsWired:${leds.length}`)
     if (test.rgb.size > 0 && test.rgbBurnt.size === 0) f.push('rgbWired')
     if (test.sounding.size > 0) f.push('buzzerWired')
-    if (parts.some((p) => (p.type === 'motor' || p.type === 'pump') && test.motors.has(p.id))) f.push('motorWired')
+    if (parts.some((p) => (p.type === 'motor' || p.type === 'pump' || p.type === 'emagnet') && test.motors.has(p.id))) f.push('motorWired')
     if (test.relaysOn.size > 0) f.push('relayWired')
     if (sim.overloadedPins.length) f.push('pinOverload')
 
@@ -128,10 +136,25 @@ export function computeFacts(i: Input): string[] {
     const pinOf = (partId: number, term: string) =>
       [...def.top, ...def.bottom].find((pin) => node(board.id, pin) === node(partId, term))
     const isGnd = (pin?: string) => pin === 'GND' || pin === 'GND2'
+    const switchPins = new Set(
+      parts
+        .filter((p) => p.type === 'switch')
+        .map((p) => [pinOf(p.id, 'a'), pinOf(p.id, 'b')])
+        .map(([a, b]) => (isGnd(a) ? b : isGnd(b) ? a : undefined))
+        .filter((pin) => pin && def.digital.includes(pin)),
+    )
+    if (switchPins.size) f.push(`switchesToPin:${switchPins.size}`)
+    const buttonPins = new Set<string>()
     parts.forEach((p) => {
       if (p.type === 'button') {
         const [a, b] = [pinOf(p.id, 'a'), pinOf(p.id, 'b')]
-        if ((isGnd(a) && b && def.digital.includes(b)) || (isGnd(b) && a && def.digital.includes(a))) f.push('buttonToPin')
+        const pin = isGnd(a) && b && def.digital.includes(b) ? b : isGnd(b) && a && def.digital.includes(a) ? a : ''
+        if (pin) {
+          f.push('buttonToPin')
+          buttonPins.add(pin)
+          f.push(`buttonsToPin:${buttonPins.size}`)
+          if (p.pressed) f.push(`press:${pin}`) // which button is held down
+        }
       }
       if (p.type === 'pot') {
         const ends = [pinOf(p.id, 'a'), pinOf(p.id, 'b')]
@@ -147,7 +170,7 @@ export function computeFacts(i: Input): string[] {
   // what the screen shows: each number and word, e.g. lcdNum:12, lcdWord:riya
   if (i.displayOn) {
     const shown = i.out.lcd.join(' ')
-    shown.match(/-?\d+/g)?.forEach((n) => f.push(`lcdNum:${Number(n)}`))
+    shown.match(/-?\d+(\.\d+)?/g)?.forEach((n) => f.push(`lcdNum:${Number(n)}`))
     shown.match(/[a-z]+/gi)?.forEach((w) => f.push(`lcdWord:${w.toLowerCase()}`))
   }
   i.servoAngles.forEach((a) => f.push(`servo:${Math.round(a / 10) * 10}`))
@@ -190,6 +213,11 @@ export function computeFacts(i: Input): string[] {
   if (room.irButton) f.push(`irButton:${room.irButton}`)
   if (room.keypadCode) f.push(`keypad:${room.keypadCode}`)
   if (room.card) f.push(`card:${room.card}`)
+  // the same as numbers, for missions that compare what is measured with what the code shows
+  f.push(`tempNow:${Math.round(room.temp)}`, `distNow:${Math.round(room.distance)}`, `lightNow:${Math.round(i.light * 10)}`)
+  f.push(`gasNow:${Math.round(room.gas * 10)}`, `magnetNow:${Math.round(room.magnet * 10)}`, `soilNow:${Math.round(room.moisture * 10)}`, `material:${room.material}`)
+  f.push(`switchesOn:${parts.filter((p) => p.type === 'switch' && p.closed).length}`)
+  parts.forEach((p) => p.type === 'pot' && f.push(`knobNow:${Math.round((p.knob ?? 0.5) * 10)}`))
   if (i.light <= 0.35) f.push('dark')
   if (i.light >= 0.7) f.push('bright')
 

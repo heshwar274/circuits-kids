@@ -349,8 +349,9 @@ function stmtCode(s: Stmt, board: BoardType, pad: string): string[] {
     case 'lcd':
       return [
         `${pad}lcd.setCursor(0, ${s.line - 1});`,
-        `${pad}lcd.print(${quote(s.text + (s.value ? ' ' : ''))});`,
-        ...(s.value ? [`${pad}lcd.print(${v(s.value)});`] : []),
+        // (spaces wipe what is left of a longer text that stood on this line before)
+        `${pad}lcd.print(${quote(s.value ? s.text + ' ' : sharedLines.has(s.line) ? s.text.padEnd(16) : s.text)});`,
+        ...(s.value ? [`${pad}lcd.print(${v(s.value)});`, `${pad}lcd.print("   ");`] : []),
       ]
     case 'lcdClear':
       return [`${pad}lcd.clear();`]
@@ -361,8 +362,13 @@ function stmtCode(s: Stmt, board: BoardType, pad: string): string[] {
   }
 }
 
+// screen lines that more than one block writes to
+let sharedLines = new Set<number>()
+
 export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 'bluetooth' = 'wifi'): string {
   const info = scanProgram(p)
+  const used = programStmts(p).flatMap((s) => (s.t === 'lcd' ? [s.line] : []))
+  sharedLines = new Set(used.filter((l, i) => used.indexOf(l) !== i))
   const lines: string[] = [`// Made with Circuit Kids blocks for the ${BOARDS[board].name}`]
   if (info.servos.size) lines.push(board === 'esp32' ? '#include <ESP32Servo.h>' : '#include <Servo.h>')
   if (info.usesLcd) lines.push('#include <LiquidCrystal_I2C.h>')
@@ -381,7 +387,17 @@ export function programToCode(p: Program, board: BoardType, phoneLink: 'wifi' | 
   if (info.special.has('keypad')) lines.push('KidsKeypad keypad;')
   if (info.special.has('card')) lines.push('KidsCardReader reader;')
   if (info.special.has('steps')) lines.push('KidsSteps steps;')
-  info.vars.forEach((name) => lines.push(`float ${name} = 0;`))
+  // a variable that only ever holds whole numbers is an int, the others are float
+  const decimal = new Set<string>()
+  const whole = (v: Value): boolean => (v.k === 'num' ? Number.isInteger(v.n) : v.k === 'var' ? !decimal.has(v.name) : v.k !== 'temp' && v.k !== 'dhtTemp' && v.k !== 'humidity')
+  for (let before = -1; before !== decimal.size; ) {
+    before = decimal.size
+    programStmts(p).forEach((s) => {
+      if (s.t === 'change' && !whole(s.by)) decimal.add(s.name)
+      if (s.t === 'set' && (s.op === '÷' || !whole(s.a) || (s.op && !whole(s.b)))) decimal.add(s.name)
+    })
+  }
+  info.vars.forEach((name) => lines.push(`${decimal.has(name) ? 'float' : 'int'} ${name} = 0;`))
   info.servos.forEach((pin) => lines.push(`Servo servo${pinCode(pin)};`))
   if (info.usesLcd) lines.push('LiquidCrystal_I2C lcd(0x27, 16, 2);')
   if (info.usesPhone) lines.push('KidsPhone phone;')
@@ -587,7 +603,8 @@ export function stepMachine(m: Machine, w: World, now: number): boolean {
         break
       }
       case 'wait':
-        m.waitUntil = now + Math.max(0.01, val(s.secs)) * 1000
+        // count from when the last wait ended (not from this tick), so many short waits add up to the right time
+        m.waitUntil = (now - m.waitUntil < 100 ? m.waitUntil : now) + Math.max(0.01, val(s.secs)) * 1000
         return changed
       case 'repeat': {
         const times = Math.floor(val(s.times))
