@@ -16,7 +16,7 @@ import CodeHelp from './components/CodeHelp'
 import { NewSensorPart } from './components/NewSensors'
 import { Shade3dDefs } from './components/shade3d'
 import { useBoardView } from './useBoardView'
-import { usePhone, useShortScreen } from './useScreen'
+import { usePhone, useTouchScreen, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
 import LabPanel from './components/LabPanel'
 import LabPart from './components/LabPart'
@@ -62,6 +62,8 @@ import type { Mission, Status } from './missions'
 
 type ShelfCat = 'basics' | 'light' | 'move' | 'control' | 'boards' | 'sensors'
 // the tabs of the Free Build shelf
+// on a touch screen a wire can have this many corners: one more tap on the empty board takes the wire away
+const TOUCH_CORNERS = 3
 const SHELF_CATS: { id: ShelfCat; name: string; emoji: string }[] = [
   { id: 'basics', name: 'Basics', emoji: '🔋' },
   { id: 'light', name: 'Light & sound', emoji: '💡' },
@@ -410,6 +412,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // a wire the kid is currently dragging out of a terminal
   // drag: the finger is still down (let go away from a dot = a corner, then keep tapping)
   const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number; bends: Pt[]; drag: boolean; sx: number; sy: number } | null>(null)
+  const [wireDropped, setWireDropped] = useState(false) // a wire was just taken away after too many taps: Volt says so for a moment
+  useEffect(() => {
+    if (!wireDropped) return
+    const t = setTimeout(() => setWireDropped(false), 5000)
+    return () => clearTimeout(t)
+  }, [wireDropped])
 
   // ---------- which mission are we on? (-1 = free build) ----------
   const item = PATH[step]
@@ -467,6 +475,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
   // ---------- 📱 phones: upright (narrow) or sideways (short) ----------
   const phone = usePhone()
+  const touch = useTouchScreen()
+  // a finger needs dots of the same size on the glass, also when the board is zoomed out
+  const dotSize = touch ? Math.min(26, Math.max(10, 16 / view.s)) : 10
   const short = useShortScreen()
   const compact = phone || short
   const [menuOpen, setMenuOpen] = useState(false) // ⚙️ sound / theme / full screen, on phones
@@ -1058,6 +1069,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (heldBack && wiringProblem) message = `🔌 Almost! ${wiringProblem.text}`
   if (untested) message = '✅ Your code looks right! Now press ▶ Start once to test it on the board.'
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
+  if (wireDropped) message = 'I took that wire away. To start again, tap a dot, then tap the dot where the wire should end.'
 
   // ---------- 💡 hints: right away for a mistake, after 2 minutes for being stuck ----------
   // a mistake: the same order as Volt's messages above (the last one wins), plus the parts to ring
@@ -1208,9 +1220,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   }
 
   // the terminal closest to a point (if close enough), ignoring the starting part
-  const nearestTerminal = (x: number, y: number, ignorePartId: number): TerminalRef | null => {
+  const nearestTerminal = (x: number, y: number, ignorePartId?: number): TerminalRef | null => {
     let best: TerminalRef | null = null
-    let bestDist = SNAP_DISTANCE
+    let bestDist = touch ? Math.min(60, Math.max(SNAP_DISTANCE, 22 / view.s)) : SNAP_DISTANCE
     parts.forEach((p) => {
       if (p.id === ignorePartId) return
       TERMINALS[p.type].forEach((t) => {
@@ -1306,7 +1318,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- laying wires: tap a dot, tap the board for corners, tap another dot to finish ----------
   // the little "tap for a corner" tip only helps while kids are learning to wire (chapters 1 and 2)
   const wireTips = !!current && step >= 0 && step < PATH.findIndex((p) => p.id === CHAPTERS[2].from)
-  const finishOrBend = (pt: Pt) => {
+  const finishOrBend = (pt: Pt, finger: boolean) => {
     if (!pending) return
     const target = nearestTerminal(pt.x, pt.y, pending.from.partId)
     if (target) {
@@ -1315,15 +1327,22 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       return
     }
     const start = pointOf(pending.from)
-    if (Math.hypot(pt.x - start.x, pt.y - start.y) < 14) return setPending(null) // tapped the start again: cancel
+    if (Math.hypot(pt.x - start.x, pt.y - start.y) < Math.max(14, dotSize)) return setPending(null) // tapped the start again: cancel
+    // a finger has no Esc key: too many taps on the empty board mean "I don't want this wire"
+    if (finger && pending.bends.length >= TOUCH_CORNERS) {
+      setPending(null)
+      return setWireDropped(true)
+    }
     setPending({ ...pending, x: pt.x, y: pt.y, bends: [...pending.bends, pt], drag: false })
   }
 
-  const startWire = (e: React.PointerEvent<SVGCircleElement>, from: TerminalRef) => {
+  const startWire = (e: React.PointerEvent<SVGCircleElement>, dot: TerminalRef) => {
     e.preventDefault()
     e.stopPropagation()
     const pt = boardPoint(e)
-    if (pending) return finishOrBend(pt) // already laying a wire: this dot finishes it
+    if (pending) return finishOrBend(pt, e.pointerType !== 'mouse') // already laying a wire: this dot finishes it
+    const from = (touch && nearestTerminal(pt.x, pt.y)) || dot // big dots can overlap: take the one nearest to the finger
+    setWireDropped(false)
     setPending({ from, x: pt.x, y: pt.y, bends: [], drag: true, sx: pt.x, sy: pt.y })
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -1337,8 +1356,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const endWire = (e: React.PointerEvent) => {
     if (!pending?.drag) return
     const pt = boardPoint(e)
-    if (Math.hypot(pt.x - pending.sx, pt.y - pending.sy) < 8) return setPending({ ...pending, drag: false }) // just a tap
-    finishOrBend(pt)
+    if (Math.hypot(pt.x - pending.sx, pt.y - pending.sy) < (touch ? Math.max(8, 10 / view.s) : 8)) return setPending({ ...pending, drag: false }) // just a tap
+    finishOrBend(pt, e.pointerType !== 'mouse')
   }
 
   // Esc drops the wire being laid
@@ -2050,7 +2069,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 onPointerMove={moveWire}
                 onPointerDown={(e) => {
                   e.stopPropagation()
-                  finishOrBend(boardPoint(e))
+                  finishOrBend(boardPoint(e), e.pointerType !== 'mouse')
                 }}
               />
               {pending.bends.map((b, i) => (
@@ -2068,7 +2087,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 paintOrder="stroke"
                 pointerEvents="none"
               >
-                Tap for a corner · tap a dot to finish · Esc to cancel
+                {phone ? 'Tap a dot to finish' : 'Tap for a corner · tap a dot to finish · Esc to cancel'}
               </text>
               )}
             </>
@@ -2085,7 +2104,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   key={key(r)}
                   cx={pt.x}
                   cy={pt.y}
-                  r={isTarget ? 13 : 10}
+                  r={isTarget ? dotSize + 3 : dotSize}
                   fill={isTarget ? 'rgba(34,197,94,0.45)' : 'transparent'}
                   stroke={isTarget ? '#22c55e' : 'none'}
                   strokeWidth="3"
@@ -2121,7 +2140,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         </svg>
 
         {/* 🔍 zoom buttons, and on upright phones the 🧰 tools button (right side of the board) */}
-        {!hideCircuit && (
+        {!hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
           <div
             className={`absolute z-10 flex gap-1.5 ${tidy && !phone ? 'top-3' : 'top-1/2 -translate-y-1/2 flex-col'} ${
               !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
@@ -2156,7 +2175,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         )}
 
         {/* 👆 first time on a touch screen: how to move around the board (a bubble next to the ✋ button) */}
-        {!hideCircuit && moveTip && !moveMode && !tidy && (
+        {!hideCircuit && moveTip && !moveMode && !tidy && !(touch && pending) && (
           <button
             onClick={closeMoveTip}
             className={`absolute top-1/2 z-10 w-56 -translate-y-1/2 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${

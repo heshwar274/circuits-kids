@@ -14,6 +14,12 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 👆 Easier wires on phones (LIVE 17 December 2026)
+
+- **Too many taps on the empty board** (the 4th) take the unfinished wire away, and Volt says so. With a mouse nothing changes (Esc cancels).
+- **Bigger touch area around the dots** on touch screens, also when zoomed out; the dot nearest to the finger is taken.
+- **The zoom buttons hide** while a finger lays a wire. Code: `TOUCH_CORNERS`, `dotSize` and `nearestTerminal` in `src/Playground.tsx`.
+
 ## 🔬 Experiments: every chapter with and without an Arduino (LIVE 17 December 2026)
 
 - **65 new missions without an Arduino** ("experiments") and one with it (Brake in time, Class 9). Every chapter of Classes 6 to 10 now has at least one of each, 5 missions at most.

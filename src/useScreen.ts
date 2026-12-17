@@ -17,3 +17,6 @@ export const usePhone = () => useMedia('(max-width: 767px)')
 
 // a phone turned sideways: very little height
 export const useShortScreen = () => useMedia('(max-height: 500px)')
+
+// the main pointer is a finger (phones and tablets)
+export const useTouchScreen = () => useMedia('(pointer: coarse)')
