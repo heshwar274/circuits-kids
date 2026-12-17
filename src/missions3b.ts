@@ -13,7 +13,7 @@ export const MISSIONS3B: Mission[] = [
   {
     id: 'code-upside',
     title: 'The upside-down lamp',
-    parts: ['arduino', 'button', 'led', 'resistor'],
+    parts: ['arduino', 'breadboard', 'button', 'led', 'resistor'],
     requireResistor: true,
     code: `// The upside-down lamp: copy the button onto the LED.
 `,
@@ -25,8 +25,8 @@ export const MISSIONS3B: Mission[] = [
     steps: [
       {
         label: 'Wire pin 13 → resistor → LED → GND',
-        hint: 'Wire pin 13 → resistor → LED long leg (+). LED short leg → GND.',
-        check: (s) => now(s, 'ledWired'),
+        hint: 'Push the resistor and the LED into the breadboard, so the long leg shares a number with the resistor. Then 2 wires: pin 13 to the resistor, and the LED’s short leg to GND.',
+        check: (s) => now(s, 'ledWired', 'plugged:led', 'plugged:resistor'),
       },
       {
         label: 'Wire a button from pin 2 to GND',
@@ -143,7 +143,7 @@ void loop() {
   {
     id: 'code-button',
     title: 'Button lamp in code',
-    parts: ['arduino', 'button', 'led', 'resistor'],
+    parts: ['arduino', 'breadboard', 'button', 'led', 'resistor'],
     requireResistor: true,
     code: `// Button lamp: press = light ON, let go = light OFF.
 `,
@@ -155,8 +155,8 @@ void loop() {
     steps: [
       {
         label: 'Wire the LED (pin 13) and the button (pin 2 → GND)',
-        hint: 'Pin 13 → resistor → LED → GND. Then a button from pin 2 to GND.',
-        check: (s) => now(s, 'ledWired', 'buttonToPin'),
+        hint: 'Push the resistor, the LED and the button into the breadboard. Then wires: pin 13 to the resistor, the LED’s short leg to GND, and the button from pin 2 to GND.',
+        check: (s) => now(s, 'ledWired', 'plugged:led', 'plugged:resistor', 'buttonToPin', 'plugged:button'),
       },
       {
         label: 'Type setup() and loop()',

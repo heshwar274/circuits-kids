@@ -1,3 +1,6 @@
+import { canPlug, holeAt, joinedLegs, plugsOf, snapToHoles } from './breadboard'
+import { COLS, ROWS, ROW_Y, colX, stripOf } from './breadboardShape'
+import Breadboard from './components/Breadboard'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Battery from './components/Battery'
 import LED from './components/LED'
@@ -105,6 +108,7 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; c
   { type: 'transistor', name: 'Transistor', emoji: '', color: 'bg-purple-300 hover:bg-purple-200', cat: 'control' },
   { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200', cat: 'boards' },
   { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300', cat: 'boards' },
+  { type: 'breadboard', name: 'Breadboard', emoji: '🔳', color: 'bg-stone-300 hover:bg-stone-200', cat: 'boards' },
   { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100', cat: 'sensors' },
   { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100', cat: 'sensors' },
   { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100', cat: 'sensors' },
@@ -164,6 +168,7 @@ const PART_NAMES: Record<PartType, string> = {
   transistor: 'transistor',
   arduino: 'Arduino',
   esp32: 'ESP32',
+  breadboard: 'breadboard',
   temp: 'temperature sensor',
   distance: 'distance sensor',
   pir: 'motion sensor',
@@ -188,6 +193,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
   ...Object.fromEntries(NEW_SENSORS.map((t) => [t, { title: `${SENSOR_INFO[t].emoji} ${SENSOR_INFO[t].name}`, text: SENSOR_INFO[t].help }])),
   motor: { title: '🌀 Motor', text: 'Turns electricity into spinning. It needs lots of current (more than a board pin can give), so use a battery, a transistor or a relay. Swap its wires to spin the other way.' },
   transistor: { title: 'Transistor (NPN)', text: 'A tiny current into B (through a resistor!) lets a big current flow from C to E. Put the motor or LED between + and C, and connect E to −.' },
+  breadboard: { title: '🔳 Breadboard', text: 'Push the legs of your parts into the holes. The 5 holes above one number are joined inside, and so are the 5 below. The long lines are joined all the way. Tap a hole to see its group.' },
   arduino: { title: '🟦 Arduino Uno', text: 'A tiny computer. Pins with ~ can dim. 5V and GND give power to sensors. Pin 13 also has a little built-in light, L.' },
   esp32: { title: '⬛ ESP32', text: 'Like an Arduino, but with WiFi and Bluetooth. Its pins give 3.3 V, not 5 V. Use the 3V3 pin to power sensors. Analog pins: 32 to 35.' },
   temp: { title: '🌡️ Temperature sensor (TMP36)', text: 'VCC to {power}, GND to GND, OUT to an analog pin. The "temperature °C" value block turns its voltage into degrees. Change the room temperature in the corner.' },
@@ -249,6 +255,7 @@ const chipClass = (active: boolean) =>
 // the name of a dot, shown while a wire is laid to it ('' = it has no special side)
 const DOT_NAMES: Record<string, string> = { pos: '+', neg: '−', anode: '+ long leg', cathode: '− short leg', vcc: 'VCC (+)', gnd: 'GND (−)', GND: 'GND (−)', GND2: 'GND (−)', '5V': '5V (+)', '3V3': '3.3V (+)' }
 function dotName(type: PartType, term: string) {
+  if (type === 'breadboard') return term[0] === 'p' ? '+ line' : term[0] === 'm' ? '− line' : term
   if (DOT_NAMES[term]) return DOT_NAMES[term]
   if (!isBoard(type)) return ''
   const label = pinLabel(type, term)
@@ -438,7 +445,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const svgRef = useRef<SVGSVGElement>(null)
   // remembers which part is being dragged and where we grabbed it
   // turn: grabbed a potentiometer by its knob, so dragging turns it instead of moving the part
-  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean; turn?: { cx: number; cy: number; rot: number } } | null>(null)
+  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean; riders: number[]; turn?: { cx: number; cy: number; rot: number } } | null>(null)
   // a wire the kid is currently dragging out of a terminal
   // drag: the finger is still down (let go away from a dot = a corner, then keep tapping)
   const [pending, setPending] = useState<{ from: TerminalRef; x: number; y: number; bends: Pt[]; drag: boolean; sx: number; sy: number } | null>(null)
@@ -458,7 +465,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const [shelfCat, setShelfCat] = useState<ShelfCat>('basics')
   const partName = (t: PartType) => (isLabPart(t) ? current?.lab?.part.name ?? PART_NAMES[t] : PART_NAMES[t])
   const shelfAll = [
-    ...SHELF_ALL.filter((s) => !current || current.parts.includes(s.type)),
+    ...SHELF_ALL.filter((s) => !current || current.parts.includes(s.type) || (s.type === 'breadboard' && current.parts.some(isBoard) && current.parts.some(canPlug))), // (a breadboard may be used with every board)
     // 🔬 the experiment part stands on the shelf of its own mission only
     ...(current?.lab ? [{ type: (current.lab.cell ? 'labcell' : 'lab') as PartType, name: current.lab.part.name, emoji: current.lab.part.emoji, color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' as ShelfCat }] : []),
   ]
@@ -501,6 +508,20 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     }
   }
   const { view, viewRef, fit } = boardView
+  const voltRef = useRef<HTMLDivElement>(null)
+  // 🔳 phones: no room beside a breadboard. So nothing moves away, but after adding or plugging in a part
+  // the whole circuit is shown above Volt's box (not at other moments: the player may have zoomed in).
+  const fitHoles = useCallback((now: boolean) => {
+    const all = useCircuit.getState().parts
+    const svg = svgRef.current
+    if (!svg || !all.some((p) => p.type === 'breadboard')) return false
+    if (now) {
+      const r = svg.getBoundingClientRect()
+      const free = (voltRef.current?.getBoundingClientRect().top ?? r.bottom) - r.top
+      fit(all.map(partBox), 12, { width: r.width - 48, height: Math.max(free, r.height * 0.5) })
+    }
+    return true
+  }, [fit])
   const tf = `translate(${view.x} ${view.y}) scale(${view.s})` // board units → screen
 
   // ---------- 📱 phones: upright (narrow) or sideways (short) ----------
@@ -763,9 +784,13 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // A mission's parts must all be wired into the circuit, and a button or switch must really
   // control something. Otherwise a step could pass with a part just lying on the board
   // (e.g. the motor spinning while a loose, unwired button is pressed).
+  const plugs = plugsOf(parts) // 🔳 the legs in the breadboard
+  const strips = (id: number) => new Set(plugs.filter((x) => x.leg.partId === id).map((x) => stripOf(x.hole.term)))
   const wiringProblem = ((): { text: string; parts: number[] } | null => {
     if (!current) return null
-    const ends = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
+    const ends = joinedLegs(parts, wires)
+    // the first breadboard mission: pushing a part in comes before joining it
+    const practice = current.id === 'first-breadboard'
     const LEG_WORDS: Record<string, string> = { pos: '+', neg: '−', anode: 'long (+)', cathode: 'short (−)', a: 'left', b: 'right', w: 'middle', e: 'E', base: 'B', c: 'C' }
     const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'emagnet', 'ldr', 'transistor', 'pot', 'lab', 'labcell']
     for (const p of parts) {
@@ -774,7 +799,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       const legs = TERMINALS[p.type].map((t) => t.name)
       const wired = legs.filter((t) => ends.has(key({ partId: p.id, term: t })))
       const need = p.type === 'pot' ? 2 : legs.length // a knob may use just two of its legs
-      if (wired.length < need) {
+      if (wired.length < need && !practice) {
         const open = legs.filter((t) => !wired.includes(t)).map((t) => LEG_WORDS[t] ?? t)
         return {
           parts: [p.id],
@@ -783,8 +808,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             : `Your ${name} is on the board but not connected to anything. Wire it into the circuit (or delete it if you don't need it).`,
         }
       }
-      if (new Set(wired.map((t) => sim.nodeOf({ partId: p.id, term: t }))).size < 2)
-        return { parts: [p.id], text: `All the legs of your ${name} are joined to the same spot, so electricity just skips past it. Move one wire so the current has to go THROUGH the ${name}.` }
+      if (wired.length >= need && new Set(wired.map((t) => sim.nodeOf({ partId: p.id, term: t }))).size < 2)
+        return { parts: [p.id], text: plugs.some((x) => x.leg.partId === p.id) && strips(p.id).size < legs.length ? `Both legs of your ${name} are in the same group of 5 holes. The metal strip joins them, so electricity skips the ${name}. Pull it out and give each leg its own number.` : `All the legs of your ${name} are joined to the same spot, so electricity just skips past it. Move one wire so the current has to go THROUGH the ${name}.` }
     }
     // a button or switch must change something when you use it (with a board, the code decides instead)
     if (boardPart) return null
@@ -1131,9 +1156,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // what to say when stuck: a missing part, then the dots with no wire, then the step itself
   const TERM_WORDS: Record<string, string> = { pos: '+ end', neg: '− end', anode: '+ long leg', cathode: '− short leg', a: 'left leg', b: 'right leg', w: 'middle leg' }
   const missingType = current?.parts.find((t) => !isBoard(t) && t !== 'resistor' && !parts.some((p) => p.type === t))
-  const wiredTerms = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
+  const wiredTerms = joinedLegs(parts, wires)
   const looseTerms: TerminalRef[] = parts
-    .filter((p) => !isBoard(p.type))
+    .filter((p) => !isBoard(p.type) && p.type !== 'breadboard')
     .flatMap((p) => TERMINALS[p.type].map((t) => ({ partId: p.id, term: t.name })))
     .filter((r) => !wiredTerms.has(key(r)))
   const termWords = (r: TerminalRef) => {
@@ -1160,13 +1185,14 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const helpAction: HelpAction | null = (() => {
     if (!plan || !(helpOn || stuck || handShows)) return null
     const next = nextHelp(plan, parts, wires, sim.nodeOf, !wiringProven)
-    if (!helpOn && !stuck && next.kind !== 'wire' && next.kind !== 'unwire') return null
+    if (!helpOn && !stuck && next.kind !== 'wire' && next.kind !== 'unwire' && next.kind !== 'plug') return null
     // wiring already proven: only a value (resistor size, LED colour) may still need changing
     return wiringProven && next.kind !== 'set' ? { kind: 'done' } : next
   })()
   const legName = (r: TerminalRef) => {
     const part = parts.find((p) => p.id === r.partId)
     if (!part) return ''
+    if (part.type === 'breadboard') return r.term[0] === 'p' ? 'red + line' : r.term[0] === 'm' ? 'blue − line' : `breadboard hole ${r.term}`
     if (isBoard(part.type)) {
       const label = pinLabel(part.type, r.term)
       return `${BOARDS[part.type].name} ${/^[~\d]/.test(label) ? `pin ${label}` : label}`
@@ -1184,7 +1210,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         return `First add ${/^[aeiou]/i.test(partName(helpAction.type)) || helpAction.type === 'led' ? 'an' : 'a'} ${partName(helpAction.type)}: find it on the shelf at the bottom and tap it.`
       case 'wire':
         return `Next wire: join the ${legName(helpAction.from)} to the ${legName(helpAction.to)}. Copy the hand: press the first dot, drag to the second, let go!`
+      case 'plug': {
+        const part = parts.find((p) => p.id === helpAction.partId)
+        return `Push the ${part ? partName(part.type) : 'part'} into the breadboard. Copy the hand: press the part, drag it until its legs sit in the green rings, let go!`
+      }
       case 'unwire':
+        if (helpAction.wire.id < 0) return `Oops, the ${legName(helpAction.a)} and the ${legName(helpAction.b)} sit in the same group of 5 holes, so they are joined. They should not touch. Pull the ${legName(helpAction.b).split(' ')[0]} out and give its legs other numbers.`
         return `Oops, the ${legName(helpAction.a)} and the ${legName(helpAction.b)} are joined, but they should not touch. Tap the red wire and press 🗑 Delete.`
       case 'set': {
         const part = parts.find((p) => p.id === helpAction.partId)
@@ -1201,6 +1232,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const showingHelp = !fixing && !!helpText && (helpOn || stuck || handShows)
   const colors = wireColors(parts, wires)
   const helpWire = showingHelp && helpAction?.kind === 'wire' ? helpAction : null
+  const helpPlug = (() => {
+    if (!showingHelp || helpAction?.kind !== 'plug') return null
+    const part = parts.find((p) => p.id === helpAction.partId)
+    return part && { from: part, to: { ...part, x: helpAction.x, y: helpAction.y } }
+  })()
   const badWire = showingHelp && helpAction?.kind === 'unwire' ? helpAction : null
 
   const ringTerms = helpWire ? [helpWire.from, helpWire.to] : badWire ? [badWire.a, badWire.b] : stuck && !mistake && !missingType && !showingHelp ? looseTerms.slice(0, 4) : []
@@ -1211,7 +1247,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       : stuck && stuckHint
         ? { title: '💡 Need a hand?', text: stuckHint }
         : null
-  const ringParts = fixing ? mistakeParts : showingHelp && helpAction?.kind === 'set' ? [helpAction.partId] : []
+  const ringParts = fixing ? mistakeParts : showingHelp && (helpAction?.kind === 'set' || helpAction?.kind === 'plug') ? [helpAction.partId] : badWire && badWire.wire.id < 0 ? [badWire.b.partId] : []
   const closeHint = () => {
     setHandOn(false)
     if (fixing) setShrugged(mistake)
@@ -1228,6 +1264,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const askHelp = () => {
     setHelpOn(true)
     setShowCircuit(true) // the line is drawn on the circuit
+    if (phone) setTimeout(() => fitHoles(true), 150) // (when its box is there)
   }
 
   // ---------- Ohm's law card ----------
@@ -1254,12 +1291,26 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const part = parts.find((p) => p.id === r.partId)!
     return terminalPoint(part, r.term)
   }
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { __pointOf: pointOf }) // (for the automatic tests)
+  })
 
   // the terminal closest to a point (if close enough), ignoring the starting part
   const nearestTerminal = (x: number, y: number, ignorePartId?: number): TerminalRef | null => {
     let best: TerminalRef | null = null
     let bestDist = touch ? Math.min(60, Math.max(SNAP_DISTANCE, 22 / view.s)) : SNAP_DISTANCE
     parts.forEach((p) => {
+      if (p.type === 'breadboard') {
+        // holes are close together: a smaller reach, smaller still from hole to hole of one breadboard
+        const hole = holeAt(p, x, y, p.id === ignorePartId ? 9 : Math.min(bestDist, touch ? 22 : 13))
+        if (!hole || (p.id === ignorePartId && pending && stripOf(hole) === stripOf(pending.from.term))) return
+        const d = Math.hypot(p.x + colX(Number(hole.slice(1))) - x, p.y + ROW_Y[hole[0]] - y)
+        if (d < bestDist) {
+          bestDist = d
+          best = { partId: p.id, term: hole }
+        }
+        return
+      }
       if (p.id === ignorePartId) return
       TERMINALS[p.type].forEach((t) => {
         const pt = terminalPoint(p, t.name)
@@ -1288,6 +1339,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     setInfoLeft(W > 640 && right > W - 284 && top < (inspectorRef.current?.offsetHeight ?? 260) + 24)
   }
 
+  const [dragging, setDragging] = useState<number | null>(null) // a part with legs is being moved
+  const middleOf = (p: Part) => ({ x: p.x + SIZES[p.type].w / 2, y: p.y + SIZES[p.type].h / 2 })
+
   // ---------- dragging parts (pressing a part also selects it) ----------
   const startDrag = (
     e: React.PointerEvent<SVGGElement>,
@@ -1308,7 +1362,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     setPicked([])
     select({ kind: 'part', id })
     const pt = boardPoint(e)
-    drag.current = { id, dx: pt.x - px, dy: pt.y - py, sx: pt.x, sy: pt.y, moved: false }
+    drag.current = { id, dx: pt.x - px, dy: pt.y - py, sx: pt.x, sy: pt.y, moved: false, riders: plugsOf(useCircuit.getState().parts).filter((p) => p.hole.partId === id).map((p) => p.leg.partId).filter((x, i, all) => all.indexOf(x) === i) }
     e.currentTarget.setPointerCapture(e.pointerId)
     // a push button is pressed for as long as it is held
     const part = useCircuit.getState().parts.find((p) => p.id === id)
@@ -1357,7 +1411,14 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const keep = (at: number, size: number, shift: number, screen: number) => Math.max(-shift / v.s, Math.min((screen - shift) / v.s, at + size / 2)) - size / 2
     const x = keep(pt.x - drag.current.dx, w, v.x, r.width)
     const y = keep(pt.y - drag.current.dy, h, v.y, r.height)
+    // the parts in a breadboard move with it
+    if (part.type === 'breadboard')
+      for (const id of drag.current.riders) {
+        const rider = useCircuit.getState().parts.find((p) => p.id === id)
+        if (rider) movePart(id, rider.x + x - part.x, rider.y + y - part.y)
+      }
     movePart(part.id, x, y)
+    if (canPlug(part.type) && !dragging) setDragging(part.id)
     placeInfo(part.type, x, y)
   }
 
@@ -1369,6 +1430,20 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       if (part?.type === 'switch') updatePart(part.id, { closed: !part.closed })
     }
     releaseButton(id)
+    setDragging(null)
+    // 🔳 let go over the holes: click into them
+    if (drag.current?.moved && !drag.current.turn) {
+      const all = useCircuit.getState().parts
+      const part = all.find((p) => p.id === id)
+      const spot = part && snapToHoles(part, all)
+      if (spot) {
+        movePart(part.id, spot.x, spot.y)
+        if (phone) {
+          select(null) // its info box would cover the wires to come
+          setTimeout(() => fitHoles(true), 120)
+        }
+      }
+    }
     const turned = !!drag.current?.turn
     drag.current = null
     if (id !== undefined && !turned) setTimeout(() => relocate(id), 30)
@@ -1395,7 +1470,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     setPending({ ...pending, x: pt.x, y: pt.y, bends: [...pending.bends, pt], drag: false })
   }
 
-  const startWire = (e: React.PointerEvent<SVGCircleElement>, dot: TerminalRef) => {
+  const startWire = (e: React.PointerEvent<SVGElement>, dot: TerminalRef) => {
     e.preventDefault()
     e.stopPropagation()
     const pt = boardPoint(e)
@@ -1428,6 +1503,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   }, [pending])
 
   const nearTarget = pending ? nearestTerminal(pending.x, pending.y, pending.from.partId) : null
+  // 🔳 the strips that light up: at the ends of a wire, under a part being moved, and where help points
+  const glowOf = (id: number) => {
+    const refs = [...(pending ? [pending.from, nearTarget] : []), ...(helpWire ? [helpWire.from, helpWire.to] : [])].map((r) => (r && plugs.find((x) => key(x.leg) === key(r))?.hole) ?? r)
+    const under = plugs.filter((x) => x.leg.partId === dragging).map((x) => x.hole)
+    return [...new Set([...refs, ...under].flatMap((r) => (r?.partId === id ? [stripOf(r.term)] : [])))].join(' ')
+  }
 
   // ---------- ✨ Clean wire: right-click a finished wire (or the button in its box) ----------
   const [wireMenu, setWireMenu] = useState<{ id: number; x: number; y: number } | null>(null) // x, y: on the screen
@@ -1487,7 +1568,6 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   }, [])
 
   // ---------- slide parts out from under Volt and the info boxes ----------
-  const voltRef = useRef<HTMLDivElement>(null)
   const ohmRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
@@ -1496,7 +1576,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // keepInView: also bring the part back if it is outside the part of the board you can see
   const tidy = !!demo?.finished // a finished demo is drawn neatly: its parts stay where they are
   const relocate = useCallback((onlyId?: number, keepInView = false) => {
-    if (tidy) return
+    if (tidy || (phone && fitHoles(keepInView))) return
     const svg = svgRef.current
     if (!svg) return
     const board = svg.getBoundingClientRect()
@@ -1515,6 +1595,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       zones.push(grow({ x: (b.left - board.left) / v.s, y: (b.top - board.top) / v.s, w: b.width / v.s, h: b.height / v.s }, phone ? 18 : 8)) // a finger needs more room than a mouse
     }
     const all = useCircuit.getState().parts
+    const inHoles = new Set(plugsOf(all).flatMap((p) => [p.leg.partId, p.hole.partId])) // 🔳 a used breadboard and its parts stay put
     const placed = new Map<number, Rect>(
       all.map((p) => {
         const r = partBox(p)
@@ -1524,6 +1605,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
     for (const p of all) {
       if (onlyId !== undefined && p.id !== onlyId) continue
+      if (inHoles.has(p.id)) continue
       if (gliding.has(p.id) || spinning.has(p.id) || drag.current?.id === p.id) continue
       const r = placed.get(p.id)!
       const outside = keepInView && (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H)
@@ -1536,7 +1618,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       placed.set(p.id, { ...r, x: spot.x, y: spot.y })
       glide(p.id, p.x, p.y, p.x + spot.x - r.x, p.y + spot.y - r.y)
     }
-  }, [viewRef, tidy, phone])
+  }, [viewRef, tidy, phone, fitHoles])
 
   // a finished demo always shows the whole circuit, as big as it fits (for the projector),
   // also after the code or the window changes size
@@ -1923,7 +2005,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           {/* the circuit: parts, wires, dots (hidden in the real-life view) */}
           <g transform={tf} style={{ display: hideCircuit ? 'none' : undefined }}>
           {/* parts */}
-          {parts.map((p) => (
+          {[...parts].sort((a, b) => Number(b.type === 'breadboard') - Number(a.type === 'breadboard')).map((p) => (
             <g
               key={p.id}
               style={{ cursor: 'grab', filter: partFilter, opacity: lookAtWorld ? 0.3 : 1, transition: 'opacity 0.4s' }}
@@ -1959,6 +2041,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 height={SIZES[p.type].h}
                 fill="transparent"
               />
+              {p.type === 'breadboard' && <Breadboard x={p.x} y={p.y} glow={glowOf(p.id)} />}
               {p.type === 'battery' && <Battery x={p.x} y={p.y} volts={p.volts} rotation={p.rotation ?? 0} />}
               {p.type === 'resistor' && <Resistor x={p.x} y={p.y} ohms={p.ohms} rotation={p.rotation ?? 0} />}
               {p.type === 'switch' && <Switch x={p.x} y={p.y} closed={p.closed} rotation={p.rotation ?? 0} />}
@@ -2022,6 +2105,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               </g>
             </g>
           ))}
+
+          {/* 🔳 the metal legs, from each part to its hole */}
+          {plugs.map((x) => {
+            const [a, b] = [pointOf(x.leg), pointOf(x.hole)]
+            return <path key={key(x.leg)} d={`M ${a.x} ${a.y} L ${b.x} ${b.y} l 0 0.1`} stroke="#94a3b8" strokeWidth="5" strokeLinecap="round" pointerEvents="none" />
+          })}
 
           {/* finished wires (click one to select it) */}
           {wires.map((w, i) => {
@@ -2145,7 +2234,17 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           )}
           {/* 👆 a hand shows how to lay that wire */}
           {helpWire && !pending && <HandPath d={`M ${pointOf(helpWire.from).x} ${pointOf(helpWire.from).y} L ${pointOf(helpWire.to).x} ${pointOf(helpWire.to).y}`} />}
-          {badWire && (
+          {/* 🔳 👆 where to push a part in */}
+          {helpPlug && !dragging && (
+            <>
+              {TERMINALS[helpPlug.to.type].map((t) => {
+                const pt = terminalPoint(helpPlug.to, t.name)
+                return <circle key={t.name} cx={pt.x} cy={pt.y} r="10" fill="none" stroke="#16a34a" strokeWidth="4" pointerEvents="none" />
+              })}
+              <HandPath d={`M ${middleOf(helpPlug.from).x} ${middleOf(helpPlug.from).y} L ${middleOf(helpPlug.to).x} ${middleOf(helpPlug.to).y}`} />
+            </>
+          )}
+          {badWire && badWire.wire.id >= 0 && (
             <path
               className="hint-pulse"
               d={wirePath([pointOf(badWire.wire.from), ...(badWire.wire.bends ?? []), pointOf(badWire.wire.to)])}
@@ -2241,8 +2340,32 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           )}
 
           {/* terminal hot-spots, on top of everything so they are easy to grab */}
+          {parts.map((p) => p.type === 'breadboard' && (
+            <path
+              key={p.id}
+              d={ROWS.flatMap((r) => Array.from({ length: COLS }, (_, i) => `M ${p.x + colX(i + 1) - 7} ${p.y + ROW_Y[r] - 7} h 14 v 14 h -14 z`)).join(' ')}
+              fill="transparent"
+              style={{ cursor: meterOn ? 'cell' : 'crosshair' }}
+              data-holes={p.id}
+              onPointerDown={(e) => {
+                const pt = boardPoint(e)
+                const hole = holeAt(p, pt.x, pt.y)
+                if (!hole) return
+                const r = { partId: p.id, term: hole }
+                if (!meterOn) return startWire(e, r)
+                e.stopPropagation()
+                addProbe(r)
+              }}
+              onPointerMove={moveWire}
+              onPointerUp={endWire}
+              onPointerCancel={() => setPending(null)}
+            />
+          ))}
+          {nearTarget && parts.some((p) => p.id === nearTarget.partId && p.type === 'breadboard') && (
+            <circle cx={pointOf(nearTarget).x} cy={pointOf(nearTarget).y} r="9" fill="rgba(34,197,94,0.45)" stroke="#22c55e" strokeWidth="3" pointerEvents="none" />
+          )}
           {parts.map((p) =>
-            TERMINALS[p.type].map((t) => {
+            p.type !== 'breadboard' && TERMINALS[p.type].map((t) => {
               const pt = terminalPoint(p, t.name)
               const r = { partId: p.id, term: t.name }
               const isTarget = nearTarget && key(nearTarget) === key(r)

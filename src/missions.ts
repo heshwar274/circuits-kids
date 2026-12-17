@@ -2,6 +2,7 @@ import type { Lab, LabState } from './lab/types'
 import type { Part, PartType } from './store'
 import type { Program } from './program'
 import { MISSIONS2 } from './missions2'
+import { FIRST_BREADBOARD } from './lessonsBreadboard'
 import { MISSIONS3 } from './missions3'
 import { MISSIONS3B } from './missions3b'
 import { MISSIONS_REAL } from './missionsReal'
@@ -164,6 +165,12 @@ export type SceneName =
   | 'wireSensor' // VCC to 5V, GND to GND, OUT to a pin
   | 'whichSides' // which parts have a + and a − side?
   | 'shortWire' // find the wire from + straight to −
+  // 🔳 the breadboard
+  | 'bbLook' // a resistor and an LED on it
+  | 'bbInside' // tap a hole: the joined holes light up
+  | 'bbPush' // drag an LED into the holes
+  | 'bbMistake' // both legs in one group of 5
+  | 'bbShare' // join two parts by sharing a number
   | `game:${string}` // 🎮 a sensor's little game (components/SensorGames.tsx)
 
 export type Slide = {
@@ -928,6 +935,7 @@ export const MISSIONS: Mission[] = [
   ...MISSIONS2,
   ...MISSIONS_REAL,
   ...BOOK_MISSIONS.map((b) => b.mission),
+  FIRST_BREADBOARD, // 🔳 before the first Arduino mission
   ...MISSIONS3,
   ...MISSIONS3B,
 ]

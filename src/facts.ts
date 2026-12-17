@@ -1,5 +1,7 @@
 import { CLOSED, OPEN } from './lab/types'
 import type { Electric } from './lab/types'
+import { canPlug, plugsOf } from './breadboard'
+import { TERMINALS } from './store'
 import type { Part, Room, Wire } from './store'
 import { simulate } from './sim'
 import type { BoardDrive, Environment, SimResult } from './sim'
@@ -49,6 +51,14 @@ export function computeFacts(i: Input): string[] {
   const types = new Set(parts.map((p) => p.type))
   types.forEach((t) => f.push(`has:${t}`))
   if (running) f.push('running')
+  // 🔳 which kinds of parts sit in the breadboard, with every leg, on at least two different strips
+  if (types.has('breadboard')) {
+    const plugs = plugsOf(parts)
+    const inIt = (p: Part) => TERMINALS[p.type].every((t) => plugs.some((x) => x.leg.partId === p.id && x.leg.term === t.name)) && new Set(TERMINALS[p.type].map((t) => sim.nodeOf({ partId: p.id, term: t.name }))).size > 1
+    types.forEach((t) => canPlug(t) && parts.every((p) => p.type !== t || inIt(p)) && f.push(`plugged:${t}`))
+    if (parts.some((l) => l.type === 'led' && parts.some((r) => r.type === 'resistor' && ['a', 'b'].some((t) => ['anode', 'cathode'].some((u) => sim.nodeOf({ partId: r.id, term: t }) === sim.nodeOf({ partId: l.id, term: u }))))))
+      f.push('ledMeetsResistor')
+  }
 
   // With a board, an output only counts when the CODE turns it on. Anything that is also on
   // with every pin silent (no code at all) is wired straight to power, so it doesn't count.

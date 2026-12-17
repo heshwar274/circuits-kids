@@ -11,7 +11,10 @@ import { GUIDES } from '../src/guides'
 import { LIBRARIES } from '../src/libraries'
 import { nextHelp } from '../src/nextWire'
 import { simulate } from '../src/sim'
-import { DEFAULT_ROOM, buildCircuit } from '../src/store'
+import { canPlug, plugsOf, snapToHoles } from '../src/breadboard'
+import { stripOf } from '../src/breadboardShape'
+import { DEFAULT_ROOM, TERMINALS, buildCircuit } from '../src/store'
+import type { Part, PartType } from '../src/store'
 import { barMagnet, clipsLifted, fieldAt, fieldLines } from '../src/magnets'
 import type { World } from '../src/program'
 import { BOOKS, needsBoard } from '../src/schoolBooks'
@@ -100,7 +103,7 @@ for (const s of SESSIONS) {
 }
 
 // ---------- the coding demos and bugs do what the teacher says they do ----------
-const coding = SESSIONS.filter((s) => s.chapter === 2)
+const coding = SESSIONS.filter((s) => s.chapter === 2 && s.demos.length > 0) // (the breadboard session has no code)
 const serial = (code: string, ms = 5000, opts = {}) => run(code, 'arduino', ms, opts).r?.out.serial ?? []
 const lamp = (code: string, ms: number, opts = {}) => run(code, 'arduino', ms, opts).seen
 const demo = (n: number, d = 0) => demoCode(coding[n].demos[d])
@@ -162,6 +165,27 @@ for (const p of PATH) {
   check(!!GUIDES[p.id]?.some((g) => nextHelp(g, parts, wires, sim.nodeOf, true).kind === 'done'), `${p.id}: the finished circuit does not match its plan`)
   if (parts.some((q) => q.type === 'arduino' || q.type === 'esp32')) check(!!done.program || !!done.code, `${p.id}: no finished code`)
   if (done.code) check(compile(done.code, LIBRARIES.map((l) => l.id)).ok, `${p.id}: the finished code has a mistake`)
+}
+
+// ---------- 🔳 the breadboard: let go anywhere over the holes, and every leg gets its own hole and strip ----------
+for (const type of Object.keys(TERMINALS) as PartType[]) {
+  if (!canPlug(type)) continue
+  const bb: Part = { id: 1, type: 'breadboard', x: 400, y: 300 }
+  let joined = 0
+  let tried = 0
+  for (let x = 420; x < 600; x += 7)
+    for (let y = 370; y < 560; y += 7) {
+      // the first leg is let go at x, y
+      const t = TERMINALS[type][0]
+      const part: Part = { id: 2, type, x: x - t.dx, y: y - t.dy }
+      const spot = snapToHoles(part, [bb])
+      if (!spot) continue
+      tried++
+      const plugs = plugsOf([bb, { ...part, ...spot }])
+      if (plugs.length !== TERMINALS[type].length) check(false, `${type}: let go at ${x},${y}, only ${plugs.length} legs are in`)
+      if (new Set(plugs.map((p) => stripOf(p.hole.term))).size < plugs.length) joined++
+    }
+  check(tried > 50 && joined === 0, `${type}: fits ${tried} times, ${joined} times with two legs on one strip`)
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed')

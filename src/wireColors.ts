@@ -1,3 +1,4 @@
+import { stripJoins, withPlugs } from './breadboard'
 import { isBoard } from './board'
 import type { Part, TerminalRef, Wire } from './store'
 
@@ -22,7 +23,9 @@ export function wireColors(parts: Part[], wires: Wire[]): WireColor[] {
     const up = group.get(k)
     return up === undefined || up === k ? k : find(up)
   }
-  for (const w of wires) group.set(find(key(w.from)), find(key(w.to)))
+  const join = (a: string, b: string) => find(a) !== find(b) && group.set(find(a), find(b))
+  stripJoins(parts).forEach(([a, b]) => join(a, b))
+  for (const w of withPlugs(parts, wires)) join(key(w.from), key(w.to))
   const sources = parts.filter((p) => p.type === 'battery' || isBoard(p.type))
   const joined = (terms: string[]) => new Set(sources.flatMap((p) => terms.map((t) => find(`${p.id}:${t}`))))
   const [plus, minus] = [joined(PLUS), joined(MINUS)]

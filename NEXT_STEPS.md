@@ -26,7 +26,8 @@ _Saved on 11 December 2026. Pick up from here._
 - The code window starts closed; 🧩 Code blinks when the next step is code.
 - Typing box: clicks land on the right word, and suggestions only open while typing.
 - 💾 Circuit, blocks and code of every mission come back (`src/savedBoard.ts`, `boards` in the saved progress). "Start this mission again from zero" is in the yellow step list.
-- Next: the breadboard (part → lesson → practice mission → first 5 Arduino missions).
+- Breadboard (LIVE 18 December 2026). Part, lesson, practice mission, teacher session, and the first 5 Arduino missions.
+- Next: test the breadboard with students, then decide about the other Arduino missions.
 
 ## 👆 Easier wires on phones (LIVE 17 December 2026)
 

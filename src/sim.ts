@@ -1,3 +1,4 @@
+import { plugsOf, stripJoins } from './breadboard'
 import { CLOSED, OPEN } from './lab/types'
 import type { Electric } from './lab/types'
 import type { Part, Room, TerminalRef, Wire } from './store'
@@ -271,7 +272,7 @@ function solveCircuit(
   // number the spots; the first battery's − (or the first board's GND) is "ground" (0 volts)
   const ground = batteries.length ? batteries[0].neg : boards.length ? at(boards[0], 'GND') : at(cells[0], 'neg')
   const index = new Map<string, number>()
-  for (const p of parts)
+  for (const p of parts.filter((x) => x.type !== 'breadboard')) // (its holes only matter where a leg or wire is)
     for (const t of TERMINALS[p.type]) {
       const n = at(p, t.name)
       if (n !== ground && !index.has(n)) index.set(n, index.size)
@@ -532,6 +533,9 @@ export function simulate(
     if (ra !== rb) parent.set(ra, rb)
   }
   wires.forEach((w) => join(key(w.from.partId, w.from.term), key(w.to.partId, w.to.term)))
+  // the breadboard: its strips, and the legs pushed into its holes
+  stripJoins(parts).forEach(([a, b]) => join(a, b))
+  plugsOf(parts).forEach((p) => join(key(p.leg.partId, p.leg.term), key(p.hole.partId, p.hole.term)))
   // a board's two GND pins are joined inside the board
   parts.forEach((p) => isBoard(p.type) && join(key(p.id, 'GND2'), key(p.id, 'GND')))
 

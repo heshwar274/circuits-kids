@@ -3,9 +3,10 @@ import type { LabState } from './lab/types'
 import { create } from 'zustand'
 import { PATH } from './path'
 import { BOARDS, boardTerminals } from './board'
+import { BB_H, BB_W, breadboardTerminals, stripOf } from './breadboardShape'
 import { EMPTY_PROGRAM } from './program'
 import type { Program } from './program'
-import type { Circuit } from './missions'
+import type { Circuit, Mission } from './missions'
 import type { Finished } from './finished'
 
 import { EMPTY_SKETCH } from './arduino/empty'
@@ -29,6 +30,7 @@ export type PartType =
   | 'transistor'
   | 'arduino'
   | 'esp32'
+  | 'breadboard' // 🔳 parts push into its holes (breadboard.ts)
   | 'temp' // temperature sensor module
   | 'distance' // distance sensor module
   | 'pir' // motion sensor module
@@ -164,6 +166,7 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
   ],
   arduino: boardTerminals('arduino'),
   esp32: boardTerminals('esp32'),
+  breadboard: breadboardTerminals(),
   temp: MODULE_PINS,
   distance: [
     // HC-SR04 ultrasonic sensor, pins in the real order
@@ -226,6 +229,7 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   transistor: { x: 460, y: 260 },
   arduino: { x: 120, y: 240 },
   esp32: { x: 120, y: 240 },
+  breadboard: { x: 560, y: 130 },
   temp: { x: 520, y: 300 },
   distance: { x: 520, y: 300 },
   pir: { x: 520, y: 300 },
@@ -257,6 +261,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   transistor: { w: 70, h: 110 },
   arduino: { w: BOARDS.arduino.w, h: BOARDS.arduino.h },
   esp32: { w: BOARDS.esp32.w, h: BOARDS.esp32.h },
+  breadboard: { w: BB_W, h: BB_H },
   temp: { w: 110, h: 90 },
   distance: { w: 140, h: 90 },
   pir: { w: 110, h: 90 },
@@ -377,6 +382,25 @@ function freshFlags(state: { step: number; flags: string[] }): string[] {
   return kept.length === state.flags.length ? state.flags : kept
 }
 
+// 🔳 with a breadboard around, a new part gets a free place, or it would fall into the holes by itself
+function besideBreadboard(type: PartType, parts: Part[]) {
+  if (type !== 'breadboard' && !parts.some((p) => p.type === 'breadboard')) return null
+  const { w, h } = PART_SIZES[type]
+  const boxes = parts.map(partBox)
+  // upright phones: everything in one column, with the parts for the holes on top
+  const bb = parts.find((p) => p.type === 'breadboard')
+  const upright = bb && typeof window !== 'undefined' && window.innerWidth < Math.min(700, window.innerHeight)
+  const home = !upright ? START_POSITION[type] : { x: bb.x, y: h < 160 ? bb.y - 60 - h : bb.y + BB_H + 20 }
+  const grid = upright ? { x: bb.x, y: home.y - 400, nx: Math.max(1, Math.floor((BB_W - w) / 12) + 1), ny: 60, d: 12 } : { x: 40, y: 40, nx: 22, ny: 14, d: 40 }
+  const spots = Array.from({ length: grid.nx * grid.ny }, (_, i) => ({ x: grid.x + (i % grid.nx) * grid.d, y: grid.y + Math.floor(i / grid.nx) * grid.d })).concat([home])
+  const free = spots.filter((s) => boxes.every((b) => s.x + w + 12 < b.x || s.x > b.x + b.w + 12 || s.y + h + 12 < b.y || s.y > b.y + b.h + 12))
+  const far = (s: { x: number; y: number }) => Math.hypot(s.x - home.x, s.y - home.y)
+  return free.length ? free.reduce((a, b) => (far(b) < far(a) ? b : a)) : null
+}
+// the Arduino missions with a breadboard start with it on the board
+const startCircuit = (m: Mission): Circuit | undefined =>
+  m.circuit ?? (m.parts.includes('breadboard') && m.parts.includes('arduino') ? { parts: [{ key: 'bb', type: 'breadboard', ...START_POSITION.breadboard }], wires: [] } : undefined)
+
 // a mission's ready-made circuit as parts and wires (not in the history, so 🧹 Clear leaves it alone)
 export function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wire[]; nextId: number } {
   if (!c) return { parts: [], wires: [], nextId: 1 }
@@ -419,12 +443,12 @@ export const useCircuit = create<CircuitState>((set, get) => ({
     set((state) => {
       const sameCount = state.parts.filter((p) => p.type === type).length
       const offset = (sameCount % 5) * 40
-      const base = START_POSITION[type]
+      const base = besideBreadboard(type, state.parts) ?? START_POSITION[type]
       const part: Part = {
         id: state.nextId,
         type,
-        x: base.x + offset,
-        y: base.y + offset,
+        x: base.x + (base === START_POSITION[type] ? offset : 0),
+        y: base.y + (base === START_POSITION[type] ? offset : 0),
       }
       if (type === 'led') part.color = 'red'
       if (type === 'resistor') {
@@ -460,7 +484,8 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   addWire: (from, to, bends) =>
     set((state) => {
       // no wire from a part to itself
-      if (from.partId === to.partId) return {}
+      // (but two lines of one breadboard can be joined: a jumper wire)
+      if (from.partId === to.partId && (state.parts.find((p) => p.id === from.partId)?.type !== 'breadboard' || stripOf(from.term) === stripOf(to.term))) return {}
       // no duplicate wires
       const exists = state.wires.some(
         (w) =>
@@ -569,7 +594,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             meterOn: false,
             probes: [],
             flags: [],
-            ...buildCircuit(PATH[index]?.kind === 'mission' ? PATH[index].mission.circuit : undefined),
+            ...buildCircuit(PATH[index]?.kind === 'mission' ? startCircuit(PATH[index].mission) : undefined),
             history: [],
             // the circuit (and the blocks) the player built here before
             ...(!fresh && !state.demo && PATH[index]?.kind === 'mission' ? unpackBoard(savedBoard(PATH[index].id)) : null),

@@ -1,3 +1,4 @@
+import { plugsOf } from './breadboard'
 import { partBox, terminalPoint } from './store'
 import type { Part, TerminalRef, Wire } from './store'
 
@@ -36,7 +37,11 @@ export function cleanWire(parts: Part[], wires: Wire[], wire: Wire): Pt[] | null
     const pts: Pt[] = [s, ...(w.bends ?? []), e]
     return pts.slice(1).map((p, i): [Pt, Pt] => [pts[i], p])
   })
-  return route(a, b, partBox(a.part), partBox(b.part), parts.map(partBox), others, 6) ?? route(a, b, partBox(a.part), partBox(b.part), parts.map(partBox), others, 0)
+  // 🔳 a wire to a hole runs over the breadboard, and over the parts in it
+  const plugged = new Set(plugsOf(parts).map((p) => p.leg.partId))
+  const flat = (p: Part) => p.type === 'breadboard' || plugged.has(p.id)
+  const boxes = (flat(a.part) || flat(b.part) ? parts.filter((p) => !flat(p)) : parts).map(partBox)
+  return route(a, b, partBox(a.part), partBox(b.part), boxes, others, 6) ?? route(a, b, partBox(a.part), partBox(b.part), boxes, others, 0)
 }
 
 function route(a: Pt, b: Pt, boxA: Box, boxB: Box, boxes: Box[], others: [Pt, Pt][], air: number): Pt[] | null {

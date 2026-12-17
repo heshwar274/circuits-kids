@@ -1,5 +1,8 @@
+import { PLUG_PLAN, bestSpot, freeHole, plugsOf, stripJoins, withPlugs } from './breadboard'
 import type { LedColor, Part, PartType, TerminalRef, Wire } from './store'
 import { BOARDS, isBoard } from './board'
+import { stripOf } from './breadboardShape'
+import { TERMINALS } from './store'
 import type { Stage } from './guides'
 
 // ======================================================================
@@ -11,6 +14,7 @@ export type HelpAction =
   | { kind: 'add'; type: PartType }
   | { kind: 'wire'; from: TerminalRef; to: TerminalRef }
   | { kind: 'unwire'; wire: Wire; a: TerminalRef; b: TerminalRef } // a and b should not be joined
+  | { kind: 'plug'; partId: number; x: number; y: number } // 🔳 push this part into the breadboard: its place
   | { kind: 'set'; partId: number; ohms?: number; color?: LedColor }
   | { kind: 'done' } // the wiring matches the plan
 
@@ -19,7 +23,8 @@ const SWAPPABLE: Partial<Record<PartType, true>> = { resistor: true, switch: tru
 
 type Slot = { refs: TerminalRef[]; prefer: TerminalRef } // one leg of the plan (a board slot may accept several pins)
 
-export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r: TerminalRef) => string, checkConflicts: boolean): HelpAction {
+export function nextHelp(stage: Stage, parts: Part[], realWires: Wire[], nodeOf: (r: TerminalRef) => string, checkConflicts: boolean): HelpAction {
+  const wires = withPlugs(parts, realWires) // a leg in the breadboard is as good as wired to its hole
   const ends = new Set(wires.flatMap((w) => [`${w.from.partId}:${w.from.term}`, `${w.to.partId}:${w.to.term}`]))
   const isWired = (r: TerminalRef) => ends.has(`${r.partId}:${r.term}`)
 
@@ -128,6 +133,8 @@ export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r:
           const mineSet = new Set((legsAt.get(`${i}|${node}`) ?? []).map((r) => `${r.partId}:${r.term}`))
           const theirs = new Set((legsAt.get(`${prev}|${node}`) ?? []).map((r) => `${r.partId}:${r.term}`))
           const k = (r: TerminalRef) => `${r.partId}:${r.term}`
+          const onBoard = plugsTogether(parts, legsAt.get(`${prev}|${node}`) ?? [], legsAt.get(`${i}|${node}`) ?? [], realWires)
+          if (onBoard) return { kind: 'unwire', ...onBoard }
           const culprit =
             wires.find((w) => (mineSet.has(k(w.from)) && theirs.has(k(w.to))) || (mineSet.has(k(w.to)) && theirs.has(k(w.from)))) ??
             wires.find((w) => mineSet.has(k(w.from)) || mineSet.has(k(w.to)))
@@ -137,7 +144,23 @@ export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r:
     }
   }
 
-  // ---------- 4. the next missing wire ----------
+  // ---------- 4. parts that still have to go into the breadboard ----------
+  const bb = assigned.get('bb')
+  if (bb) {
+    const plugged = new Set(plugsOf(parts).map((p) => `${p.leg.partId}:${p.leg.term}`))
+    for (const role of Object.keys(stage.roles)) {
+      const part = assigned.get(role)!
+      if (!PLUG_PLAN[part.type] || TERMINALS[part.type].every((t) => plugged.has(`${part.id}:${t.name}`))) continue
+      const partners: Record<string, { refs: TerminalRef[]; near: boolean }> = {}
+      for (const net of nets)
+        for (const leg of net)
+          if (leg.startsWith(`${role}.`)) partners[slotOf(leg)!.prefer.term] = { refs: net.filter((l) => l !== leg).flatMap((l) => slotOf(l)?.refs.filter(isWired) ?? []), near: !net.some((l) => /^(B|bat)\./.test(l)) }
+      const spot = bestSpot(part, bb, parts, realWires, partners, nodeOf)
+      if (spot) return { kind: 'plug', partId: part.id, ...spot }
+    }
+  }
+
+  // ---------- 5. the next missing wire ----------
   for (const net of slotsOf) {
     if (net.length < 2) continue
     const groups = new Map<string, Slot[]>()
@@ -151,10 +174,11 @@ export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r:
     const fromSlot = list[0].find((s) => placed(s, net)) ?? list[0][0]
     const from = placed(fromSlot, net) ?? pickFree(fromSlot, isWired)
     const toSlot = list[1][0]
-    return { kind: 'wire', from, to: placed(toSlot, net) ?? pickFree(toSlot, isWired) }
+    // (a leg in the breadboard: the wire goes to a free hole of its strip)
+    return { kind: 'wire', from: freeHole(from, parts, realWires), to: freeHole(placed(toSlot, net) ?? pickFree(toSlot, isWired), parts, realWires) }
   }
 
-  // ---------- 5. values: resistor sizes, LED colours ----------
+  // ---------- 6. values: resistor sizes, LED colours ----------
   for (const role of roleNames) {
     const want = stage.roles[role]
     const p = assigned.get(role)!
@@ -162,6 +186,32 @@ export function nextHelp(stage: Stage, parts: Part[], wires: Wire[], nodeOf: (r:
     if (want.color !== undefined && (p.color ?? 'red') !== want.color) return { kind: 'set', partId: p.id, color: want.color }
   }
   return { kind: 'done' }
+}
+
+// 🔳 two legs that must stay apart are joined through the breadboard: what to take away?
+// Both legs in the same strip: one of the parts. Otherwise the wire that joins them.
+function plugsTogether(parts: Part[], these: TerminalRef[], those: TerminalRef[], wires: Wire[]) {
+  const plugs = plugsOf(parts)
+  if (!plugs.length) return null
+  const k = (r: TerminalRef) => `${r.partId}:${r.term}`
+  const strip = (r: TerminalRef) => {
+    const p = plugs.find((x) => k(x.leg) === k(r))
+    return p && `${p.hole.partId}:${stripOf(p.hole.term)}`
+  }
+  for (const a of these) for (const b of those) if (strip(a) && strip(a) === strip(b)) return { wire: { id: -1, from: b, to: plugs.find((x) => k(x.leg) === k(b))!.hole }, a, b }
+  const [a, b] = [these[0], those[those.length - 1]]
+  const joins = [...stripJoins(parts), ...plugs.map((p): [string, string] => [k(p.leg), k(p.hole)])]
+  const apart = (without: Wire) => {
+    const up = new Map<string, string>()
+    const find = (x: string): string => (up.has(x) ? find(up.get(x)!) : x)
+    for (const [x, y] of [...joins, ...wires.filter((w) => w !== without).map((w) => [k(w.from), k(w.to)])]) {
+      const [m, n] = [find(x), find(y)]
+      if (m !== n) up.set(m, n)
+    }
+    return find(k(a)) !== find(k(b))
+  }
+  const wire = wires.find(apart)
+  return wire ? { wire, a, b } : null
 }
 
 // a board slot that accepts several pins: the suggested one, or the first free one

@@ -1,3 +1,4 @@
+import { BREADBOARD } from './lessonsBreadboard'
 import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
@@ -60,6 +61,8 @@ const MAIN_PATH: PathItem[] = [
   lesson('learn-light-divider', LIGHT_DIVIDER),
   mission('streetlight'),
   // Chapter 3: Arduino coding (typing real code)
+  lesson('learn-breadboard', BREADBOARD),
+  mission('first-breadboard'),
   lesson('learn-arduino', ARDUINO),
   lesson('learn-sketch', SKETCH),
   mission('first-sketch'),
@@ -151,8 +154,8 @@ const BOOK_GRADES = [6, 7, 8, 9, 10]
 const bookMissions = (grade: number) => BOOK_MISSIONS.filter((b) => b.grade === grade).map((b) => mission(b.mission.id))
 
 export const PATH: PathItem[] = [...withSensorLessons, ...BOOK_GRADES.flatMap(bookMissions)]
-// the two wiring lessons: open for everyone, also from My school book
-export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus']
+// how to connect wires and use a breadboard: open for everyone, also from My school book
+export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', 'learn-breadboard', 'first-breadboard']
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 
@@ -161,7 +164,7 @@ export const isBookStep = (index: number) => index >= MAIN_STEPS
 export const CHAPTERS: { title: string; emoji: string; from: string; grade?: number }[] = [
   { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'learn-wires' },
   { title: 'Chapter 2: More parts', emoji: '🔔', from: 'learn-buttons' },
-  { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-arduino' },
+  { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-breadboard' },
   { title: 'Chapter 4: Arduino projects', emoji: '🟦', from: 'learn-code' },
   { title: 'Chapter 5: Sensors & outputs', emoji: '🌡️', from: 'learn-variables' },
   { title: 'Chapter 6: Sensors in real life', emoji: '🔥', from: 'learn-sensors-real' },

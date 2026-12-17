@@ -1,3 +1,4 @@
+import { BbInsideScene, BbLookScene, BbMistakeScene, BbPushScene, BbShareScene } from './BreadboardScenes'
 import { FindGndScene, LedLegsScene, PlusMinusScene, ShortWireScene, WhichSidesScene, WireBreakScene, WireOneScene, WireSensorScene, WireTwoScene, WireWhyScene } from './WireScenes'
 import { CodeCompareScene, CodeFloatScene, CodeForScene, CodeIfScene, CodeListenScene, CodeSerialScene } from './CodeScenes2'
 import {
@@ -420,6 +421,10 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   wireSensor: WireSensorScene,
   whichSides: WhichSidesScene,
   shortWire: ShortWireScene,
+  bbInside: BbInsideScene,
+  bbPush: BbPushScene,
+  bbMistake: BbMistakeScene,
+  bbShare: BbShareScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -463,6 +468,7 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   magServo: MagServoScene,
   magWave: MagWaveScene,
   wireWhy: WireWhyScene,
+  bbLook: BbLookScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }

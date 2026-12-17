@@ -6,6 +6,43 @@ import type { SessionText } from './types'
 // ======================================================================
 
 export const CODING_SESSIONS: SessionText[] = [
+  // ---------- 0: the breadboard (no code yet) ----------
+  {
+    title: 'The breadboard',
+    steps: ['learn-breadboard', 'first-breadboard'],
+    hook: 'You want to join six small parts. You have only two hands, and every wire slips off. How do inventors hold everything together without glue?',
+    ideas: [
+      { title: 'Metal strips inside', text: 'Under the holes lie thin metal clips. The 5 holes of one group touch the same clip, so they are one spot. The gap in the middle cuts the board into two halves.' },
+      { title: 'The long lines', text: 'The red and the blue line are joined all the way along. Makers use them to carry + and − to many parts. On some long boards the lines are cut in the middle, so test them first.' },
+      { title: 'Why there is a gap', text: 'A chip has two rows of legs. It sits across the gap, so a leg on one side never touches the leg on the other side.' },
+      { title: 'A prototype', text: 'A prototype is a first version that you build to test an idea. On a breadboard you can change it in seconds. When it works, engineers solder the parts onto a real circuit board.' },
+    ],
+    high: {
+      emoji: '🍞',
+      title: 'Why is it called a breadboard?',
+      text: 'About a hundred years ago, people who built their own radios nailed the parts onto a wooden board from the kitchen: the board for cutting bread. The board changed, the name stayed. Today engineers still use breadboards to try out a small circuit before they order the real one.',
+    },
+    asks: [
+      { q: 'An LED has both legs in the same group of 5. Why does it stay dark?', a: 'The metal strip joins both legs. The current takes the strip and skips the LED.' },
+      { q: 'How do you join two parts without a wire?', a: 'Put one leg of each into the same group of 5 holes.' },
+      { q: 'Are the holes a5 and f5 joined?', a: 'No. The gap in the middle is between them.' },
+    ],
+    experiment: {
+      title: 'Find the hidden strips',
+      need: ['A breadboard', 'A 3 volt battery holder (two 1.5 V cells)', 'An LED and a 330 ohm resistor', '4 jumper wires'],
+      steps: [
+        'Join battery +, the resistor and the long leg of the LED. The short leg gets a loose wire. Battery − gets a loose wire too.',
+        'Push the two loose wires into two holes of the same group of 5. Look at the LED.',
+        'Move one wire to another number. Look again.',
+        'Try two holes of the red line, and two holes on both sides of the gap. Write down which pairs light the LED.',
+      ],
+      see: 'The LED lights only when the two holes are joined inside the board. Now you have drawn a map of the hidden strips!',
+      safe: 'Use only small batteries, never a wall socket. Never join battery + straight to −: the wire and the battery can get very hot.',
+    },
+    mistakes: ['Putting both legs of a part into the same group of 5.', 'Thinking that the holes above and below the gap are joined.', 'Not pushing the legs in deep enough, so they do not touch the metal.'],
+    homework: 'Draw a breadboard with 10 numbers. Draw a resistor and an LED on it so that they are joined without a wire.',
+  },
+
   // ---------- 1 ----------
   {
     title: 'What is a program?',

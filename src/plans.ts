@@ -22,6 +22,7 @@ export const one = (wiring: number, ...parts: Plan[]): Guide => [stage(0, wiring
 
 // ---------- building blocks ----------
 export const bat: Plan = { roles: { bat: { type: 'battery' } }, nets: [] }
+export const onBreadboard: Plan = { roles: { bb: { type: 'breadboard' } }, nets: [] } // the parts go into its holes (PLUG_PLAN in breadboard.ts)
 export const uno: Plan = { roles: { B: { type: 'arduino' } }, nets: [] }
 export const esp: Plan = { roles: { B: { type: 'esp32' } }, nets: [] }
 

@@ -86,7 +86,7 @@ export const MISSIONS3: Mission[] = [
   {
     id: 'code-light',
     title: 'Light it with code',
-    parts: ['arduino', 'led', 'resistor'],
+    parts: ['arduino', 'breadboard', 'led', 'resistor'],
     requireResistor: true,
     code: `// Light up an LED with code!
 // You type the whole sketch yourself.
@@ -99,8 +99,8 @@ export const MISSIONS3: Mission[] = [
     steps: [
       {
         label: 'Wire pin 13 → resistor → LED → GND',
-        hint: 'Wire pin 13 → resistor → LED long leg (+). LED short leg → GND.',
-        check: (s) => now(s, 'ledWired'),
+        hint: 'Push the resistor and the LED into the breadboard, so the long leg shares a number with the resistor. Then 2 wires: pin 13 to the resistor, and the LED’s short leg to GND.',
+        check: (s) => now(s, 'ledWired', 'plugged:led', 'plugged:resistor'),
       },
       {
         label: 'Type void setup() { } and void loop() { }',
@@ -192,7 +192,7 @@ void loop() {
   {
     id: 'code-blink',
     title: 'Blink in code',
-    parts: ['arduino', 'led', 'resistor'],
+    parts: ['arduino', 'breadboard', 'led', 'resistor'],
     requireResistor: true,
     code: `// Blink! Type the whole sketch yourself.
 `,
@@ -204,8 +204,8 @@ void loop() {
     steps: [
       {
         label: 'Wire the LED to pin 13',
-        hint: 'Wire pin 13 → resistor → LED → GND.',
-        check: (s) => now(s, 'ledWired'),
+        hint: 'Push the resistor and the LED into the breadboard, so the long leg shares a number with the resistor. Then 2 wires: pin 13 to the resistor, and the LED’s short leg to GND.',
+        check: (s) => now(s, 'ledWired', 'plugged:led', 'plugged:resistor'),
       },
       {
         label: 'Type void setup() { } and void loop() { }',
@@ -308,7 +308,7 @@ void loop() {
   {
     id: 'code-variable',
     title: 'Speed in a box',
-    parts: ['arduino', 'led', 'resistor'],
+    parts: ['arduino', 'breadboard', 'led', 'resistor'],
     requireResistor: true,
     code: `// Speed in a box: type the whole sketch yourself.
 `,
@@ -320,8 +320,8 @@ void loop() {
     steps: [
       {
         label: 'Wire the LED to pin 13',
-        hint: 'Wire pin 13 → resistor → LED → GND.',
-        check: (s) => now(s, 'ledWired'),
+        hint: 'Push the resistor and the LED into the breadboard, so the long leg shares a number with the resistor. Then 2 wires: pin 13 to the resistor, and the LED’s short leg to GND.',
+        check: (s) => now(s, 'ledWired', 'plugged:led', 'plugged:resistor'),
       },
       {
         label: 'Type void setup() { } and void loop() { }',

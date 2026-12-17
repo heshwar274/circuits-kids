@@ -11,9 +11,11 @@ import { GUIDES } from '../src/guides'
 import type { Stage } from '../src/guides'
 import type { Circuit } from '../src/missions'
 import { nextHelp } from '../src/nextWire'
+import { cleanWire } from '../src/cleanWire'
 import { PATH } from '../src/path'
 import { simulate } from '../src/sim'
 import { DEFAULT_ROOM, PART_SIZES, TERMINALS, buildCircuit } from '../src/store'
+import type { Part, Wire } from '../src/store'
 
 // the two-switch lock starts as the AND lock: the class turns it into the OR lock together
 const FIRST_STAGE = ['lock']
@@ -193,6 +195,28 @@ function solve(stage: Stage) {
   return layout(stage, best!.s, nets, base)
 }
 
+// 🔳 a mission on a breadboard: do exactly what 💡 Help me says, until it says "done"
+function onBreadboard(stage: Stage): Circuit {
+  const START: Record<string, Pt> = { arduino: { x: 40, y: 190 }, battery: { x: 180, y: 230 }, breadboard: { x: 460, y: 90 } }
+  const parts: Part[] = []
+  let wires: Wire[] = []
+  for (let turn = 0; turn < 60; turn++) {
+    const sim = simulate(parts, wires, true, { light: 0.8, room: DEFAULT_ROOM }, new Map())
+    const help = nextHelp(stage, parts, wires, sim.nodeOf, true)
+    if (help.kind === 'done') break
+    if (help.kind === 'add') parts.push({ id: parts.length + 1, type: help.type, ...(START[help.type] ?? { x: -2000 - 400 * parts.length, y: 0 }), ...(help.type === 'led' && { color: 'red' as const }), ...(help.type === 'resistor' && { ohms }), ...(help.type === 'battery' && { volts: 9 }) })
+    else if (help.kind === 'plug') Object.assign(parts.find((p) => p.id === help.partId)!, { x: Math.round(help.x), y: Math.round(help.y) })
+    else if (help.kind === 'wire') wires.push({ id: 100 + wires.length, from: help.from, to: help.to })
+    else throw new Error(`${mission}: help says ${JSON.stringify(help)}`)
+  }
+  for (let k = 0; k < 2; k++) for (const w of wires) wires = wires.map((x) => (x.id === w.id ? { ...x, bends: cleanWire(parts, wires, w)?.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) } : x))
+  const name = (id: number) => `${parts.find((p) => p.id === id)!.type}${id}`
+  return {
+    parts: parts.map(({ id, ...p }) => ({ key: name(id), ...p })),
+    wires: wires.map((w) => ({ from: `${name(w.from.partId)}.${w.from.term}`, to: `${name(w.to.partId)}.${w.to.term}`, ...(w.bends?.length && { bends: w.bends }) })),
+  }
+}
+
 // words after the command: draw only missions with that in their id (and new ones), keep the others as they are
 const redo = process.argv.slice(2)
 const out: Record<string, Circuit> = {}
@@ -213,7 +237,7 @@ for (const item of PATH) {
   }
   mission = item.id
   ohms = item.mission.resistorValues?.[0] ?? 330
-  const r = solve(stage)
+  const r = stage.roles.bb ? { bad: 0, cost: 0, draw: () => onBreadboard(stage) } : solve(stage)
   const circuit = r.draw()
   const { parts, wires } = buildCircuit(circuit)
   const sim = simulate(parts, wires, true, { light: 0.8, room: DEFAULT_ROOM }, new Map())

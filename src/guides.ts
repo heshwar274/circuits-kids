@@ -1,4 +1,4 @@
-import { bat, buzzerOn, esp, i2c, ledOn, lightInto, module3, one, safeLoop, servo, stage, uno } from './plans'
+import { bat, buzzerOn, esp, i2c, ledOn, lightInto, module3, onBreadboard, one, safeLoop, servo, stage, uno } from './plans'
 import type { Guide, Stage } from './plans'
 import { BOOK_MISSIONS } from './book'
 export type { Guide, Role, Stage } from './plans'
@@ -73,16 +73,22 @@ export const GUIDES: Record<string, Guide> = {
   }),
 
   // ---------- chapter 3: first sketches (typed code) ----------
+  'first-breadboard': [
+    stage(0, 0, onBreadboard),
+    stage(1, 1, onBreadboard, { roles: { r: { type: 'resistor' } }, nets: [] }),
+    stage(2, 2, onBreadboard, { roles: { r: { type: 'resistor' }, led: { type: 'led' } }, nets: [['r.b', 'led.anode']] }),
+    stage(3, 3, onBreadboard, bat, { roles: { r: { type: 'resistor' }, led: { type: 'led' } }, nets: [['bat.pos', 'r.a'], ['r.b', 'led.anode'], ['led.cathode', 'bat.neg']] }),
+  ],
   'first-sketch': one(0, uno),
-  'code-light': one(0, uno, ledOn('D13')),
+  'code-light': one(0, uno, onBreadboard, ledOn('D13')),
   'bug-pinmode': one(0, uno, ledOn('D13')),
-  'code-blink': one(0, uno, ledOn('D13')),
+  'code-blink': one(0, uno, onBreadboard, ledOn('D13')),
   'bug-blink': one(0, uno, ledOn('D13')),
-  'code-variable': one(0, uno, ledOn('D13')),
+  'code-variable': one(0, uno, onBreadboard, ledOn('D13')),
   'bug-name': one(0, uno, ledOn('D13')),
-  'code-upside': one(1, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'code-upside': one(1, uno, onBreadboard, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
   'bug-ghost': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
-  'code-button': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
+  'code-button': one(0, uno, onBreadboard, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
   'code-night': one(1, uno, ledOn('D13', 'led', 'r', undefined, 330), lightInto('A0', 'r2')),
   'bug-equals': one(0, uno, ledOn('D13'), { roles: { btn: { type: 'button' } }, nets: [['btn.a', 'B.D2'], ['btn.b', 'B.GND']] }),
   'code-countdown': one(0, uno, ledOn('D13')),
