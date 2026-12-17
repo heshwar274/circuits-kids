@@ -16,6 +16,7 @@ import { BadgeCelebration } from './components/Badges'
 function App() {
   const screen = useCircuit((s) => s.screen)
   const step = useCircuit((s) => s.step)
+  const round = useCircuit((s) => s.round)
   const completed = useCircuit((s) => s.completed)
   const startStep = useCircuit((s) => s.startStep)
   const completeStep = useCircuit((s) => s.completeStep)
@@ -49,7 +50,7 @@ function App() {
   if (status === 'out') return <Welcome />
   // 🏅 a party for each chapter finished (one list of celebrated badges per player)
   const party = <BadgeCelebration key={player?.id ?? 'guest'} />
-  if (screen === 'play') return <Playground key={step} />
+  if (screen === 'play') return <Playground key={`${step}-${round}`} />
   if (screen === 'home')
     return (
       <>

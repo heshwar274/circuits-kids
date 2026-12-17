@@ -3,7 +3,7 @@ import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { useAuth } from '../auth'
 import ClassPicker from './ClassPicker'
-import { PATH } from '../path'
+import { PATH, WIRE_LESSONS } from '../path'
 import { BOOKS, bookGradeOf, isExtra, needsBoard } from '../schoolBooks'
 import type { BookChapter, BookItem } from '../schoolBooks'
 import { isOpen, useOpenSteps } from '../openSteps'
@@ -116,6 +116,23 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
           <p className="mb-2 mt-5 w-full font-extrabold text-slate-500">
             {book.board} · Class {book.grade} Science · {book.book}
           </p>
+        )}
+        {/* 👆 first time with wires? the two wiring lessons come before every chapter */}
+        {book && (
+          <section className="mb-8 w-full rounded-3xl bg-amber-100 p-4 shadow-lg" aria-label="How to connect wires">
+            <h2 className="text-xl font-extrabold text-amber-900">👆 New to wires? Start here</h2>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {WIRE_LESSONS.map((id) => {
+                const index = PATH.findIndex((p) => p.id === id)
+                return (
+                  <button key={id} onClick={() => onPick(index)} className="flex items-center gap-3 rounded-2xl bg-white p-3 text-left shadow transition hover:-translate-y-0.5 active:scale-95">
+                    <span className="flex-1 text-lg font-extrabold text-slate-800">{PATH[index].title}</span>
+                    <span className="text-2xl">{completed.includes(id) ? '⭐' : '▶️'}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
         )}
         {book?.chapters.map((c) => (
           <section key={`${book.grade}-${c.no}`} id={chapterId(c.no)} className="mb-8 w-full scroll-mt-4">

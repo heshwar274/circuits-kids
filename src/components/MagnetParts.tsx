@@ -9,8 +9,9 @@ import { INK } from './sceneGeometry'
 const NORTH = '#dc2626'
 const SOUTH = '#2563eb'
 
-export const Svg = ({ children, label }: { children: ReactNode; label: string }) => (
-  <svg viewBox="0 0 300 170" role="img" aria-label={label} className="mx-auto h-56 w-full max-w-md select-none">
+// drag: things are dragged in this picture, so a finger on it must not scroll the page
+export const Svg = ({ children, label, drag = false }: { children: ReactNode; label: string; drag?: boolean }) => (
+  <svg style={drag ? { touchAction: 'none' } : undefined} viewBox="0 0 300 170" role="img" aria-label={label} className="mx-auto h-56 w-full max-w-md select-none">
     {children}
   </svg>
 )

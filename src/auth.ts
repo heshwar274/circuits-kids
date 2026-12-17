@@ -2,9 +2,11 @@ import { create } from 'zustand'
 import { useCircuit } from './store'
 import { PATH, gradeOfStep } from './path'
 import { bookGradeOf } from './schoolBooks'
-import { setCodeLookup } from './progress'
+import { setBoardLookup, setCodeLookup } from './progress'
+import { packBoard } from './savedBoard'
 import { Cloud } from './cloud'
 import type { Account, Session, Upload } from './cloud'
+import { MAX_BOARD } from './rules'
 import type { Player, Progress, SignUpDetails } from './rules'
 
 // ======================================================================
@@ -59,6 +61,7 @@ function joinProgress(theirs: Progress, mine: Progress): Progress {
   return {
     completed: [...new Set([...theirs.completed, ...mine.completed])],
     codes: { ...theirs.codes, ...mine.codes },
+    boards: { ...theirs.boards, ...mine.boards },
     libraries: mine.libraries ?? theirs.libraries ?? [],
     badgesSeen: [...new Set([...(theirs.badgesSeen ?? []), ...(mine.badgesSeen ?? [])])],
   }
@@ -292,6 +295,7 @@ function scheduleSave(delay = 1500) {
 }
 
 async function flushSave(): Promise<void> {
+  keepBoard()
   clearTimeout(saveTimer)
   const player = useAuth.getState().player
   if (!player || !read<boolean>(dirtyKey(player.id), false)) return
@@ -393,10 +397,39 @@ export async function refreshAccount() {
 // the key a mission's code is saved under
 const missionKey = (step: number) => (step === -1 ? 'free' : PATH[step]?.id ?? 'free')
 
-setCodeLookup((key) => (useAuth.getState().status === 'in' ? progress.codes[key] : undefined))
+// (guests too: their work is kept until the page is closed)
+setCodeLookup((key) => progress.codes[key])
+setBoardLookup((key) => {
+  keepBoard()
+  return progress.boards?.[key]
+})
+
+// ---------- 💾 the circuit of each mission, saved a moment after the last change ----------
+
+type BoardState = ReturnType<typeof useCircuit.getState>
+let boardWaiting: BoardState | null = null
+let boardTimer: ReturnType<typeof setTimeout> | undefined
+
+function keepBoard() {
+  clearTimeout(boardTimer)
+  const s = boardWaiting
+  boardWaiting = null
+  const key = s && missionKey(s.step)
+  if (!key) return
+  const text = packBoard(s)
+  if (text === (progress.boards?.[key] ?? '') || text.length > MAX_BOARD) return
+  progress = { ...progress, boards: { ...progress.boards, [key]: text } }
+  changed()
+}
 
 useCircuit.subscribe((state, prev) => {
-  if (applying || state.demo || prev.demo || !useAuth.getState().player) return // (a teacher's demo is never saved)
+  if (applying || state.demo || prev.demo || useAuth.getState().status === 'out') return // (a teacher's demo is never saved)
+  if (state.step !== prev.step || state.screen !== 'play') keepBoard() // leaving a mission: keep it right away
+  else if (prev.screen === 'play' && PATH[state.step]?.kind === 'mission' && (state.parts !== prev.parts || state.wires !== prev.wires || state.program !== prev.program || state.lang !== prev.lang)) {
+    boardWaiting = state
+    clearTimeout(boardTimer)
+    boardTimer = setTimeout(keepBoard, 800)
+  }
   let dirty = false
   if (state.completed !== prev.completed) {
     progress = { ...progress, completed: [...new Set([...progress.completed, ...state.completed])] }

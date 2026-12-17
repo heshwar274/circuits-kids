@@ -12,7 +12,7 @@ import type { SessionText } from './types'
 const CHAPTER1: Short[] = [
   [
     'The electric loop',
-    ['glow', 'learn-voltage-current'],
+    ['learn-wires', 'glow', 'learn-plus-minus', 'learn-voltage-current'],
     'Why does a torch stop when you take out just one battery? Every other part is still there!',
     [
       ['Voltage is the push', 'Voltage pushes the electric charge, like pressure pushes water in a pipe. A small battery gives 1.5 volts. A wall socket gives 230 volts in many countries: dangerous!'],

@@ -1,3 +1,4 @@
+import { FindGndScene, LedLegsScene, PlusMinusScene, ShortWireScene, WhichSidesScene, WireBreakScene, WireOneScene, WireSensorScene, WireTwoScene, WireWhyScene } from './WireScenes'
 import { CodeCompareScene, CodeFloatScene, CodeForScene, CodeIfScene, CodeListenScene, CodeSerialScene } from './CodeScenes2'
 import {
   CodeAnatomyScene,
@@ -410,6 +411,15 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   magCodeCrane: MagCodeCraneScene,
   magReed: MagReedScene,
   magRegen: MagRegenScene,
+  wireOne: WireOneScene,
+  wireTwo: WireTwoScene,
+  wireBreak: WireBreakScene,
+  plusMinus: PlusMinusScene,
+  ledLegs: LedLegsScene,
+  findGnd: FindGndScene,
+  wireSensor: WireSensorScene,
+  whichSides: WhichSidesScene,
+  shortWire: ShortWireScene,
 }
 
 const STATIC: Partial<Record<SceneName, ComponentType>> = {
@@ -452,6 +462,7 @@ const STATIC: Partial<Record<SceneName, ComponentType>> = {
   magBike: MagBikeScene,
   magServo: MagServoScene,
   magWave: MagWaveScene,
+  wireWhy: WireWhyScene,
 }
 
 const NO_INTERACT: InteractProps = { waiting: false, onDone: () => {}, onTry: () => {} }

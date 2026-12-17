@@ -9,7 +9,8 @@ import type { Circuit } from './missions'
 import type { Finished } from './finished'
 
 import { EMPTY_SKETCH } from './arduino/empty'
-import { savedCode } from './progress'
+import { savedBoard, savedCode } from './progress'
+import { unpackBoard } from './savedBoard'
 import { LIBRARIES } from './libraries'
 import { DEFAULT_SENSOR_ROOM, NEW_SENSORS, SENSOR_INFO } from './sensors'
 import type { NewSensor, SensorRoom } from './sensors'
@@ -333,12 +334,14 @@ type CircuitState = {
   movePart: (id: number, x: number, y: number) => void
   updatePart: (id: number, patch: Partial<Part>) => void
   addWire: (from: TerminalRef, to: TerminalRef, bends?: { x: number; y: number }[]) => void
+  bendWire: (id: number, bends: { x: number; y: number }[]) => void // new corners for a wire
   removeLast: () => void
   removeSelected: () => void
   select: (selection: Selection | null) => void
   setRunning: (running: boolean) => void
 
-  startStep: (index: number) => void
+  startStep: (index: number, fresh?: boolean) => void // fresh: start again from zero, without the saved circuit and code
+  round: number // a new number for every start from zero
   // a teacher shows a mission to the class: nothing of it is saved (auth.ts looks at `demo`)
   demo: null | 'build' | 'finished'
   demoRound: number // a new number for every start of a demo
@@ -478,6 +481,8 @@ export const useCircuit = create<CircuitState>((set, get) => ({
       }
     }),
 
+  bendWire: (id, bends) => set((state) => ({ wires: state.wires.map((w) => (w.id === id ? { id, from: w.from, to: w.to, ...(bends.length ? { bends } : {}) } : w)) })),
+
   // Clear button: removes only the most recently added part or wire
   removeLast: () =>
     set((state) => {
@@ -537,14 +542,16 @@ export const useCircuit = create<CircuitState>((set, get) => ({
 
   setRunning: (running) => set(running ? { running, tested: true } : { running }),
 
-  // open a path item: a lesson to read, or a mission (or Free Build with -1) on a fresh board
-  startStep: (index) =>
-    set(
+  // open a path item: a lesson to read, or a mission with the circuit and code from last time (or Free Build with -1)
+  round: 0,
+  startStep: (index, fresh = false) =>
+    set((state) =>
       PATH[index]?.kind === 'lesson'
         ? { screen: 'lesson', step: index, showLesson: false, running: false, selected: null }
         : {
             screen: 'play',
             step: index,
+            round: fresh ? state.round + 1 : state.round,
             showLesson: false,
             missionLatched: false,
             tested: false,
@@ -556,7 +563,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             // typed-code missions start with their own code; block missions start in Blocks; Free Build starts typing
             ...(() => {
               const m = PATH[index]?.kind === 'mission' ? PATH[index].mission : null
-              const saved = savedCode(PATH[index]?.id ?? 'free') // the player's own code from last time
+              const saved = fresh ? undefined : savedCode(PATH[index]?.id ?? 'free') // the player's own code from last time
               return { code: saved ?? m?.code ?? EMPTY_SKETCH, lang: !m || m.code !== undefined ? ('code' as const) : ('blocks' as const) }
             })(),
             meterOn: false,
@@ -564,9 +571,11 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             flags: [],
             ...buildCircuit(PATH[index]?.kind === 'mission' ? PATH[index].mission.circuit : undefined),
             history: [],
+            // the circuit (and the blocks) the player built here before
+            ...(!fresh && !state.demo && PATH[index]?.kind === 'mission' ? unpackBoard(savedBoard(PATH[index].id)) : null),
             selected: null,
             running: false,
-          }
+          },
     ),
 
   demo: null,

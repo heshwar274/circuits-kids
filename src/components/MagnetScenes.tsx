@@ -86,7 +86,7 @@ export function MagFieldScene({ waiting, onDone }: InteractProps) {
   }
   return (
     <div className="w-full">
-      <Svg label="A bar magnet with its field lines and many small compasses">
+      <Svg label="A bar magnet with its field lines and many small compasses" drag>
         {lines && <FieldLines poles={poles} />}
         <CompassGrid poles={poles} hide={(x, y) => Math.hypot(x - at.x, y - at.y) < 42} />
         <g

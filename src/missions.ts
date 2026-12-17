@@ -153,6 +153,17 @@ export type SceneName =
   | 'magReed' // the strips inside a magnet switch
   | 'magRegen' // an electric car charges while braking
   | 'magWave' // a radio wave: electric and magnetic field
+  // 👆 connecting wires
+  | 'wireWhy' // no road, half a road, a full road
+  | 'wireOne' // copy the hand: the first wire
+  | 'wireTwo' // the second wire: it glows
+  | 'wireBreak' // take a wire away and put it back
+  | 'plusMinus' // tap + and − of a battery
+  | 'ledLegs' // tap the long and the short leg
+  | 'findGnd' // tap 5V and GND on an Arduino
+  | 'wireSensor' // VCC to 5V, GND to GND, OUT to a pin
+  | 'whichSides' // which parts have a + and a − side?
+  | 'shortWire' // find the wire from + straight to −
   | `game:${string}` // 🎮 a sensor's little game (components/SensorGames.tsx)
 
 export type Slide = {

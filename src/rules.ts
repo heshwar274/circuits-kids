@@ -74,7 +74,9 @@ export function passwordProblem(pw: string): string | null {
 
 export type Player = { id: string; username: string; avatar: string }
 // libraries: installed in the player's space · badgesSeen: chapter badges already celebrated
-export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[]; badgesSeen?: string[] }
+export type Progress = { completed: string[]; codes: Record<string, string>; libraries?: string[]; badgesSeen?: string[]; boards?: Record<string, string> } // boards: each mission's circuit (savedBoard.ts)
+
+export const MAX_BOARD = 12_000 // the longest saved circuit (letters)
 
 export const MIN_PASSWORD = 6
 

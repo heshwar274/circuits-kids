@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAuth } from './auth'
 import { chapterItems } from './badges'
-import { MAIN_STEPS, PATH, gradeOfStep } from './path'
+import { MAIN_STEPS, PATH, WIRE_LESSONS, gradeOfStep } from './path'
 import { CHAPTER_1 } from './rules'
 import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
 
@@ -20,10 +20,10 @@ export function openSteps(visible: string[] | null | undefined): OpenSteps {
 
 // the missions and lessons of a student's own school book ('Class 8' → the Class 8 book)
 const ownBook = (grade: string | null | undefined): string[] => BOOKS.filter((b) => b.grade === bookGradeOf(grade)).flatMap(bookSteps)
-// what one student can open: what the teacher opened, and their own school book
+// what one student can open: what the teacher opened, their own school book, and how to connect wires
 export function studentSteps(visible: string[] | null | undefined, grade: string | null | undefined): OpenSteps {
   const open = openSteps(visible)
-  return open && new Set([...open, ...ownBook(grade)])
+  return open && new Set([...WIRE_LESSONS, ...open, ...ownBook(grade)])
 }
 
 export const isOpen = (open: OpenSteps, id: string) => !open || open.has(id)

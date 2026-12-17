@@ -4,7 +4,7 @@
 // to the website files. Once a week (see "crons" in wrangler.jsonc) it sends the progress emails.
 // ======================================================================
 
-import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, ageGroupOf, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, usernameProblem } from '../src/rules'
+import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, MAX_BOARD, ageGroupOf, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, usernameProblem } from '../src/rules'
 import type { Progress, SignUpDetails } from '../src/rules'
 import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
@@ -66,10 +66,13 @@ function cleanProgress(raw: unknown): Progress {
   const codes: Record<string, string> = {}
   if (p.codes && typeof p.codes === 'object')
     for (const [k, v] of Object.entries(p.codes)) if (typeof v === 'string' && k.length <= 80) codes[k] = v.slice(0, 60_000)
-  return { completed: ids(p.completed), codes, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen) }
+  const boards: Record<string, string> = {}
+  if (p.boards && typeof p.boards === 'object')
+    for (const [k, v] of Object.entries(p.boards)) if (typeof v === 'string' && k.length <= 80 && v.length <= MAX_BOARD) boards[k] = v
+  return { completed: ids(p.completed), codes, boards, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen) }
 }
 
-const emptyProgress = (): Progress => ({ completed: [], codes: {}, libraries: [], badgesSeen: [] })
+const emptyProgress = (): Progress => ({ completed: [], codes: {}, boards: {}, libraries: [], badgesSeen: [] })
 
 async function loadProgress(env: Env, playerId: string): Promise<Progress> {
   const row = await env.DB.prepare('SELECT data FROM progress WHERE player_id = ?').bind(playerId).first<{ data: string }>()
@@ -88,9 +91,12 @@ async function saveProgress(env: Env, playerId: string, incoming: Progress, titl
   const merged: Progress = {
     completed: [...new Set([...old.completed, ...incoming.completed])],
     codes: { ...old.codes, ...incoming.codes },
+    boards: { ...old.boards, ...incoming.boards },
     libraries: incoming.libraries,
     badgesSeen: [...new Set([...(old.badgesSeen ?? []), ...(incoming.badgesSeen ?? [])])],
   }
+  // no room left? the stars and the code matter most: leave the circuits out
+  if (JSON.stringify(merged).length > MAX_PROGRESS_BYTES) merged.boards = {}
   const data = JSON.stringify(merged)
   if (data.length > MAX_PROGRESS_BYTES) throw new Problem('Your saved code is too big. Delete some old code first.', 413)
   const fresh = merged.completed.filter((id) => !old.completed.includes(id))

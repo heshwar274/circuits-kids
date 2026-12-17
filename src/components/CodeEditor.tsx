@@ -99,6 +99,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const caret = useRef<number | null>(null) // where to put the cursor after our own edits
   const [cursor, setCursor] = useState(0)
   const [focused, setFocused] = useState(false)
+  const [typed, setTyped] = useState(false) // the last thing was typing (not a click or an arrow key): only then suggestions show
   const [verified, setVerified] = useState<{ code: string; error: CodeError | null; warnings: CodeError[] } | null>(null)
   const [group, setGroup] = useState<Word['group']>('Shape')
   const [fontSize, setFontSize] = useState(() => Math.min(FONT_MAX, Math.max(FONT_MIN, Number(localStorage.getItem('code-font')) || 13)))
@@ -123,6 +124,13 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
       caret.current = null
     }
   })
+  // the coloured layer must sit exactly on the real text, or a click lands on another word.
+  // (it is moved, not scrolled: without the text box's scroll bars it could not scroll as far)
+  const syncLayer = () => {
+    const t = area.current
+    if (t && layer.current) layer.current.style.transform = `translate(${-t.scrollLeft}px, ${-t.scrollTop}px)`
+  }
+  useLayoutEffect(syncLayer)
   // how wide is one letter at this text size? (for putting the suggestions at the cursor)
   useLayoutEffect(() => {
     if (ruler.current) setCharW(ruler.current.getBoundingClientRect().width / 20)
@@ -195,7 +203,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   if (lineText.endsWith(' ')) ghost = ghost.replace(/^\s+/, '')
   const slipTip = onGhostLine && tm?.wrong ? wrongTip(tm.wrong) : null
   const stuck = !!target && ((slips.line === target.line && slips.n >= 2) || stuckOn === target.line)
-  const ideas = tab === 'code' && focused && !running && !onGhostLine ? suggestions(typing).slice(0, 5) : []
+  const ideas = tab === 'code' && focused && typed && !running && !onGhostLine ? suggestions(typing).slice(0, 5) : []
   const chosen = Math.min(pick, Math.max(0, ideas.length - 1))
 
   const complete = (insert: string) => {
@@ -206,6 +214,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
     if (text.includes('()')) at = start + text.indexOf('()') + 1
     else if (text.includes(`\n${indent}  \n`)) at = start + text.indexOf(`\n${indent}  \n`) + indent.length + 3
     setPick(0)
+    setTyped(false)
     edit(code.slice(0, start) + text + code.slice(cursor), at)
     area.current?.focus()
   }
@@ -272,9 +281,10 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
     }
     if (ideas.length && e.key === 'Escape') {
       e.preventDefault()
-      setFocused(false)
+      setTyped(false)
       return
     }
+    if (/^(Arrow|Home|End|Page)/.test(e.key)) setTyped(false)
     if (e.key === 'Tab') {
       e.preventDefault()
       if (ideas.length && !e.shiftKey) return complete(ideas[chosen].insert)
@@ -579,8 +589,8 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
             <span ref={ruler} aria-hidden className="pointer-events-none invisible absolute whitespace-pre font-mono">
               {'MMMMMMMMMMMMMMMMMMMM'}
             </span>
-            <div ref={layer} className={`pointer-events-none absolute inset-0 overflow-hidden ${running ? 'opacity-80' : ''}`}>
-              <div style={{ paddingTop: PAD, paddingBottom: PAD + roomBelow }} className="relative font-mono">
+            <div className={`pointer-events-none absolute inset-0 overflow-hidden ${running ? 'opacity-80' : ''}`}>
+              <div ref={layer} style={{ paddingTop: PAD, paddingBottom: PAD + roomBelow }} className="relative font-mono">
                 {lines.map((parts, i) => {
                   const n = i + 1
                   const isErr = err?.line === n
@@ -663,19 +673,20 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
                 if (running) return
                 setPick(0)
                 setFocused(true)
+                setTyped(true)
                 commit(e.target.value, e.target.selectionStart, false)
               }}
               onKeyDown={onKey}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onKeyUp={(e) => setCursor(e.currentTarget.selectionStart)}
-              onClick={(e) => setCursor(e.currentTarget.selectionStart)}
+              onClick={(e) => {
+                setTyped(false)
+                setCursor(e.currentTarget.selectionStart)
+              }}
               onScroll={(e) => {
                 const t = e.currentTarget
-                if (layer.current) {
-                  layer.current.scrollTop = t.scrollTop
-                  layer.current.scrollLeft = t.scrollLeft
-                }
+                syncLayer()
                 setScroll({ top: t.scrollTop, left: t.scrollLeft })
               }}
               style={{ lineHeight: `${LH}px`, paddingTop: PAD, paddingBottom: PAD + roomBelow, paddingLeft: GUTTER }}

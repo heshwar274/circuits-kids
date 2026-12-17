@@ -14,6 +14,20 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 👆 Learn to connect wires (LIVE 18 December 2026)
+
+- Before Mission 1: lesson **Let's connect wires!** (`learn-wires`). A hand shows press → drag → let go; the student copies it and learns why a full loop is needed. No GND here.
+- In Mission 1 the same hand shows each wire on the real board until it is laid (or "Got it"). 💡 Help me shows the hand in every mission.
+- After Mission 1: lesson **Plus, minus and GND** (`learn-plus-minus`): battery signs, LED legs, 5V/GND, sensor legs, parts that work both ways, short circuit.
+- Wires on the board: red = +, black = − or GND, green = all others (`src/wireColors.ts`). The names of the dots show while a wire is laid.
+- Both lessons are always open, also when a teacher opened only some steps, and they are on top of My school book.
+- Phones: new parts keep their dots away from the zoom buttons and boxes.
+- ✨ Clean wire (`src/cleanWire.ts`): right-click a wire (phones: tap it) for straight lines and square corners around the parts.
+- The code window starts closed; 🧩 Code blinks when the next step is code.
+- Typing box: clicks land on the right word, and suggestions only open while typing.
+- 💾 Circuit, blocks and code of every mission come back (`src/savedBoard.ts`, `boards` in the saved progress). "Start this mission again from zero" is in the yellow step list.
+- Next: the breadboard (part → lesson → practice mission → first 5 Arduino missions).
+
 ## 👆 Easier wires on phones (LIVE 17 December 2026)
 
 - **Too many taps on the empty board** (the 4th) take the unfinished wire away, and Volt says so. With a mouse nothing changes (Esc cancels).

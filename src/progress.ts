@@ -9,3 +9,12 @@ export const savedCode = (missionKey: string) => codeLookup(missionKey)
 export function setCodeLookup(fn: (missionKey: string) => string | undefined) {
   codeLookup = fn
 }
+
+let boardLookup: (missionKey: string) => string | undefined = () => undefined
+
+// the player's saved circuit and blocks for a mission (see savedBoard.ts), if any
+export const savedBoard = (missionKey: string) => boardLookup(missionKey)
+
+export function setBoardLookup(fn: (missionKey: string) => string | undefined) {
+  boardLookup = fn
+}

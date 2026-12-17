@@ -38,6 +38,9 @@ import { compile } from './arduino/lang'
 import { computeFacts } from './facts'
 import { GUIDES, guideStage } from './guides'
 import { nextHelp } from './nextWire'
+import HandPath from './components/HandPath'
+import { wireColors } from './wireColors'
+import { cleanWire } from './cleanWire'
 import type { HelpAction } from './nextWire'
 import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
@@ -242,6 +245,15 @@ const chipClass = (active: boolean) =>
       ? 'border-sky-500 bg-sky-100 text-sky-700'
       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
   }`
+
+// the name of a dot, shown while a wire is laid to it ('' = it has no special side)
+const DOT_NAMES: Record<string, string> = { pos: '+', neg: '−', anode: '+ long leg', cathode: '− short leg', vcc: 'VCC (+)', gnd: 'GND (−)', GND: 'GND (−)', GND2: 'GND (−)', '5V': '5V (+)', '3V3': '3.3V (+)' }
+function dotName(type: PartType, term: string) {
+  if (DOT_NAMES[term]) return DOT_NAMES[term]
+  if (!isBoard(type)) return ''
+  const label = pinLabel(type, term)
+  return /^[~\d]/.test(label) ? `pin ${label}` : label
+}
 
 // ---------- keeping parts out from under the floating boxes ----------
 type Rect = { x: number; y: number; w: number; h: number }
@@ -890,8 +902,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- the 🧩 Code panel ----------
   const missionHasBoard = !!current?.parts.some((t) => isBoard(t))
   const codeAvailable = sandbox || missionHasBoard || !!boardPart
-  // on a phone the code covers the shelf, so it starts closed there (open it with 🧩 Code)
-  const [codeOpen, setCodeOpen] = useState(() => (missionHasBoard || !!lab) && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
+  // the code starts closed: first build, then open it with 🧩 Code. (An experiment's panel is open at once, except on phones)
+  const [codeOpen, setCodeOpen] = useState(() => !!lab && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
   // the code area's width: drag its left edge to widen it; the board shrinks to match
   const [codeWidth, setCodeWidth] = useState(() => Math.max(CODE_MIN, Number(localStorage.getItem('code-width')) || CODE_MIN))
   const widthDrag = useRef<{ x: number; w: number } | null>(null)
@@ -1142,9 +1154,13 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const plan = current && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
   // once the step that proves the wiring has passed, help talks about the next step instead
   const wiringProven = !!plan && !wiringProblem && (rawDone[plan.wiring] || steps.slice(plan.wiring + 1).some((x) => x.done))
+  // Mission 1: the hand shows every wire without asking (until "Got it")
+  const [handOn, setHandOn] = useState(true)
+  const handShows = handOn && current?.id === 'glow'
   const helpAction: HelpAction | null = (() => {
-    if (!plan || !(helpOn || stuck)) return null
+    if (!plan || !(helpOn || stuck || handShows)) return null
     const next = nextHelp(plan, parts, wires, sim.nodeOf, !wiringProven)
+    if (!helpOn && !stuck && next.kind !== 'wire' && next.kind !== 'unwire') return null
     // wiring already proven: only a value (resistor size, LED colour) may still need changing
     return wiringProven && next.kind !== 'set' ? { kind: 'done' } : next
   })()
@@ -1167,7 +1183,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       case 'add':
         return `First add ${/^[aeiou]/i.test(partName(helpAction.type)) || helpAction.type === 'led' ? 'an' : 'a'} ${partName(helpAction.type)}: find it on the shelf at the bottom and tap it.`
       case 'wire':
-        return `Next wire: join the ${legName(helpAction.from)} to the ${legName(helpAction.to)}. Follow the glowing dashed line between the two ringed dots!`
+        return `Next wire: join the ${legName(helpAction.from)} to the ${legName(helpAction.to)}. Copy the hand: press the first dot, drag to the second, let go!`
       case 'unwire':
         return `Oops, the ${legName(helpAction.a)} and the ${legName(helpAction.b)} are joined, but they should not touch. Tap the red wire and press 🗑 Delete.`
       case 'set': {
@@ -1182,7 +1198,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     }
   })()
   const fixing = !!mistake && shrugged !== mistake
-  const showingHelp = !fixing && !!helpText && (helpOn || stuck)
+  const showingHelp = !fixing && !!helpText && (helpOn || stuck || handShows)
+  const colors = wireColors(parts, wires)
   const helpWire = showingHelp && helpAction?.kind === 'wire' ? helpAction : null
   const badWire = showingHelp && helpAction?.kind === 'unwire' ? helpAction : null
 
@@ -1190,12 +1207,13 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const hint: { text: string; title: string } | null = fixing
     ? { title: '💡 Hint: let’s fix it', text: mistake }
     : showingHelp
-      ? { title: helpOn ? '💡 Next step' : '💡 Need a hand?', text: helpText! }
+      ? { title: helpOn || handShows ? '💡 Next step' : '💡 Need a hand?', text: wireDropped && !helpOn ? message : helpText! } // a wire was just taken away: say so first
       : stuck && stuckHint
         ? { title: '💡 Need a hand?', text: stuckHint }
         : null
   const ringParts = fixing ? mistakeParts : showingHelp && helpAction?.kind === 'set' ? [helpAction.partId] : []
   const closeHint = () => {
+    setHandOn(false)
     if (fixing) setShrugged(mistake)
     else {
       setHelpOn(false)
@@ -1411,10 +1429,30 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
   const nearTarget = pending ? nearestTerminal(pending.x, pending.y, pending.from.partId) : null
 
+  // ---------- ✨ Clean wire: right-click a finished wire (or the button in its box) ----------
+  const [wireMenu, setWireMenu] = useState<{ id: number; x: number; y: number } | null>(null) // x, y: on the screen
+  const tidyWire = (id: number) => {
+    const wire = wires.find((w) => w.id === id)
+    const bends = wire && cleanWire(parts, wires, wire)
+    if (wire) useCircuit.getState().bendWire(id, bends ?? [])
+    setWireMenu(null)
+  }
+  useEffect(() => {
+    if (!wireMenu) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element | null)?.closest?.('[data-wire-menu]')) setWireMenu(null)
+    }
+    for (const t of ['pointerdown', 'keydown', 'wheel', 'resize']) window.addEventListener(t, close, true)
+    return () => {
+      for (const t of ['pointerdown', 'keydown', 'wheel', 'resize']) window.removeEventListener(t, close, true)
+    }
+  }, [wireMenu])
+
   // ---------- look & layout: theme, full screen, Volt, step list ----------
   const [focus, setFocus] = useState(false) // full screen: hide the top bar
   const [voltMin, setVoltMin] = useState(!!demo?.finished) // Volt shrunk to a small icon
   const [showSteps, setShowSteps] = useState(false)
+  const [sureFresh, setSureFresh] = useState(false) // 🔄 Start again: asks once more first
   const nextStepLabel = steps.find((s) => !s.done)?.label
   // 👻 trace typing: the lines the open step asks for, and the lines of the steps before it
   const traceNow = (() => {
@@ -1424,6 +1462,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (!lines.length) return null
     return { lines, before: current.steps.slice(0, openStep).flatMap((x) => list(x.type)), mode: current.trace ?? 'full' }
   })()
+
+  const codeNext = !missionDone && (!!traceNow || (!!codeStep && nextStepLabel === codeStep.label)) // the next step is done in the code: 🧩 Code blinks
 
   const toggleTheme = () => {
     localStorage.setItem('board-theme', night ? 'day' : 'night')
@@ -1451,6 +1491,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const ohmRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
+  const zoomRef = useRef<HTMLDivElement>(null) // phones only
 
   // keepInView: also bring the part back if it is outside the part of the board you can see
   const tidy = !!demo?.finished // a finished demo is drawn neatly: its parts stay where they are
@@ -1466,12 +1507,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const W = board.width / v.s
     const H = board.height / v.s
     const zones: Rect[] = []
-    for (const ref of [voltRef, ohmRef, inspectorRef, pillRef, toolsRef]) {
+    for (const ref of [voltRef, ohmRef, inspectorRef, pillRef, toolsRef, zoomRef]) {
       if (!ref.current) continue
       // computers: the info box closes again, so only a new part keeps away from it
       if (ref === inspectorRef && !phone && !keepInView) continue
       const b = ref.current.getBoundingClientRect()
-      zones.push(grow({ x: (b.left - board.left) / v.s, y: (b.top - board.top) / v.s, w: b.width / v.s, h: b.height / v.s }, 8))
+      zones.push(grow({ x: (b.left - board.left) / v.s, y: (b.top - board.top) / v.s, w: b.width / v.s, h: b.height / v.s }, phone ? 18 : 8)) // a finger needs more room than a mouse
     }
     const all = useCircuit.getState().parts
     const placed = new Map<number, Rect>(
@@ -1486,8 +1527,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       if (gliding.has(p.id) || spinning.has(p.id) || drag.current?.id === p.id) continue
       const r = placed.get(p.id)!
       const outside = keepInView && (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H)
-      // only move it if a box hides a real chunk of it (or it is out of sight)
-      if (!outside && !zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h)) continue
+      // only move it if a box hides a real chunk of it, or one of its dots (or it is out of sight)
+      const dots = TERMINALS[p.type].map((t) => terminalPoint(p, t.name))
+      const hidden = zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h || dots.some((d) => d.x - ox > z.x && d.x - ox < z.x + z.w && d.y - oy > z.y && d.y - oy < z.y + z.h))
+      if (!outside && !hidden) continue
       const others = [...placed].filter(([id]) => id !== p.id).map(([, rect]) => rect)
       const spot = freeSpot({ w: r.w, h: r.h }, W, H, zones, others, outside ? undefined : r) // hidden by a box: the nearest place beside it
       placed.set(p.id, { ...r, x: spot.x, y: spot.y })
@@ -1687,6 +1730,25 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                         {s.done ? '✅' : '⬜'} {i + 1}. {s.label}
                       </p>
                     ))}
+                    {!demo && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-yellow-200 pt-2 text-sm font-extrabold">
+                        {sureFresh ? (
+                          <>
+                            <span className="text-slate-700">Take away your circuit and code here? Your star stays.</span>
+                            <button onClick={() => startStep(step, true)} className="rounded-full bg-rose-500 px-3 py-1 text-white hover:bg-rose-400">
+                              Yes, start again
+                            </button>
+                            <button onClick={() => setSureFresh(false)} className="rounded-full bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300">
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <button onClick={() => setSureFresh(true)} className="rounded-full bg-white px-3 py-1 text-amber-800 shadow-sm hover:bg-amber-100">
+                            🔄 Start this mission again from zero
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </>
@@ -1962,7 +2024,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           ))}
 
           {/* finished wires (click one to select it) */}
-          {wires.map((w) => {
+          {wires.map((w, i) => {
             const a = pointOf(w.from)
             const b = pointOf(w.to)
             const d = wirePath([a, ...(w.bends ?? []), b])
@@ -2003,7 +2065,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 <path
                   d={d}
                   fill="none"
-                  stroke="#22c55e"
+                  stroke={colors[i].main}
                   strokeWidth="5"
                   strokeLinecap="round"
                   style={{ pointerEvents: 'none' }}
@@ -2012,7 +2074,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 <path
                   d={d}
                   fill="none"
-                  stroke="#bbf7d0"
+                  stroke={colors[i].shine}
                   strokeWidth="1.6"
                   strokeLinecap="round"
                   opacity="0.85"
@@ -2046,7 +2108,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
                   onPointerDown={(e) => {
                     e.stopPropagation()
-                    select({ kind: 'wire', id: w.id })
+                    if (e.button === 0) select({ kind: 'wire', id: w.id })
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    setWireMenu({ id: w.id, x: Math.min(e.clientX, window.innerWidth - 170), y: Math.min(e.clientY, window.innerHeight - 70) })
                   }}
                 />
               </g>
@@ -2077,6 +2143,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               pointerEvents="none"
             />
           )}
+          {/* 👆 a hand shows how to lay that wire */}
+          {helpWire && !pending && <HandPath d={`M ${pointOf(helpWire.from).x} ${pointOf(helpWire.from).y} L ${pointOf(helpWire.to).x} ${pointOf(helpWire.to).y}`} />}
           {badWire && (
             <path
               className="hint-pulse"
@@ -2102,6 +2170,21 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               style={{ pointerEvents: 'none' }}
             />
           )}
+
+          {/* while a wire is laid: the names of its two ends, like + or GND */}
+          {pending &&
+            [pending.from, ...(nearTarget ? [nearTarget] : [])].map((r) => {
+              const part = parts.find((p) => p.id === r.partId)
+              const name = part && dotName(part.type, r.term)
+              const pt = pointOf(r)
+              return (
+                name && (
+                  <text key={`name-${key(r)}`} x={pt.x} y={pt.y - 18} fontSize="17" fontWeight="bold" textAnchor="middle" fill={night ? '#fde047' : '#1d4ed8'} stroke={night ? '#0b1026' : '#ffffff'} strokeWidth="4" paintOrder="stroke" pointerEvents="none">
+                    {name}
+                  </text>
+                )
+              )
+            })}
 
           {/* rotate button at the top-right corner of the selected part */}
           {selPart && rotateAt && (
@@ -2206,6 +2289,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         {/* phones: the 🔍 zoom buttons and the 🧰 tools button (right side of the board; on computers they are beside the parts) */}
         {compact && !hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
           <div
+            ref={zoomRef}
             className={`absolute z-10 flex gap-1.5 ${tidy && !phone ? 'top-3' : 'top-1/2 -translate-y-1/2 flex-col'} ${
               !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
             }`}
@@ -2679,7 +2763,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             )}
 
             {selected.kind === 'wire' && (
-              <p className="font-extrabold text-slate-700">🟢 Wire selected</p>
+              <p className="font-extrabold text-slate-700">〰️ Wire selected</p>
             )}
 
             <div className="mt-3 flex gap-2">
@@ -2690,6 +2774,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   className="flex-1 rounded-full bg-sky-100 py-2 font-extrabold text-sky-700 hover:bg-sky-200"
                 >
                   ↻ Rotate
+                </button>
+              )}
+              {selected.kind === 'wire' && (
+                <button onClick={() => tidyWire(selected.id)} title="Make this wire neat" className="flex-1 whitespace-nowrap rounded-full bg-sky-100 px-2 py-2 font-extrabold text-sky-700 hover:bg-sky-200">
+                  ✨ Clean wire
                 </button>
               )}
               <button
@@ -2746,6 +2835,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             ) : (
               message
             )}
+            {codeNext && !codeOpen && (
+              <button onClick={() => setCodeOpen(true)} className="pointer-events-auto mr-1 mt-1 rounded-full bg-indigo-500 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-indigo-400">
+                🧩 Open the code
+              </button>
+            )}
             {current && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
               <button
                 onClick={askHelp}
@@ -2775,6 +2869,13 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         </div>
         )}
 
+        {wireMenu && (
+          <div data-wire-menu role="menu" style={{ left: wireMenu.x, top: wireMenu.y }} className="fixed z-50 rounded-2xl border-4 border-sky-300 bg-white p-1 shadow-xl">
+            <button role="menuitem" onClick={() => tidyWire(wireMenu.id)} className="whitespace-nowrap rounded-xl px-4 py-2 font-extrabold text-sky-700 hover:bg-sky-100">
+              ✨ Clean wire
+            </button>
+          </div>
+        )}
         {helpOpen && solution && boardType && (
           <CodeHelp
             goal={codeGoal}
@@ -2979,7 +3080,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               title="Write code for your board with blocks"
               className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
                 compact ? 'h-11 px-2.5' : shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
-              } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'}`}
+              } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'} ${codeNext && !codeOpen ? 'animate-pulse ring-4 ring-amber-400' : ''}`}
             >
               <span className="text-2xl">🧩</span>
               <span className="font-extrabold">Code</span>

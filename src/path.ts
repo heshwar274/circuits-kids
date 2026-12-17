@@ -1,3 +1,4 @@
+import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
 import { BOOK_MISSIONS } from './book'
@@ -27,7 +28,9 @@ const lesson = (id: string, data: LessonData): PathItem => ({
 })
 
 const MAIN_PATH: PathItem[] = [
+  lesson('learn-wires', WIRES), // hands only: how to connect, and why
   mission('glow'),
+  lesson('learn-plus-minus', PLUS_MINUS), // now the names: +, − and GND
   lesson('learn-voltage-current', VOLTAGE_CURRENT),
   mission('protect'),
   lesson('learn-resistors', RESISTORS),
@@ -148,13 +151,15 @@ const BOOK_GRADES = [6, 7, 8, 9, 10]
 const bookMissions = (grade: number) => BOOK_MISSIONS.filter((b) => b.grade === grade).map((b) => mission(b.mission.id))
 
 export const PATH: PathItem[] = [...withSensorLessons, ...BOOK_GRADES.flatMap(bookMissions)]
+// the two wiring lessons: open for everyone, also from My school book
+export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus']
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 
 // Chapter headings on the Classes page: each starts at the path item with this id.
 // grade: the missions of that class's school book (not shown on the Classes page)
 export const CHAPTERS: { title: string; emoji: string; from: string; grade?: number }[] = [
-  { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'glow' },
+  { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'learn-wires' },
   { title: 'Chapter 2: More parts', emoji: '🔔', from: 'learn-buttons' },
   { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-arduino' },
   { title: 'Chapter 4: Arduino projects', emoji: '🟦', from: 'learn-code' },
