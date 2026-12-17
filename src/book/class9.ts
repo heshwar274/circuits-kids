@@ -189,6 +189,33 @@ export const CLASS_9: BookMission[] = [
     play: [{ room: { distance: 30 }, secs: 3 }, { room: { distance: 120 }, secs: 2 }],
   }),
 
+  book(9, {
+    id: 'b9-brake',
+    title: 'Brake in time',
+    pieces: [distance(), leds([['D13', 'red', 'brake!']]), buzzer('D8')],
+    words: { distance: { title: '🚗 Distance to the car in front' } },
+    code: 'coming nearer too fast → red light and buzzer',
+    how: 'Set "first" to the distance. Wait 0.5 seconds. Set "gap" to the distance. Set "need" to first − gap, then set need to need × 4 (the way you drive in 2 seconds). If need is more than gap → pins 13 and 8 ON. Else → OFF.',
+    needs: ['set', 'wait', 'if', 'v:dist'],
+    loop: [set('first', dist()), wait(0.5), set('gap', dist()), set('need', 'first', '−', 'gap'), set('need', 'need', '×', 4), choose(gt('need', 'gap'), ['D13', 'D8'])],
+    watch: {
+      closeButStill: (s) => dark(s) && quiet(s) && nowIs(s, 'dist') <= 40,
+      openRoad: (s) => ever(s, 'closeButStill') && dark(s) && quiet(s) && nowIs(s, 'dist') >= 150,
+      warned: (s) => ever(s, 'openRoad') && runs(s, 'lit', 'sound') && nowIs(s, 'dist') >= 50,
+    },
+    tests: [
+      ['Near, but standing still: no alarm', 'Press Start, move the distance below 40 cm and wait. A car at a red light is near, but there is no danger.', ['closeButStill']],
+      ['Far away, but rushing closer: alarm!', 'Move the distance above 150 cm and wait. Then pull it quickly down to about 60 cm.', ['openRoad', 'warned']],
+    ],
+    explore: ['Try × 2 instead of × 4. Now the driver has only one second. Is that enough?', 'Let the buzzer beep earlier and the red light come later: two steps of warning.', 'On a wet road a car needs about double the way to stop. What would you change in the code?'],
+    learn: [
+      ['Not the distance, but the time', 'A car 50 cm away can be harmless, and one 2 metres away can be dangerous. It depends on how fast the gap shrinks. So the computer asks: will the gap be gone within 2 seconds?', 'sensorNumber'],
+      ['Today: cars that brake by themselves', 'A driver needs about one second until the foot is on the brake. In that second a car at 72 km/h drives 20 metres! Modern cars measure the gap with radar and brake on their own.', 'buzzer'],
+    ],
+    ask: ['The gap is 100 cm and shrinks by 60 cm every second. Is it gone within 2 seconds?', ['Yes, 2 × 60 = 120 is more than 100', 'No, 60 is less than 100', 'You cannot know'], 0, 'After 2 seconds the car has come 120 cm nearer, but there were only 100. Brake!'],
+    play: [{ room: { distance: 30 }, secs: 2.5 }, { room: { distance: 200 }, secs: 2.5 }, { room: { distance: 70 }, secs: 1.5 }],
+  }),
+
   // ---------- 5. Exploring Mixtures and their Separation ----------
   book(9, {
     id: 'b9-centrifuge',

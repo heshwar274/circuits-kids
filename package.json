@@ -14,6 +14,7 @@
     "test:schools": "node scripts/test-schools.mjs",
     "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js",
     "test:missions": "vite build --ssr scripts/test-missions.ts --outDir node_modules/.cache/test-missions --logLevel error && node node_modules/.cache/test-missions/test-missions.js",
+    "lab:sheet": "vite build --ssr scripts/lab-sheet.tsx --outDir node_modules/.cache/lab-sheet --logLevel error && node node_modules/.cache/lab-sheet/lab-sheet.js",
     "make:finished": "vite build --ssr scripts/make-finished.ts --outDir node_modules/.cache/make-finished --logLevel error && node node_modules/.cache/make-finished/make-finished.js"
   },
   "dependencies": {

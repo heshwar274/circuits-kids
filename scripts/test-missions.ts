@@ -1,6 +1,7 @@
 // Plays every school-book mission: its finished circuit with its program, as blocks and as typed code.
 // All steps must pass with the program, and the last ones must NOT pass without it.
 // Run: npm run test:missions (after npm run make:finished). Give a word to play only missions with that id.
+import { firstState, labAmps, stepLab } from '../src/lab/types'
 import { compile } from '../src/arduino/lang'
 import { newRunner, runRunner } from '../src/arduino/run'
 import { BOARDS, isBoard } from '../src/board'
@@ -47,7 +48,8 @@ function play(b: BookMission, mode: Mode) {
   }
   const runner = compiled?.ok ? newRunner(compiled.sketch, type!, 0) : null
   const out = machine?.out ?? runner?.out ?? nothing()
-  const env = () => ({ light: m.lamp ? lampLight(room.distance) : sun, room })
+  let lab = m.lab && firstState(m.lab)
+  const env = () => ({ light: m.lamp ? lampLight(room.distance) : sun, room, lab: m.lab?.wire(lab!) })
   let status!: Status
   const log: string[] = []
 
@@ -95,6 +97,7 @@ function play(b: BookMission, mode: Mode) {
       resistorCount: parts.filter((p) => p.type === 'resistor').length,
       flags: [...flags],
       facts,
+      lab,
       bellReady: simulate(parts.map((p) => (p.type === 'button' ? { ...p, pressed: true } : p)), wires, true, env()).sounding.size > 0,
     } as Status
     // (a moment is remembered for the next look, like in the app)
@@ -108,6 +111,7 @@ function play(b: BookMission, mode: Mode) {
 
   let t = 0
   const act = (a: Act) => {
+    if (a.lab) lab = { ...lab!, ...a.lab }
     if (a.room) room = { ...room, ...a.room }
     if (a.light !== undefined) sun = a.light
     if (a.ohms) parts.filter((p) => p.type === 'resistor').forEach((p, i) => (p.ohms = a.ohms![i] ?? p.ohms))
@@ -129,6 +133,15 @@ function play(b: BookMission, mode: Mode) {
       }
     }
     for (const end = t + (a.secs ?? 1.5) * 1000; t < end; t += TICK) {
+      if (m.lab) {
+        const p = parts.find((x) => x.type === 'lab' || x.type === 'labcell')!
+        const sim = simulate(parts, wires, true, env())
+        const v = (term: string) => sim.voltageAt({ partId: p.id, term })
+        const e = m.lab.wire(lab!)
+        lab = stepLab(m.lab, lab!, TICK / 1000, { on: sim.lit.size + sim.sounding.size + sim.motors.size > 0, amps: m.lab.cell ? labAmps(e, v('pos'), v('neg')) : labAmps(e, v('a'), v('b')) })
+        if (Object.values(lab).some((x) => !Number.isFinite(x))) fail(`${m.id}: a number of the experiment is broken: ${JSON.stringify(lab)}`)
+        look()
+      }
       if (board) {
         const sim = simulate(parts, wires, true, env(), out.drive as BoardDrive)
         const gnd = sim.voltageAt({ partId: board.id, term: 'GND' }) ?? 0
@@ -175,6 +188,8 @@ function play(b: BookMission, mode: Mode) {
 }
 
 const only = process.argv[2]
+const ids = BOOK_MISSIONS.map((b) => b.mission.id)
+ids.filter((x, i) => ids.indexOf(x) !== i).forEach((x) => fail(`two missions are called ${x}`))
 let played = 0
 for (const b of BOOK_MISSIONS) {
   const m = b.mission
@@ -187,6 +202,13 @@ for (const b of BOOK_MISSIONS) {
   const modes: Mode[] = b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
   for (const mode of modes) {
     const r = play(b, mode)
+    if (m.lab) {
+      m.lesson.slides.forEach((x) => Object.keys(x.lab!.state).forEach((k) => k !== 't' && !(k in m.lab!.start) && fail(`${m.id}: the lesson uses "${k}", which the experiment does not have`)))
+      m.lab.controls.forEach((c) => !(c.key in m.lab!.start) && fail(`${m.id}: ${c.key} has no start value`))
+      b.play.forEach((a) => Object.keys(a.lab ?? {}).forEach((k) => k !== 'guess' && !(k in m.lab!.start) && fail(`${m.id}: the test sets "${k}", which does not exist`)))
+      const idle = play({ ...b, play: [{ lab: { guess: 0 }, secs: 12 }] }, mode)
+      if (idle && !idle.failed.length) fail(`${m.id}: finishes by itself, with nothing done in the experiment`)
+    }
     if (r?.failed.length) {
       fail(`${m.id} (${mode}): ${r.failed.join(' | ')}`)
       if (only) console.log(r.log.join('\n'), [...r.flags].filter((f) => !f.includes(':')).join(' '))

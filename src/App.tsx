@@ -54,7 +54,7 @@ function App() {
     return (
       <>
         <Home completed={completed} player={player} onClasses={openFrom(false)} onSchoolBook={openFrom(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
-        <ClassQuestion key={player?.id ?? 'guest'} />
+        <ClassQuestion key={`class-${player?.id ?? 'guest'}`} />
         {party}
       </>
     )

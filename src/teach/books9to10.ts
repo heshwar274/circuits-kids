@@ -7,7 +7,7 @@ import type { Short } from './make'
 export const BOOK_9: Short[] = [
   [
     'How sure is a measurement?',
-    ['b9-average'],
+    ['b9-average', 'b9-modeltest'],
     'Five friends measure the same table and get five different numbers. Who is right?',
     [
       ['Errors are normal', 'Every measurement has an uncertainty. A good scientist says it: 120 centimetres, plus or minus half a centimetre.'],
@@ -21,7 +21,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Inside a cell',
-    ['b9-cellgate', 'b9-cellquiz'],
+    ['b9-cellgate', 'b9-cellquiz', 'b9-carrot'],
     'You have about 30 million million cells. Each one has its own power station, its own plan and its own door. Let us go in!',
     [
       ['Two kinds of cells', 'Bacteria have simple cells without a nucleus: prokaryotic. Plants, animals and fungi have cells with a nucleus: eukaryotic.'],
@@ -42,7 +42,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Tissues work as teams',
-    ['b9-nerve', 'b9-muscle'],
+    ['b9-nerve', 'b9-muscle', 'b9-finger'],
     'You step on a stone, and your foot lifts before you think. Which teams of cells worked together?',
     [
       ['Four animal tissues', 'Epithelial tissue covers. Connective tissue joins and carries: bone, blood, fat. Muscle tissue moves. Nervous tissue sends messages.'],
@@ -56,7 +56,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Speed',
-    ['b9-speed'],
+    ['b9-speed', 'b9-brake'],
     'A car’s speedometer says 60. A police officer, a passenger and a bird may all see a different speed. Is one of them wrong?',
     [
       ['Distance or displacement', 'Walk 3 metres forward and 3 metres back: the distance is 6 metres, the displacement is zero.'],
@@ -70,7 +70,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Motion in a graph',
-    ['b9-graph'],
+    ['b9-graph', 'b9-race'],
     'Can you draw a walk? Look at this line on the board and tell me what the person did.',
     [
       ['Slope', 'In a distance-time graph the slope is the speed. Steep is fast, flat is standing still.'],
@@ -84,7 +84,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Separating mixtures',
-    ['b9-centrifuge', 'b9-cloudy'],
+    ['b9-centrifuge', 'b9-cloudy', 'b9-tyndall'],
     'A drop of blood has red cells, white cells, water, salt and more. How do doctors take it apart without hurting the cells?',
     [
       ['Solution, colloid, suspension', 'The size of the bits makes the difference: smallest in a solution, larger in a colloid, largest in a suspension, where they sink.'],
@@ -98,7 +98,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Forces change motion',
-    ['b9-crash'],
+    ['b9-crash', 'b9-softfall'],
     'You pull a tablecloth away very quickly, and the plates stay. Would you dare to do it at home?',
     [
       ['Three laws of Newton', 'One: without a force nothing changes its motion. Two: force is mass times acceleration. Three: every force has an equal one back.'],
@@ -112,7 +112,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Work, energy and machines',
-    ['b9-gate', 'b9-energy'],
+    ['b9-gate', 'b9-energy', 'b9-pulleys'],
     'You hold a heavy bag for ten minutes and sweat. In physics you did no work at all. Is that fair?',
     [
       ['Work', 'Work is force times the distance moved in the direction of the force. Its unit is the joule. No movement, no work.'],
@@ -127,7 +127,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Inside the atom',
-    ['b9-shells', 'b9-atom'],
+    ['b9-shells', 'b9-atom', 'b9-goldfoil'],
     'If an atom were as big as a cricket stadium, how big would its nucleus be? As a football? As a pea?',
     [
       ['Rutherford’s surprise', 'In 1911 he reported how tiny particles were shot at a gold foil. Most went straight through, a few bounced back. So atoms are nearly empty with a tiny heavy nucleus. In a stadium it would be like a pea.'],
@@ -141,7 +141,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Atoms join in fixed amounts',
-    ['b9-molecule', 'b9-ratio'],
+    ['b9-molecule', 'b9-ratio', 'b9-ions'],
     'Burn a piece of wood and only a little ash is left. Where is the rest? Did it disappear?',
     [
       ['Nothing is lost', 'In a chemical reaction the total mass stays the same. The missing part of the wood went into the air as gases.'],
@@ -154,8 +154,23 @@ export const BOOK_9: Short[] = [
     ],
   ],
   [
+    'Sound needs a carrier',
+    ['b9-belljar'],
+    'In films a space ship explodes with a giant boom. Astronauts say: out there it is completely silent. Who is right?',
+    [
+      ['Pushed from particle to particle', 'Something trembles and pushes the air beside it. The push travels on, but the air itself stays where it is. Where the air is pressed together we speak of a compression, where it is thin of a rarefaction.'],
+      ['High and loud', 'Faster trembling makes a higher sound: this is the frequency, measured in hertz. Wider trembling makes it louder: this is the amplitude.'],
+      ['Faster in solids', 'Sound travels about 340 metres per second in air, about 1500 in water and about 5000 in steel.'],
+    ],
+    ['🐋', 'Songs across the ocean', 'Sound travels far in water. Some whales can be heard by other whales hundreds of kilometres away. Ships send out sound too, and listen to the echo to draw maps of the sea floor. This is called sonar.'],
+    [
+      ['You see lightning and hear the thunder 6 seconds later. How far away is it?', 'About 2 kilometres: 6 × 340 metres.'],
+      ['Why can two astronauts hear each other if their helmets touch?', 'The sound goes through the solid helmets. It does not need air.'],
+    ],
+  ],
+  [
     'How life goes on',
-    ['b9-seedbox', 'b9-incubator'],
+    ['b9-seedbox', 'b9-incubator', 'b9-seedwake'],
     'A seed of a date palm lay in the ground for about 2000 years. Then somebody watered it. What do you think happened?',
     [
       ['With one parent or two', 'A potato or a yeast cell needs only one parent: the young ones are copies. With two parents each child is a new mixture.'],
@@ -169,7 +184,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Putting life in order',
-    ['b9-key', 'b9-cards'],
+    ['b9-key', 'b9-cards', 'b9-detective'],
     'A whale lives in the sea and looks like a fish. Why do scientists put it next to you and not next to a shark?',
     [
       ['What counts', 'Not where it lives or how big it is, but how the body is built. A whale breathes air, and feeds its young with milk.'],
@@ -183,7 +198,7 @@ export const BOOK_9: Short[] = [
   ],
   [
     'Earth is one system',
-    ['b9-air', 'b9-watercycle'],
+    ['b9-air', 'b9-watercycle', 'b9-coolroof'],
     'The water you drank today was once in a cloud, in a river, and maybe in a dinosaur. How did it get to you?',
     [
       ['Four spheres', 'Air, water, rock and life. They exchange matter and energy all the time. Dust from the Sahara feeds the rain forest of the Amazon.'],
@@ -200,7 +215,7 @@ export const BOOK_9: Short[] = [
 export const BOOK_10: Short[] = [
   [
     'Signs of a reaction',
-    ['b10-heat', 'b10-gas'],
+    ['b10-heat', 'b10-gas', 'b10-balance'],
     'You put a tablet into water: it fizzes and the glass gets cooler. How many clues for a reaction can you find?',
     [
       ['Types of reactions', 'Combination: two become one. Decomposition: one splits up. Displacement: one pushes the other out. Double displacement: two change partners.'],
@@ -215,7 +230,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Acids, bases and the pH',
-    ['b10-ph', 'b10-neutral'],
+    ['b10-ph', 'b10-neutral', 'b10-strongweak'],
     'Your stomach holds an acid that could dissolve an iron nail. Why does it not dissolve you?',
     [
       ['Ions make the difference', 'Acids give H plus ions in water, bases give OH minus ions. Together they make water.'],
@@ -229,7 +244,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'How metals react',
-    ['b10-conduct', 'b10-react'],
+    ['b10-conduct', 'b10-react', 'b10-plating'],
     'Gold from a king’s grave still shines after 3000 years. The iron sword next to it is dust. Why?',
     [
       ['The reactivity series', 'Potassium, sodium, calcium, magnesium, aluminium, zinc, iron, lead, copper, silver, gold: from wild to quiet.'],
@@ -244,7 +259,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Carbon and its flames',
-    ['b10-flame'],
+    ['b10-flame', 'b10-carbon'],
     'A diamond, the tip of your pencil and a piece of toast that is burnt black: what do they share?',
     [
       ['Four hands', 'Carbon can make four bonds, also with other carbon atoms, in chains, branches and rings. So there are millions of carbon compounds.'],
@@ -258,7 +273,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Keeping the body running',
-    ['b10-heart', 'b10-drip'],
+    ['b10-heart', 'b10-drip', 'b10-pulse'],
     'Your heart beats about 100,000 times today, and it never had a holiday. A tree has no heart at all. How does its water get up 50 metres?',
     [
       ['Double circulation', 'Blood passes the heart twice in one round: once to the lungs and once to the body. So fresh and used blood do not mix.'],
@@ -272,7 +287,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Nerves and reflexes',
-    ['b10-reaction', 'b10-reflex'],
+    ['b10-reaction', 'b10-reflex', 'b10-hotpan'],
     'Catch a falling ruler! Why does it always fall a few centimetres before your fingers close?',
     [
       ['The way of a signal', 'Sense organ, sensory nerve, spinal cord or brain, motor nerve, muscle. Each step needs a little time.'],
@@ -294,7 +309,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'How living things make more',
-    ['b10-cells', 'b10-pollen'],
+    ['b10-cells', 'b10-pollen', 'b10-pollenlock'],
     'One bacterium in the evening, millions in the morning. And why do they not cover the whole Earth?',
     [
       ['One parent', 'Splitting, budding, pieces that grow, spores, and cuttings. It is fast, and all are nearly the same. One illness can hit them all.'],
@@ -308,7 +323,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Genes and chance',
-    ['b10-pea', 'b10-genes'],
+    ['b10-pea', 'b10-genes', 'b10-shortpea'],
     'Two brown-eyed parents have a child with blue eyes. Did somebody make a mistake in the hospital?',
     [
       ['Hidden genes', 'A recessive gene can hide for many generations. It shows only if a child gets it from both sides. (Eye colour depends on several genes, so it is more complicated than peas.)'],
@@ -322,7 +337,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'Light fades with distance',
-    ['b10-lightdist'],
+    ['b10-lightdist', 'b10-fibre'],
     'You read with a lamp at 1 metre. Now you move it to 2 metres. How many lamps do you need to make it as bright as before?',
     [
       ['The inverse square', 'Twice as far: four times the area, a quarter of the light. Three times as far: a ninth. So you need four lamps.'],
@@ -336,7 +351,7 @@ export const BOOK_10: Short[] = [
   ],
   [
     'The eye and the colours of the sky',
-    ['b10-pupil', 'b10-sunset'],
+    ['b10-pupil', 'b10-sunset', 'b10-eyeclinic'],
     'The sky is blue, the sunset is red, and on the Moon the sky is black in the middle of the day. One idea explains all three. Which one?',
     [
       ['How the eye works', 'Cornea and lens make a small picture on the retina, upside down. The brain turns it the right way up.'],
@@ -350,8 +365,38 @@ export const BOOK_10: Short[] = [
     ],
   ],
   [
+    'Heat from a current',
+    ['b10-fuse'],
+    'A toaster and a lamp hang on the same line. The same wires lead to both. Why does the toaster glow, while the wire in the wall stays cool?',
+    [
+      ['The heat grows with the square', 'Heat = current × current × resistance × time. Twice the current makes four times the heat. That is why too many machines on one line are dangerous.'],
+      ['In a house everything is parallel', 'Every machine gets the full 230 volts and can be switched alone. The currents add up in the main line, and there sits the fuse.'],
+      ['Watts and units', 'Power = voltage × current. One unit on the electricity bill is 1 kilowatt for one hour.'],
+    ],
+    ['🚄', 'Why power lines carry 400 000 volts', 'With a very high voltage, the same power needs only a small current. And a small current makes little heat in the long wires. So less energy is lost on the way from the power station to your town.'],
+    [
+      ['Why is a nail instead of a fuse so dangerous?', 'It does not melt. The wires in the wall get hot instead, and that can start a fire.'],
+      ['A kettle takes 8 amperes at 230 volts. What is its power?', '230 × 8 = 1840 watts.'],
+    ],
+  ],
+  [
+    'Magnets made by a current',
+    ['b10-bell'],
+    'In 1820 a teacher switched on a current in front of his class, and a compass on the table moved. Nobody had touched it. What had pushed the needle?',
+    [
+      ['Every current has a field', 'Around a straight wire the field lines are circles. Point your right thumb along the current: your bent fingers show the direction of the field.'],
+      ['A coil is a magnet', 'In a solenoid the fields of all turns add up. It has a north and a south pole like a bar magnet. An iron core makes it much stronger, and it goes off with the current.'],
+      ['A force on a wire', 'A wire with a current is pushed by a magnet. This push turns every motor, from the fan to the electric car.'],
+    ],
+    ['🏥', 'Looking into the body with a magnet', 'An MRI machine has a giant coil, cooled to about minus 269 degrees. Its field is tens of thousands of times stronger than the Earth’s. It shows the brain and the muscles in fine detail, without harmful rays.'],
+    [
+      ['How can you make an electromagnet stronger?', 'More turns, more current, and a core of soft iron.'],
+      ['Why does the hammer of an electric bell go back by itself?', 'It breaks the contact. The magnet goes off, and the spring pulls it back.'],
+    ],
+  ],
+  [
     'Waste and our environment',
-    ['b10-waste'],
+    ['b10-waste', 'b10-tenpercent'],
     'Think of the last thing you threw away. Where is it now, and how long will it stay there?',
     [
       ['What nature can break down', 'Peels, paper and cotton are gone in weeks or months. Plastic stays for hundreds of years and only breaks into smaller bits.'],

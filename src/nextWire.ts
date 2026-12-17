@@ -15,7 +15,7 @@ export type HelpAction =
   | { kind: 'done' } // the wiring matches the plan
 
 // legs that may be either way round
-const SWAPPABLE: Partial<Record<PartType, true>> = { resistor: true, switch: true, button: true, motor: true, pump: true, emagnet: true, ldr: true, pot: true }
+const SWAPPABLE: Partial<Record<PartType, true>> = { resistor: true, switch: true, button: true, motor: true, pump: true, emagnet: true, lab: true, ldr: true, pot: true }
 
 type Slot = { refs: TerminalRef[]; prefer: TerminalRef } // one leg of the plan (a board slot may accept several pins)
 

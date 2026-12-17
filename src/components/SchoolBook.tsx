@@ -4,8 +4,8 @@ import { useScreenTheme } from '../theme'
 import { useAuth } from '../auth'
 import ClassPicker from './ClassPicker'
 import { PATH } from '../path'
-import { BOOKS, bookGradeOf } from '../schoolBooks'
-import type { BookItem } from '../schoolBooks'
+import { BOOKS, bookGradeOf, isExtra, needsBoard } from '../schoolBooks'
+import type { BookChapter, BookItem } from '../schoolBooks'
 import { isOpen, useOpenSteps } from '../openSteps'
 
 // where the student is in the book, so leaving a mission comes back to the same chapter
@@ -39,7 +39,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const row = (item: BookItem, no: number) => {
+  const row = (item: BookItem, chapter: BookChapter) => {
     if ('soon' in item)
       return (
         <div key={item.soon} className="rounded-3xl border-4 border-dashed border-slate-300 bg-white/60 p-4">
@@ -58,7 +58,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
         key={item.id}
         disabled={!canOpen}
         onClick={() => {
-          if (book) onPlace({ grade: book.grade, no })
+          if (book) onPlace({ grade: book.grade, no: chapter.no })
           onPick(index)
         }}
         className={`flex items-center gap-4 rounded-3xl border-4 border-white p-4 text-left shadow-lg ${
@@ -66,7 +66,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
         }`}
       >
         <span className="flex-1">
-          <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : '🔧 Mission'}</span>
+          <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : `${needsBoard(item.id) ? '🤖 With Arduino' : '🔋 Without Arduino'}${isExtra(chapter, item.id) ? ' · ⭐ Extra' : ''}`}</span>
           <span className="block text-lg font-extrabold text-slate-800">{step.title}</span>
           <span className="block text-base font-bold text-slate-600">{canOpen ? item.why : 'Your teacher has not opened this yet.'}</span>
         </span>
@@ -122,7 +122,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
             <h2 className="text-2xl font-extrabold text-sky-800">
               {c.emoji} Chapter {c.no}: {c.title}
             </h2>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{c.items.map((item) => row(item, c.no))}</div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{c.items.map((item) => row(item, c))}</div>
           </section>
         ))}
       </div>

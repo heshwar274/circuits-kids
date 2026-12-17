@@ -14,6 +14,16 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 🔬 Experiments: every chapter with and without an Arduino (LIVE 17 December 2026)
+
+- **65 new missions without an Arduino** ("experiments") and one with it (Brake in time, Class 9). Every chapter of Classes 6 to 10 now has at least one of each, 5 missions at most.
+- Each one: a real problem, a guess first, a little world to play with, 2 to 4 things to find out, a lesson with its own pictures, a quiz question. Models say that they are models.
+- **In My school book** each mission shows 🔋 Without Arduino or 🤖 With Arduino. ⭐ Extra = after the first one of each kind.
+- **Teaching sessions:** 126 in all. Every experiment adds a "Guess first" idea to its session, made from the mission itself (`src/teach/index.ts`).
+- **Where things are:** `src/lab/class6.tsx` … `class10.tsx` (one spec per experiment), `kit.ts` (makes the mission), `draw.tsx` (drawing helpers), `src/components/LabPanel.tsx`.
+- **A new experiment:** write the spec, add the id to `src/schoolBooks.ts` and to a session in `src/teach/books*.ts`, then `npm run make:finished -- id`, `npm run test:missions -- id`, `npm run lab:sheet -- id` (pictures to look at), `npm run test:teach`.
+- **To do:** a teacher should read the science; try it on real phones; a class that was given another class's book may need the new missions opened in 👁️ Lessons.
+
 ## 📖 School book missions: all 98 built (LIVE 17 December 2026)
 
 - **Every chapter of Classes 6 to 10 now has its two missions.** The 100 "Coming soon" places are filled by 98 new missions (two are shared: Mirror beam alarm in Classes 7 and 10, Electromagnet crane in Classes 8 and 10).
@@ -33,7 +43,7 @@ _Saved on 11 December 2026. Pick up from here._
 - **Teachers open other books per class:** `/teacher` → 📖 Books (for example Class 8 for Class 7A). The book's ready missions open with it. Closing the book hides it, but its missions stay open until changed in 👁️ Lessons.
 - **In a teacher's class, only the teacher changes the class a student studies in** (Students list → Studies in). Players without a teacher change it in ⚙️ My account.
 - **Whole class signing up together:** students with a correct class code no longer count in the limit of 30 new accounts an hour per internet connection (300 an hour per class instead). 60 wrong class codes an hour are allowed, then codes stop for that connection.
-- **When a mission is built:** in `src/schoolBooks.ts`, change its `soon(...)` to `ready(id, ...)`. `npm run test:teach` checks 2 missions per chapter.
+- **When a mission is built:** in `src/schoolBooks.ts`, change its `soon(...)` to `ready(id, ...)`. `npm run test:teach` checks 2 to 5 missions per chapter, with and without an Arduino.
 - **Next:** build the 18 Class 7 missions, starting with Chapters 1 and 2.
 
 ---

@@ -19,7 +19,7 @@ import { DEFAULT_ROOM, PART_SIZES, TERMINALS, buildCircuit } from '../src/store'
 const FIRST_STAGE = ['lock']
 const LANE = 16
 const GAP = 30
-const FLIPS = ['resistor', 'switch', 'button', 'ldr', 'motor', 'pump', 'emagnet', 'pot']
+const FLIPS = ['resistor', 'switch', 'button', 'ldr', 'motor', 'pump', 'emagnet', 'pot', 'lab']
 
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646

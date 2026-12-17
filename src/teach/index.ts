@@ -10,7 +10,7 @@ import { BOOK_9, BOOK_10 } from './books9to10'
 import { CODING_SESSIONS } from './coding'
 import { make } from './make'
 import { OTHER_SESSIONS } from './others'
-import type { Demo, Experiment, SessionText } from './types'
+import type { Demo, Experiment, Idea, SessionText } from './types'
 
 // ======================================================================
 // All teaching sessions, in the order they are taught, and the pages of each one.
@@ -42,6 +42,14 @@ export const canRun = (code: string) => compile(code).ok
 // the school-book missions of each class
 const BOOK_SESSIONS: Record<number, SessionText[]> = { 6: BOOK_6.map(make), 7: BOOK_7.map(make), 8: BOOK_8.map(make), 9: BOOK_9.map(make), 10: BOOK_10.map(make) }
 
+// 🔬 an experiment: its problem and its guess, to talk about before the class plays it
+const guessIdea = (item: PathItem): Idea[] => {
+  const lab = item.kind === 'mission' ? item.mission.lab : undefined
+  if (!lab) return []
+  const { question, options, answer, why } = lab.guess
+  return [{ title: `Guess first: ${item.title}`, text: `${lab.problem} Let the class guess: ${question} ${options.map((o) => o.replace(/[.!]$/, '')).join(', or: ')}? The answer is: ${options[answer].replace(/[.!]$/, '')}. ${why}` }]
+}
+
 let no = 0
 export const SESSIONS: Session[] = CHAPTERS.flatMap(({ grade }, chapter) =>
   (grade ? BOOK_SESSIONS[grade] : chapter === 2 ? CODING_SESSIONS : OTHER_SESSIONS[chapter]).map((s): Session => {
@@ -50,6 +58,7 @@ export const SESSIONS: Session[] = CHAPTERS.flatMap(({ grade }, chapter) =>
     const lessons = items.filter((p) => p.kind === 'lesson')
     return {
       ...s,
+      ideas: [...s.ideas, ...items.flatMap(guessIdea)],
       id: s.steps[0],
       chapter,
       no: ++no,

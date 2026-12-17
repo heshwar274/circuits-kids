@@ -1,3 +1,5 @@
+import { CLOSED, OPEN } from './lab/types'
+import type { Electric } from './lab/types'
 import type { Part, Room, TerminalRef, Wire } from './store'
 import { NEW_SENSORS, SENSOR_INPUTS, isNewSensor, sensorOutputs } from './sensors'
 import { LED_COLORS, TERMINALS, DEFAULT_ROOM } from './store'
@@ -49,6 +51,7 @@ const MODULE_MIN_VOLTS = 2.5 // below this between vcc and gnd, a module is not 
 export type Environment = {
   light: number // 0 = dark, 1 = full sun
   room?: Room
+  lab?: Electric // what the experiment part does right now (lab/types.ts)
   carDistance?: number // the robot car's own distance sensor (cm), read by the program through TRIG/ECHO
 }
 
@@ -94,6 +97,10 @@ function resistivePieces(parts: Part[], find: (k: string) => string, key: (id: n
     if (p.type === 'switch' && p.closed) pieces.push({ a, b, ohms: SWITCH_ON_RESISTANCE, partId: p.id, kind: 'switch' })
     if (p.type === 'button' && p.pressed) pieces.push({ a, b, ohms: SWITCH_ON_RESISTANCE, partId: p.id, kind: 'switch' })
     if (p.type === 'motor' || p.type === 'pump' || p.type === 'emagnet') pieces.push({ a, b, ohms: MOTOR_OHMS, partId: p.id, kind: 'motor' })
+    if (p.type === 'lab') {
+      const ohms = env.lab?.ohms ?? CLOSED
+      if (ohms < OPEN) pieces.push({ a, b, ohms, partId: p.id, kind: ohms < 20 ? 'switch' : 'resistor' })
+    }
     if (p.type === 'pot') {
       // a potentiometer is two resistors joined at the wiper
       const w = at(p, 'w')
@@ -256,10 +263,13 @@ function solveCircuit(
     batteryCurrent: 0,
     voltage: null as ((node: string) => number) | null,
   }
-  if (batteries.length === 0 && boards.length === 0) return empty
+  // experiments that make electricity themselves: a push with some resistance inside
+  const cells = parts.filter((p) => p.type === 'labcell')
+  const cell = env.lab?.volts !== undefined ? env.lab : { ohms: 10, volts: 3 }
+  if (batteries.length === 0 && boards.length === 0 && cells.length === 0) return empty
 
   // number the spots; the first battery's − (or the first board's GND) is "ground" (0 volts)
-  const ground = batteries.length ? batteries[0].neg : at(boards[0], 'GND')
+  const ground = batteries.length ? batteries[0].neg : boards.length ? at(boards[0], 'GND') : at(cells[0], 'neg')
   const index = new Map<string, number>()
   for (const p of parts)
     for (const t of TERMINALS[p.type]) {
@@ -320,6 +330,7 @@ function solveCircuit(
     for (let i = 0; i < N; i++) A[i][i] += 1e-9
 
     resistors.forEach((r) => stamp(r.a, r.b, 1 / r.ohms))
+    cells.forEach((c) => stamp(at(c, 'pos'), at(c, 'neg'), 1 / cell.ohms, cell.volts! / cell.ohms))
     diodes.forEach((d, k) => {
       if (on[k]) stamp(d.a, d.c, 1 / d.ron, d.vf / d.ron)
       else stamp(d.a, d.c, 1e-9)

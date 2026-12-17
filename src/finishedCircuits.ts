@@ -1267,6 +1267,184 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'led2.cathode', to: 'led1.cathode', bends: [{ x: 430, y: 223 },{ x: 650, y: 223 }] },
     ],
   },
+  'b6-deadtorch': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'white' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-trap': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'white' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-cricketer': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-sleep': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'blue' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-float': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-pencil': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-phonepen': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-hands': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-vaccine': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b6-recycle': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-flytrap': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b6-firki': {
+    parts: [
+      { key: 'bat', type: 'labcell', x: 60, y: 249 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 100 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'r.b', bends: [{ x: 202, y: 207 },{ x: 224, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'bat.neg', to: 'led.cathode', bends: [{ x: 68, y: 223 },{ x: 80, y: 223 }] },
+    ],
+  },
+  'b6-starsky': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'white' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
   'b7-mystery': {
     parts: [
       { key: 'B', type: 'arduino', x: 50, y: 220 },
@@ -1663,6 +1841,180 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'btn1.a', to: 'screen.gnd', bends: [{ x: 926, y: 223 },{ x: 1130, y: 223 }] },
       { from: 'B.A4', to: 'screen.sda', bends: [{ x: 675, y: 513 },{ x: 814, y: 513 },{ x: 814, y: 271 },{ x: 1170, y: 271 }] },
       { from: 'B.A5', to: 'screen.scl', bends: [{ x: 697, y: 497 },{ x: 798, y: 497 },{ x: 798, y: 287 },{ x: 1210, y: 287 }] },
+    ],
+  },
+  'b7-xray': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-spy': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-safetypin': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-rust': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-fire': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b7-kind': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b7-strip': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b7-breeze': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-waterclock': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b7-ventilator': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-leaf': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'blue' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-laser': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b7-eclipse': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
     ],
   },
   'b8-fairtest': {
@@ -2126,6 +2478,172 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'sensor.gnd', to: 'rl.a', bends: [{ x: 315, y: 207 },{ x: 406, y: 207 }] },
     ],
   },
+  'b8-yeastgas': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-outbreak': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b8-lemon': {
+    parts: [
+      { key: 'bat', type: 'labcell', x: -5, y: 249 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'led.anode', to: 'bat.pos', bends: [{ x: 60, y: 207 },{ x: 137, y: 207 }] },
+      { from: 'bat.neg', to: 'led.cathode', bends: [{ x: 3, y: 223 },{ x: 80, y: 223 }] },
+    ],
+  },
+  'b8-quake': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b8-lightning': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b8-syringe': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-split': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-sulphide': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-egg': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b8-suncatcher': {
+    parts: [
+      { key: 'bat', type: 'labcell', x: 15, y: 188 },
+      { key: 'm', type: 'motor', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'm.b', to: 'bat.pos', bends: [{ x: 110, y: 162 },{ x: 157, y: 162 }] },
+      { from: 'bat.neg', to: 'm.a', bends: [{ x: 23, y: 162 },{ x: 70, y: 162 }] },
+    ],
+  },
+  'b8-holdmoon': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'white' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-frogs': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b8-planet': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
   'b9-average': {
     parts: [
       { key: 'B', type: 'arduino', x: 130, y: 236 },
@@ -2271,6 +2789,26 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.GND2', to: 'sonar.gnd', bends: [{ x: 11, y: 168 },{ x: 155, y: 168 }] },
       { from: 'sonar.trig', to: 'B.D5', bends: [{ x: 95, y: 152 },{ x: 143, y: 152 }] },
       { from: 'B.D18', to: 'sonar.echo', bends: [{ x: 121, y: 184 },{ x: 125, y: 184 }] },
+    ],
+  },
+  'b9-brake': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 240, y: 265 },
+      { key: 'r1', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led1', type: 'led', x: 170, y: 40, color: 'red' },
+      { key: 'sonar', type: 'distance', x: 260, y: 95 },
+      { key: 'bz', type: 'buzzer', x: 430, y: 75 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'sonar.vcc', bends: [{ x: 323, y: 449 },{ x: 222, y: 449 },{ x: 222, y: 207 },{ x: 285, y: 207 }] },
+      { from: 'sonar.trig', to: 'B.D9', bends: [{ x: 315, y: 239 },{ x: 378, y: 239 }] },
+      { from: 'sonar.echo', to: 'B.D10', bends: [{ x: 345, y: 207 },{ x: 356, y: 207 }] },
+      { from: 'r1.a', to: 'B.D13', bends: [{ x: 46, y: 239 },{ x: 290, y: 239 }] },
+      { from: 'r1.b', to: 'led1.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'B.D8', to: 'bz.pos', bends: [{ x: 400, y: 207 },{ x: 462, y: 207 }] },
+      { from: 'led1.cathode', to: 'B.GND2', bends: [{ x: 210, y: 223 },{ x: 268, y: 223 }] },
+      { from: 'B.GND2', to: 'sonar.gnd', bends: [{ x: 268, y: 223 },{ x: 375, y: 223 }] },
+      { from: 'sonar.gnd', to: 'bz.neg', bends: [{ x: 375, y: 223 },{ x: 488, y: 223 }] },
     ],
   },
   'b9-centrifuge': {
@@ -2643,6 +3181,180 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'led4.cathode', to: 'screen.gnd', bends: [{ x: 870, y: 223 },{ x: 1000, y: 223 }] },
       { from: 'B.A4', to: 'screen.sda', bends: [{ x: 620, y: 497 },{ x: 759, y: 497 },{ x: 759, y: 271 },{ x: 1040, y: 271 }] },
       { from: 'B.A5', to: 'screen.scl', bends: [{ x: 642, y: 481 },{ x: 743, y: 481 },{ x: 743, y: 255 },{ x: 1080, y: 255 }] },
+    ],
+  },
+  'b9-modeltest': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-carrot': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b9-finger': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-race': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-tyndall': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-softfall': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 75, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 160, y: 60 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 269, y: 172 },{ x: 302, y: 172 }] },
+      { from: 'bz.pos', to: 'x.a', bends: [{ x: 72, y: 172 },{ x: 168, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 81, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'b9-pulleys': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 80, y: 188, volts: 9 },
+      { key: 'm', type: 'motor', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 170, y: 50 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 274, y: 162 },{ x: 312, y: 162 }] },
+      { from: 'm.b', to: 'x.a', bends: [{ x: 110, y: 162 },{ x: 178, y: 162 }] },
+      { from: 'm.a', to: 'bat.neg', bends: [{ x: 70, y: 162 },{ x: 86, y: 162 }] },
+    ],
+  },
+  'b9-goldfoil': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-ions': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'blue' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-belljar': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-seedwake': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-detective': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b9-coolroof': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 80, y: 188, volts: 9 },
+      { key: 'm', type: 'motor', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 170, y: 50 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 274, y: 162 },{ x: 312, y: 162 }] },
+      { from: 'm.b', to: 'x.a', bends: [{ x: 110, y: 162 },{ x: 178, y: 162 }] },
+      { from: 'm.a', to: 'bat.neg', bends: [{ x: 70, y: 162 },{ x: 86, y: 162 }] },
     ],
   },
   'b10-heat': {
@@ -3098,6 +3810,186 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.GND2', to: 'servo.gnd', bends: [{ x: 268, y: 223 },{ x: 320, y: 223 }] },
       { from: 'servo.gnd', to: 'sensor.gnd', bends: [{ x: 320, y: 223 },{ x: 465, y: 223 }] },
       { from: 'sensor.gnd', to: 'led2.cathode', bends: [{ x: 465, y: 223 },{ x: 720, y: 223 }] },
+    ],
+  },
+  'b10-balance': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-strongweak': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-plating': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'blue' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-carbon': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-pulse': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-hotpan': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 80, y: 188, volts: 9 },
+      { key: 'm', type: 'motor', x: 40, y: 40 },
+      { key: 'x', type: 'lab', x: 170, y: 50 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 274, y: 162 },{ x: 312, y: 162 }] },
+      { from: 'm.b', to: 'x.a', bends: [{ x: 110, y: 162 },{ x: 178, y: 162 }] },
+      { from: 'm.a', to: 'bat.neg', bends: [{ x: 70, y: 162 },{ x: 86, y: 162 }] },
+    ],
+  },
+  'b10-pollenlock': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-shortpea': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-fibre': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-eyeclinic': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-fuse': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'white' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-bell': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'yellow' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
+    ],
+  },
+  'b10-tenpercent': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 125, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'green' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+      { key: 'x', type: 'lab', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 319, y: 207 },{ x: 402, y: 207 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 224, y: 207 },{ x: 268, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'led.cathode', to: 'bat.neg', bends: [{ x: 80, y: 223 },{ x: 131, y: 223 }] },
     ],
   },
 }

@@ -1,3 +1,5 @@
+import { CLOSED, OPEN } from './lab/types'
+import type { Electric } from './lab/types'
 import type { Part, Room, Wire } from './store'
 import { simulate } from './sim'
 import type { BoardDrive, Environment, SimResult } from './sim'
@@ -86,6 +88,15 @@ export function computeFacts(i: Input): string[] {
   if (!hasBoard && types.has('emagnet')) {
     const test = simulate(parts.map((p) => ({ ...p, pressed: true, closed: true })), i.wires, i.requireResistor, i.env)
     if (parts.some((p) => p.type === 'emagnet' && test.motors.has(p.id))) f.push('magnetWired')
+  }
+  // 🔬 the experiment part: with it closed the circuit works, with a gap it does not
+  if (types.has('lab') || types.has('labcell')) {
+    const works = (lab: Electric) => {
+      const r = simulate(parts, i.wires, i.requireResistor, { ...i.env, lab })
+      return r.lit.size + r.sounding.size + r.motors.size > 0
+    }
+    if (types.has('lab') ? works({ ohms: CLOSED }) && !works({ ohms: OPEN }) : works({ ohms: 60, volts: 3 }) || works({ ohms: 10, volts: 6 })) f.push('labWired')
+    if (running && sim.lit.size + sim.sounding.size + sim.motors.size > 0) f.push('labOn')
   }
   if (litLeds.length) f.push(`litCount:${litLeds.length}`)
   if (running && turning('motor')) f.push(`speed:${Math.round(10 * Math.max(...parts.filter((p) => p.type === 'motor').map((p) => Math.abs(sim.motors.get(p.id) ?? 0))))}`)

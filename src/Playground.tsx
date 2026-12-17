@@ -18,6 +18,10 @@ import { Shade3dDefs } from './components/shade3d'
 import { useBoardView } from './useBoardView'
 import { usePhone, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
+import LabPanel from './components/LabPanel'
+import LabPart from './components/LabPart'
+import { labAmps } from './lab/types'
+import { useLabClock } from './lab/useLab'
 import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor, lampLight } from './sensors'
 import type { NewSensor } from './sensors'
@@ -141,6 +145,8 @@ const MEASURE_ENDS: Partial<Record<PartType, [TerminalRef['term'], TerminalRef['
   transistor: ['c', 'e'],
 }
 const PART_NAMES: Record<PartType, string> = {
+  lab: 'experiment part', // (a mission gives it its own name)
+  labcell: 'experiment part',
   battery: 'battery',
   led: 'LED',
   resistor: 'resistor',
@@ -197,6 +203,7 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
 const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
 const MODULE_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS]
 const SNAP_DISTANCE = 24
+const isLabPart = (t: PartType) => t === 'lab' || t === 'labcell'
 
 // a wire laid along the points the kid tapped: straight lines with softly rounded corners
 type Pt = { x: number; y: number }
@@ -411,7 +418,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const words = current?.words ?? {} // what the sensors' controls are called in this mission
   const requireResistor = current ? current.requireResistor : true
   const [shelfCat, setShelfCat] = useState<ShelfCat>('basics')
-  const shelfAll = SHELF_ALL.filter((s) => !current || current.parts.includes(s.type))
+  const partName = (t: PartType) => (isLabPart(t) ? current?.lab?.part.name ?? PART_NAMES[t] : PART_NAMES[t])
+  const shelfAll = [
+    ...SHELF_ALL.filter((s) => !current || current.parts.includes(s.type)),
+    // 🔬 the experiment part stands on the shelf of its own mission only
+    ...(current?.lab ? [{ type: (current.lab.cell ? 'labcell' : 'lab') as PartType, name: current.lab.part.name, emoji: current.lab.part.emoji, color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' as ShelfCat }] : []),
+  ]
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const open = useOpenSteps() // the missions and lessons this student's teacher opened
@@ -509,8 +521,20 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // the code in the editor, checked as it is typed (for mission steps)
   const libraries = useCircuit((s) => s.libraries)
   const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code, libraries) } : null), [lang, code, libraries])
-  const env: Environment = { light, room, carDistance: carDistance(runtime.car) }
+  // 🔬 the experiment of this mission
+  const lab = current?.lab
+  const labState = useCircuit((s) => s.lab)
+  const setLab = useCircuit((s) => s.setLab)
+  const labWire = lab?.wire(labState)
+  const env: Environment = { light, room, lab: labWire, carDistance: carDistance(runtime.car) }
   const sim = simulate(parts, wires, requireResistor, env, runtime.drive)
+  const labPart = lab && parts.find((p) => isLabPart(p.type))
+  const labVolts = (term: string) => (labPart ? sim.voltageAt({ partId: labPart.id, term }) : null)
+  const labPower = {
+    on: running && sim.lit.size + sim.sounding.size + sim.motors.size > 0,
+    amps: running && lab && labWire && labPart ? labAmps(labWire, labVolts(lab.cell ? 'pos' : 'a'), labVolts(lab.cell ? 'neg' : 'b')) : 0,
+  }
+  useLabClock(lab, running, labPower)
   const boardPart = parts.find((p) => isBoard(p.type))
   const boardType = boardPart?.type as BoardType | undefined
   const phoneLink = current?.phone ?? 'wifi'
@@ -702,10 +726,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (!current) return null
     const ends = new Set(wires.flatMap((w) => [key(w.from), key(w.to)]))
     const LEG_WORDS: Record<string, string> = { pos: '+', neg: '−', anode: 'long (+)', cathode: 'short (−)', a: 'left', b: 'right', w: 'middle', e: 'E', base: 'B', c: 'C' }
-    const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'emagnet', 'ldr', 'transistor', 'pot']
+    const CHECKED: PartType[] = ['battery', 'led', 'resistor', 'switch', 'button', 'buzzer', 'motor', 'pump', 'emagnet', 'ldr', 'transistor', 'pot', 'lab', 'labcell']
     for (const p of parts) {
       if (!CHECKED.includes(p.type) || !current.parts.includes(p.type)) continue
-      const name = PART_NAMES[p.type]
+      const name = partName(p.type)
       const legs = TERMINALS[p.type].map((t) => t.name)
       const wired = legs.filter((t) => ends.has(key({ partId: p.id, term: t })))
       const need = p.type === 'pot' ? 2 : legs.length // a knob may use just two of its legs
@@ -724,7 +748,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     // a button or switch must change something when you use it (with a board, the code decides instead)
     if (boardPart) return null
     const outputs = (r: ReturnType<typeof simulate>) => [...r.lit.keys(), ...r.sounding.keys(), ...r.motors.keys(), ...r.relaysOn, ...r.transistorsOn].sort().join(',')
-    const tryWith = (patch: (p: Part) => Part) => outputs(simulate(parts.map(patch), wires, requireResistor, env, runtime.drive))
+    const tryWith = (patch: (p: Part) => Part) => outputs(simulate(parts.map(patch), wires, requireResistor, { ...env, lab: undefined }, runtime.drive))
     for (const [type, field] of [['button', 'pressed'], ['switch', 'closed']] as const) {
       const mine = parts.filter((p) => p.type === type)
       if (!mine.length || !current.parts.includes(type)) continue
@@ -733,7 +757,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       if (off === on)
         return {
           parts: mine.map((p) => p.id),
-          text: `Your ${PART_NAMES[type]} is wired, but ${type === 'button' ? 'pressing' : 'flipping'} it changes nothing. Put it IN the path the electricity must take, so it can stop and start the current.`,
+          text: `Your ${partName(type)} is wired, but ${type === 'button' ? 'pressing' : 'flipping'} it changes nothing. Put it IN the path the electricity must take, so it can stop and start the current.`,
         }
     }
     return null
@@ -769,6 +793,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     buzzing: anySounding,
     bellReady,
     flags,
+    lab: lab && labState,
     facts,
   }
 
@@ -837,7 +862,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const missionHasBoard = !!current?.parts.some((t) => isBoard(t))
   const codeAvailable = sandbox || missionHasBoard || !!boardPart
   // on a phone the code covers the shelf, so it starts closed there (open it with 🧩 Code)
-  const [codeOpen, setCodeOpen] = useState(() => missionHasBoard && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
+  const [codeOpen, setCodeOpen] = useState(() => (missionHasBoard || !!lab) && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
   // the code area's width: drag its left edge to widen it; the board shrinks to match
   const [codeWidth, setCodeWidth] = useState(() => Math.max(CODE_MIN, Number(localStorage.getItem('code-width')) || CODE_MIN))
   const widthDrag = useRef<{ x: number; w: number } | null>(null)
@@ -989,9 +1014,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     message = 'Oops! The LED is backwards. Connect battery + to the LED long leg (+)!'
   if (running && sim.buzzerBackwards)
     message = 'The buzzer is backwards, so it stays quiet! Connect battery + to the buzzer + leg (the red one).'
-  if (anyQuiet && !anyDim)
+  if (anyQuiet && !anyDim && !lab)
     message = 'The buzzer is too quiet: it is not getting enough push. Tap the battery and pick more volts.'
-  if (anyDim) {
+  if (anyDim && !lab) {
     const weak = sim.info && sim.info.volts <= sim.info.ledDrop
     message = weak
       ? 'The battery is too weak for this LED colour! Tap the battery and pick more volts.'
@@ -1024,7 +1049,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     message = `👻 Pin ${pin} is "floating": nothing holds it HIGH or LOW, so it reads at random. Use pinMode(${pin}, INPUT_PULLUP); and wire the button to GND.`
   }
   if (unpowered)
-    message = `The ${PART_NAMES[unpowered.type]} has no power yet: wire its VCC to the board's ${powerPin} pin and its GND to GND.`
+    message = `The ${partName(unpowered.type)} has no power yet: wire its VCC to the board's ${powerPin} pin and its GND to GND.`
   if (running && sim.baseTooMuch)
     message = "Careful! Too much current into the transistor's B leg. Put a resistor (1 kΩ to 10 kΩ) before the B leg."
   if (running && sim.overloadedPins.length)
@@ -1071,11 +1096,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     .filter((r) => !wiredTerms.has(key(r)))
   const termWords = (r: TerminalRef) => {
     const part = parts.find((p) => p.id === r.partId)
-    return `${part ? PART_NAMES[part.type] : ''} ${TERM_WORDS[r.term] ?? r.term.toUpperCase()}`.trim()
+    return `${part ? partName(part.type) : ''} ${TERM_WORDS[r.term] ?? r.term.toUpperCase()}`.trim()
   }
   const nextStep = steps.find((x) => !x.done)
   const stuckHint = missingType
-    ? `Have you added the ${PART_NAMES[missingType]}? Find it on the shelf at the bottom and tap it.`
+    ? `Have you added the ${partName(missingType)}? Find it on the shelf at the bottom and tap it.`
     : looseTerms.length
       ? `These dots have no wire yet: ${looseTerms.slice(0, 4).map(termWords).join(', ')}. Tap a ringed dot, then tap the dot it should join. Electricity needs a full loop: from + all the way round to −.`
       : !running
@@ -1102,7 +1127,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     }
     const twins = parts.filter((p) => p.type === part.type).length > 1
     const name =
-      twins && part.type === 'resistor' ? `${formatOhms(part.ohms ?? 0)} resistor` : twins && part.type === 'led' ? `${part.color ?? 'red'} LED` : PART_NAMES[part.type]
+      twins && part.type === 'resistor' ? `${formatOhms(part.ohms ?? 0)} resistor` : twins && part.type === 'led' ? `${part.color ?? 'red'} LED` : partName(part.type)
     const LEG: Record<string, string> = { ...TERM_WORDS, e: 'E leg', base: 'B leg', c: 'C leg' }
     return `${name} ${LEG[r.term] ?? r.term.toUpperCase()}`
   }
@@ -1110,7 +1135,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (!helpAction) return null
     switch (helpAction.kind) {
       case 'add':
-        return `First add ${/^[aeiou]/i.test(PART_NAMES[helpAction.type]) || helpAction.type === 'led' ? 'an' : 'a'} ${PART_NAMES[helpAction.type]}: find it on the shelf at the bottom and tap it.`
+        return `First add ${/^[aeiou]/i.test(partName(helpAction.type)) || helpAction.type === 'led' ? 'an' : 'a'} ${partName(helpAction.type)}: find it on the shelf at the bottom and tap it.`
       case 'wire':
         return `Next wire: join the ${legName(helpAction.from)} to the ${legName(helpAction.to)}. Follow the glowing dashed line between the two ringed dots!`
       case 'unwire':
@@ -1118,7 +1143,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       case 'set': {
         const part = parts.find((p) => p.id === helpAction.partId)
         return helpAction.ohms !== undefined
-          ? `Your wiring is right! Now tap the ${part ? PART_NAMES[part.type] : 'resistor'} and pick ${formatOhms(helpAction.ohms)}.`
+          ? `Your wiring is right! Now tap the ${part ? partName(part.type) : 'resistor'} and pick ${formatOhms(helpAction.ohms)}.`
           : `Your wiring is right! Now tap the LED and make it ${helpAction.color}.`
       }
       default:
@@ -1799,6 +1824,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               {p.type === 'motor' && <Motor x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} rotation={p.rotation ?? 0} />}
               {p.type === 'pump' && <Pump x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} />}
               {p.type === 'emagnet' && <Electromagnet x={p.x} y={p.y} on={running && sim.motors.has(p.id)} />}
+              {isLabPart(p.type) && <LabPart x={p.x} y={p.y} lab={lab} now={labWire} amps={labPower.amps} rotation={p.rotation ?? 0} />}
               {p.type === 'transistor' && <Transistor x={p.x} y={p.y} on={running && sim.transistorsOn.has(p.id)} rotation={p.rotation ?? 0} />}
               {isBoard(p.type) && (
                 <Board
@@ -2232,7 +2258,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   {probes.length === 1 && 'Now tap another terminal for the ⚫ black probe.'}
                   {probes.length === 2 && !running && 'Press ▶ Start to measure!'}
                   {probes.length === 2 && running && reading !== null &&
-                    (measuredPart ? `Across the ${PART_NAMES[measuredPart.type]}.` : 'Tap again to measure somewhere else.')}
+                    (measuredPart ? `Across the ${partName(measuredPart.type)}.` : 'Tap again to measure somewhere else.')}
                   {probes.length === 2 && running && reading === null && 'No battery to measure here.'}
                 </p>
               </div>
@@ -2502,6 +2528,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               </>
             )}
 
+            {selPart && isLabPart(selPart.type) && current?.lab && (
+              <p className="font-bold text-slate-600">
+                {current.lab.part.emoji} {current.lab.part.help}
+              </p>
+            )}
             {selPart && PART_HELP[selPart.type] && (
               <>
                 <p className="font-extrabold text-slate-700">{PART_HELP[selPart.type]!.title}</p>
@@ -2767,7 +2798,17 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           </div>
           )}
           <div className={compact ? 'min-h-0 flex-1' : 'h-full'}>
-          {lang === 'code' ? (
+          {lab ? (
+            <LabPanel
+              lab={lab}
+              s={labState}
+              view={{ running, ...labPower }}
+              done={missionDone}
+              set={setLab}
+              onRun={setRunning}
+              onClose={() => setCodeOpen(false)}
+            />
+          ) : lang === 'code' ? (
             <CodeEditor
               board={boardType ?? null}
               code={code}
@@ -2831,6 +2872,18 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           </div>
         )}
         <div className={`flex gap-2 ${compact ? 'no-scrollbar flex-nowrap overflow-x-auto py-1' : 'flex-wrap'}`}>
+          {/* 🔬 first, so it is in sight on a phone */}
+          {lab && (
+            <button
+              onClick={() => setCodeOpen(!codeOpen)}
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
+                compact ? 'h-11 px-2.5' : 'h-14 px-4'
+              } ${codeOpen ? 'border-sky-500 bg-sky-300' : 'border-white bg-sky-100 hover:bg-sky-200'}`}
+            >
+              <span className="text-2xl">🔬</span>
+              <span className="font-extrabold">Experiment</span>
+            </button>
+          )}
           {shelf.map((s) => (
             <button
               key={s.type}

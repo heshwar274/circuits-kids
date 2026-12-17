@@ -1,3 +1,4 @@
+import LabScene from './LabScene'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Mascot from './Mascot'
@@ -326,11 +327,15 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
         {phase === 'slides' && (
           <>
             <div className="mt-3 flex flex-col items-center">
-              <Scene
-                key={index}
-                name={slide.scene}
-                interact={{ waiting, onDone: handleDone, onTry: handleTry }}
-              />
+              {slide.lab ? (
+                <LabScene key={index} lab={slide.lab.lab} state={slide.lab.state} className="w-full max-w-md rounded-2xl border-4 border-sky-200" />
+              ) : (
+                <Scene
+                  key={index}
+                  name={slide.scene}
+                  interact={{ waiting, onDone: handleDone, onTry: handleTry }}
+                />
+              )}
               <h2 className="mt-2 text-center text-2xl font-extrabold text-sky-700">{slide.title}</h2>
               {slide.formula && (
                 <p className="mt-2 rounded-full bg-yellow-100 px-5 py-1 text-center text-xl font-extrabold text-amber-700">

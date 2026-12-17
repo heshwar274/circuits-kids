@@ -1,3 +1,4 @@
+import type { Lab, LabState } from './lab/types'
 import type { Part, PartType } from './store'
 import type { Program } from './program'
 import { MISSIONS2 } from './missions2'
@@ -37,6 +38,7 @@ export type Status = {
   hasBuzzer: boolean
   buzzing: boolean // a buzzer is sounding right now
   bellReady: boolean // holding the buttons would make a buzzer sound (a doorbell is wired)
+  lab?: LabState // 🔬 the experiment's little world right now
   facts: string[] // what is true right now, e.g. 'lit:red', 'hot', 'ledWired' (see facts.ts)
 }
 
@@ -157,6 +159,7 @@ export type Slide = {
   title: string
   text: string
   scene: SceneName
+  lab?: { lab: Lab; state: LabState } // 🔬 shows this experiment instead of the scene
   formula?: string
   deeper?: string // extra detail for older or curious learners
   action?: SlideAction // for interactive scenes: what the kid must do
@@ -199,6 +202,7 @@ export type Mission = {
   cards?: { emoji: string; name: string }[] // 💳 what the cards of the card reader are in this mission
   lamp?: boolean // a lamp shines at the light sensor: its light fades with the distance (inverse square)
   heater?: boolean // a relay switches a (model) heater: it warms the room, and the room cools down by itself
+  lab?: Lab // 🔬 a school-book experiment: the little world of its experiment part
   circuit?: Circuit // 🐞 fix-the-bug missions: the circuit is already built when the mission starts
 }
 

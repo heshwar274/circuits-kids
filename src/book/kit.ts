@@ -3,6 +3,7 @@ import { bat, buzzerOn, i2c, ledOn, lightInto, module3, plan, stage, uno, esp } 
 import type { Guide, Plan } from '../plans'
 import { makeProgram } from '../program'
 import type { Cond, MathOp, Program, Value } from '../program'
+import type { LabState } from '../lab/types'
 import type { LedColor, PartType, Room } from '../store'
 import type { WorldKind } from '../worlds'
 
@@ -13,7 +14,7 @@ import type { WorldKind } from '../worlds'
 // ======================================================================
 
 // what the test does after Start, one thing after the other (secs: how long it then waits, 1.5 if not given)
-export type Act = { room?: Partial<Room>; light?: number; press?: string | null; knob?: number; knob2?: number; switches?: number; ohms?: number[]; secs?: number }
+export type Act = { room?: Partial<Room>; light?: number; press?: string | null; knob?: number; knob2?: number; switches?: number; ohms?: number[]; lab?: LabState; secs?: number }
 
 export type BookMission = {
   grade: number

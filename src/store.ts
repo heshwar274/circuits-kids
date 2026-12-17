@@ -1,3 +1,5 @@
+import { firstState } from './lab/types'
+import type { LabState } from './lab/types'
 import { create } from 'zustand'
 import { PATH } from './path'
 import { BOARDS, boardTerminals } from './board'
@@ -38,6 +40,8 @@ export type PartType =
   | 'pump' // water pump
   | 'emagnet' // electromagnet: a coil round an iron nail
   | 'car' // robot car kit
+  | 'lab' // 🔬 the experiment part of a school-book experiment: electricity goes through it (lab/types.ts)
+  | 'labcell' // 🔬 the same, but it makes the electricity itself
   | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
 
@@ -144,6 +148,14 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'a', dx: 30, dy: 84 },
     { name: 'b', dx: 70, dy: 84 },
   ],
+  lab: [
+    { name: 'a', dx: 8, dy: 45 },
+    { name: 'b', dx: 142, dy: 45 },
+  ],
+  labcell: [
+    { name: 'neg', dx: 8, dy: 45 },
+    { name: 'pos', dx: 142, dy: 45 },
+  ],
   transistor: [
     { name: 'e', dx: 15, dy: 104 },
     { name: 'base', dx: 35, dy: 104 },
@@ -223,6 +235,8 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   display: { x: 480, y: 60 },
   relay: { x: 500, y: 300 },
   car: { x: 520, y: 260 },
+  lab: { x: 330, y: 260 },
+  labcell: { x: 330, y: 260 },
   ...fromSensors(() => ({ x: 520, y: 300 })),
 }
 
@@ -252,6 +266,8 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   display: { w: 200, h: 100 },
   relay: { w: 140, h: 100 },
   car: { w: 170, h: 130 },
+  lab: { w: 150, h: 90 },
+  labcell: { w: 150, h: 90 },
   ...fromSensors((s) => ({ w: s.w, h: s.h })),
 }
 
@@ -308,6 +324,7 @@ type CircuitState = {
   missionLatched: boolean // this mission's steps were all done once: it stays complete while exploring
   completePopup: 'waiting' | 'open' | 'closed' // the "keep exploring or watch the lesson?" popup
   room: Room
+  lab: LabState // 🔬 the little world of the experiment in this mission
   program: Program // the blocks for the board on this mission
   code: string // the typed Arduino code for the board on this mission
   lang: 'blocks' | 'code' // which one the board runs
@@ -332,6 +349,7 @@ type CircuitState = {
   latchMission: () => void
   setLight: (light: number) => void
   setRoom: (patch: Partial<Room>) => void
+  setLab: (patch: LabState) => void
   setProgram: (program: Program) => void
   setCode: (code: string) => void
   libraries: string[] // ids of the libraries installed in the player's space (📚)
@@ -389,6 +407,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   probes: [],
   flags: [],
   room: DEFAULT_ROOM,
+  lab: {},
   program: EMPTY_PROGRAM,
   code: EMPTY_SKETCH,
   lang: 'code',
@@ -532,6 +551,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             completePopup: 'waiting',
             light: 0.8,
             room: DEFAULT_ROOM,
+            lab: PATH[index]?.kind === 'mission' && PATH[index].mission.lab ? firstState(PATH[index].mission.lab) : {},
             program: (PATH[index]?.kind === 'mission' && PATH[index].mission.starter) || EMPTY_PROGRAM,
             // typed-code missions start with their own code; block missions start in Blocks; Free Build starts typing
             ...(() => {
@@ -591,6 +611,8 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   setCompletePopup: (popup) => set({ completePopup: popup }),
 
   setLight: (light) => set({ light }),
+
+  setLab: (lab) => set((state) => ({ lab: { ...state.lab, ...lab } })),
 
   setRoom: (patch) => set((state) => ({ room: { ...state.room, ...patch } })),
 

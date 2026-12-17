@@ -7,7 +7,7 @@ import type { Short } from './make'
 export const BOOK_6: Short[] = [
   [
     'Change one thing at a time',
-    ['b6-brighter'],
+    ['b6-brighter', 'b6-deadtorch'],
     'A friend says: “My lamp is brighter because my wires are red!” How could we find out if that is true?',
     [
       ['A question you can test', 'Science starts with a question that a test can answer. “Does a bigger resistor make the light weaker?” is such a question. “Is red nicer than blue?” is not.'],
@@ -21,7 +21,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Watching and sorting living things',
-    ['b6-spotter', 'b6-height'],
+    ['b6-spotter', 'b6-height', 'b6-trap'],
     'A tiger walks through the forest at night. Nobody is there. How can we still know that it was there?',
     [
       ['Sort by what you see', 'Animals with or without wings, plants that are tall or short: grouping makes many things easy to understand.'],
@@ -36,7 +36,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Food that keeps us healthy',
-    ['b6-platequiz', 'b6-mealtime'],
+    ['b6-platequiz', 'b6-mealtime', 'b6-cricketer'],
     'Imagine you eat only rice for a whole year. You are never hungry. Are you healthy?',
     [
       ['Every group has a job', 'Carbohydrates and fats give energy. Proteins build the body. Vitamins and minerals protect it. Fibre and water keep everything moving.'],
@@ -50,7 +50,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Finding magnets',
-    ['b6-magnet'],
+    ['b6-magnet', 'b6-sleep', 'b6-float'],
     'Two grey metal bars look exactly the same. One is a magnet, the other is only iron. How do you find out, with nothing else in your hands?',
     [
       ['Two poles', 'Every magnet has a north and a south pole. Equal poles push each other away, different poles pull. Cut a magnet in two, and each half has both poles again.'],
@@ -71,7 +71,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Measuring length',
-    ['b6-ruler'],
+    ['b6-ruler', 'b6-pencil'],
     'Measure your desk with your hand, and let a friend do it too. Why do you get different numbers?',
     [
       ['Everybody needs the same unit', 'Hands and feet differ from person to person. So the whole world agreed on the metre: 100 centimetres, or 1000 millimetres.'],
@@ -85,7 +85,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'What things are made of',
-    ['b6-conductor', 'b6-seethrough'],
+    ['b6-conductor', 'b6-seethrough', 'b6-phonepen'],
     'Why is a pan made of metal, but its handle of plastic? Why not the other way round?',
     [
       ['Choose by property', 'Hard or soft, shiny or dull, clear or not, lets electricity through or not: we choose a material for what it can do.'],
@@ -99,7 +99,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Hot, cold, and how much',
-    ['b6-thermometer'],
+    ['b6-thermometer', 'b6-hands'],
     'Put one hand in warm water and one in cold water. Then put both into the same bowl. Why do your hands disagree?',
     [
       ['Skin is not a thermometer', 'Your skin only feels warmer or colder than before. A thermometer gives the same number to everybody.'],
@@ -113,7 +113,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Ice, water, steam',
-    ['b6-states'],
+    ['b6-states', 'b6-vaccine'],
     'A glass of ice water is wet on the outside, but it has no hole. Where does that water come from?',
     [
       ['Evaporation and condensation', 'Water turns into invisible vapour: evaporation. Vapour touches something cold and becomes water again: condensation.'],
@@ -127,7 +127,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Separating with a spin',
-    ['b6-spinner'],
+    ['b6-spinner', 'b6-recycle'],
     'You have mixed rice and salt by mistake. Then somebody adds iron pins. How do you get all three back?',
     [
       ['Use a difference', 'Size: use a sieve. Weight: let it settle or use the wind. Magnetic: use a magnet. Dissolves: add water and filter.'],
@@ -141,7 +141,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'How living things answer',
-    ['b6-mimosa'],
+    ['b6-mimosa', 'b6-flytrap'],
     'Touch a touch-me-not plant, and its leaves fold up. It has no muscles and no brain. Is it alive like you?',
     [
       ['Signs of life', 'Living things grow, breathe, need food, get rid of waste, answer to touch or light, and can have young ones.'],
@@ -155,7 +155,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Using nature with care',
-    ['b6-tank', 'b6-sunpanel'],
+    ['b6-tank', 'b6-sunpanel', 'b6-firki'],
     'Your tank is full but the pump keeps running for one hour. How many buckets of water are gone?',
     [
       ['Renewable or not', 'Sun, wind and flowing water come back every day. Coal and oil took millions of years to form and will run out.'],
@@ -169,7 +169,7 @@ export const BOOK_6: Short[] = [
   ],
   [
     'Looking at the stars',
-    ['b6-stars', 'b6-twinkle'],
+    ['b6-stars', 'b6-twinkle', 'b6-starsky'],
     'You see a star tonight. It may not exist any more. How can that be?',
     [
       ['Pictures in the sky', 'People joined stars to pictures, called constellations. The Big Dipper, or Saptarishi, helps to find the Pole Star in the north.'],
@@ -186,7 +186,7 @@ export const BOOK_6: Short[] = [
 export const BOOK_7: Short[] = [
   [
     'Finding out like a scientist',
-    ['b7-mystery', 'b7-notebook'],
+    ['b7-mystery', 'b7-notebook', 'b7-xray'],
     'Here is a closed box with two wires. You may not open it. How can you find out what is inside?',
     [
       ['Test, do not guess', 'Connect a battery and a lamp, look what happens, and think: which parts would do exactly that?'],
@@ -200,7 +200,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Acids and bases',
-    ['b7-indicator', 'b7-acidquiz'],
+    ['b7-indicator', 'b7-acidquiz', 'b7-spy'],
     'A bit of turmeric on a white shirt is yellow. Wash it with soap and it turns red! Is that magic?',
     [
       ['Natural indicators', 'Turmeric, red cabbage, and red hibiscus flowers change their colour with acids or bases. Soap is a base, so turmeric turns red.'],
@@ -220,8 +220,22 @@ export const BOOK_7: Short[] = [
     },
   ],
   [
+    'Build your own switch',
+    ['b7-safetypin'],
+    'The switch on the wall is broken, and the shop is closed. In the drawer there is a safety pin. Is that enough to switch a lamp on and off?',
+    [
+      ['A switch is only a gap', 'A switch opens and closes the path of the current. Open means a gap, and the lamp is off everywhere in the loop at once. Closed means no gap.'],
+      ['Before or after the lamp?', 'It makes no difference to the lamp. One gap anywhere stops the whole loop.'],
+    ],
+    ['🖥️', 'Billions of tiny switches', 'The chip in a phone has billions of switches, so small that thousands fit across one hair. Nobody presses them: electricity itself switches them on and off. A whole computer is made of that one idea.'],
+    [
+      ['Why does the lamp go off when the switch is after the lamp?', 'The current needs a full loop. A gap anywhere stops it everywhere.'],
+      ['Which parts of a switch must be metal, and which must not?', 'The parts that touch must be metal. The part you hold must be an insulator.'],
+    ],
+  ],
+  [
     'Metals and non-metals',
-    ['b7-metal', 'b7-bell'],
+    ['b7-metal', 'b7-bell', 'b7-rust'],
     'Gold can be hammered so thin that light shines through it. What would happen to a piece of coal?',
     [
       ['What metals can do', 'Most metals shine, ring when you hit them, can be hammered flat and pulled into wires, and carry heat and electricity.'],
@@ -235,7 +249,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Melting, freezing, burning',
-    ['b7-melt'],
+    ['b7-melt', 'b7-fire'],
     'A candle gets shorter when it burns. The wax that runs down becomes hard again. Two different things happen here. Which ones?',
     [
       ['Physical change', 'Melting, freezing, cutting and folding change how something looks. It is still the same substance, and often you can go back.'],
@@ -249,7 +263,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Growing up and good habits',
-    ['b7-screentime'],
+    ['b7-screentime', 'b7-kind'],
     'Who decides when you put the phone away: you, or the phone?',
     [
       ['A time of change', 'Between about 10 and 19 years the body grows fast, the voice and skin may change, and feelings can be strong. This happens to everybody, only not at the same time.'],
@@ -263,7 +277,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'How heat travels',
-    ['b7-sunshade', 'b7-fan'],
+    ['b7-sunshade', 'b7-fan', 'b7-strip', 'b7-breeze'],
     'The sand is burning hot, but the sea beside it is cool. The same Sun shines on both. Why?',
     [
       ['Three ways', 'Conduction: heat moves through a solid, like a spoon. Convection: warm air or water rises and carries heat. Radiation: heat comes without any material, as from the Sun.'],
@@ -277,7 +291,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Measuring time and speed',
-    ['b7-stopwatch', 'b7-speed'],
+    ['b7-stopwatch', 'b7-speed', 'b7-waterclock'],
     'Two runners cross the line together, as far as your eyes can tell. How can the judge still know who won?',
     [
       ['Something that repeats', 'To measure time we count something that repeats steadily: a pendulum, a quartz crystal, or the turning Earth.'],
@@ -291,7 +305,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Breathing and eating',
-    ['b7-breathe', 'b7-food'],
+    ['b7-breathe', 'b7-food', 'b7-ventilator'],
     'You can live many days without food, but only a few minutes without air. What does the body do with it?',
     [
       ['Breathing in and out', 'The diaphragm moves down, the chest gets bigger, and air flows in. Oxygen goes into the blood and carbon dioxide comes out.'],
@@ -305,7 +319,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Light makes food',
-    ['b7-sunmeter'],
+    ['b7-sunmeter', 'b7-leaf'],
     'A tiny seed becomes a tree that weighs tons. Where does all that weight come from? Not from the soil!',
     [
       ['Photosynthesis', 'Leaves take carbon dioxide from the air and water from the roots. With sunlight they make sugar, and give off oxygen.'],
@@ -319,7 +333,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Light goes straight',
-    ['b7-shadow', 'b7-beam'],
+    ['b7-shadow', 'b7-beam', 'b7-laser'],
     'Why can you hear someone around a corner, but not see them?',
     [
       ['Shadows', 'Light travels in straight lines. Where an opaque thing stops it, a shadow forms. The nearer the thing is to the lamp, the bigger the shadow.'],
@@ -333,7 +347,7 @@ export const BOOK_7: Short[] = [
   ],
   [
     'Sun, Earth and Moon',
-    ['b7-moon'],
+    ['b7-moon', 'b7-eclipse'],
     'The Moon makes no light of its own. So why does it shine, and why does it change its shape?',
     [
       ['Half of it is always bright', 'The Sun always lights one half of the Moon. As the Moon goes around us, we see more or less of that bright half.'],
@@ -364,7 +378,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'The world we cannot see',
-    ['b8-curd', 'b8-handwash'],
+    ['b8-curd', 'b8-handwash', 'b8-yeastgas'],
     'There are more bacteria living on and in you than there are people on Earth. Should you be worried?',
     [
       ['Friends and enemies', 'Bacteria make curd, yeast lifts bread, fungi make compost. Only a small part of all microbes makes us ill.'],
@@ -378,7 +392,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Staying healthy',
-    ['b8-fever', 'b8-sanitiser'],
+    ['b8-fever', 'b8-sanitiser', 'b8-outbreak'],
     'One sick person sits in a full classroom. What can everybody do so that tomorrow there are not ten?',
     [
       ['Two kinds of illness', 'A cold, flu or TB can pass from one person to another. Diabetes or asthma cannot. Good food, sleep and movement help to prevent many illnesses.'],
@@ -392,7 +406,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'What a current can do',
-    ['b8-crane', 'b8-cutoff'],
+    ['b8-crane', 'b8-cutoff', 'b8-lemon'],
     'The same current can lift a car, toast your bread and burn a house down. How does one thing do all that?',
     [
       ['The magnetic effect', 'In 1820 Hans Christian Ørsted saw a compass needle move beside a wire with a current. Nobody had known before that electricity and magnetism belong together.'],
@@ -407,7 +421,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Pushes, pulls and gravity',
-    ['b8-tilt', 'b8-force'],
+    ['b8-tilt', 'b8-force', 'b8-quake'],
     'You jump up, and you always come down. Nobody touches you. What pulls?',
     [
       ['Contact or not', 'Pushing, muscles and friction need touch. Gravity, magnets and electric charges act from a distance.'],
@@ -428,7 +442,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Air pressure and storms',
-    ['b8-cyclone'],
+    ['b8-cyclone', 'b8-lightning'],
     'The air on your open hand weighs about as much as a grown-up. Why does your hand not go down?',
     [
       ['Pressure is force on an area', 'The same force on a small area gives a high pressure. So a nail goes in with its tip, and a school bag has wide straps.'],
@@ -442,7 +456,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'The world is made of particles',
-    ['b8-particles'],
+    ['b8-particles', 'b8-syringe'],
     'Open a perfume bottle in one corner. After a minute you smell it in the other. Who carried it?',
     [
       ['Solid, liquid, gas', 'In solids particles are close and hold tight. In liquids they slide. In gases they fly with lots of empty space between them. So you can press a gas together, but hardly a stone.'],
@@ -456,7 +470,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Elements, compounds, mixtures',
-    ['b8-mixture', 'b8-elementquiz'],
+    ['b8-mixture', 'b8-elementquiz', 'b8-split', 'b8-sulphide'],
     'Sodium explodes in water. Chlorine is a poisonous gas. Together they are on your chips. How can that be?',
     [
       ['A compound is something new', 'Sodium and chlorine join to make table salt. A compound has quite different properties from its elements.'],
@@ -470,7 +484,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Solutions',
-    ['b8-saltwater', 'b8-stirrer'],
+    ['b8-saltwater', 'b8-stirrer', 'b8-egg'],
     'You stir sugar into water until it is gone. Is it really gone? How could you prove it?',
     [
       ['How much fits?', 'At a given temperature only a certain amount dissolves. Then the solution is saturated, and the rest stays at the bottom.'],
@@ -485,7 +499,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Mirrors and lenses',
-    ['b8-bounce', 'b8-focus'],
+    ['b8-bounce', 'b8-focus', 'b8-suncatcher'],
     'Look at yourself in a spoon: on one side you stand on your head, on the other you do not. Why?',
     [
       ['Curved mirrors', 'A concave mirror collects light, and shows far things upside down. A convex mirror spreads light and shows a small, wide picture.'],
@@ -499,7 +513,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Calendars from the sky',
-    ['b8-mooncal', 'b8-sundial'],
+    ['b8-mooncal', 'b8-sundial', 'b8-holdmoon'],
     'Why does Diwali come on a different date each year, but your birthday does not?',
     [
       ['Day, month, year', 'The Earth turns: a day. The Moon goes through its phases: a month of about 29 and a half days. The Earth goes around the Sun: a year of about 365 and a quarter days.'],
@@ -513,7 +527,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Living together in nature',
-    ['b8-forest', 'b8-counter'],
+    ['b8-forest', 'b8-counter', 'b8-frogs'],
     'In one national park the wolves came back. Soon more trees grew at the rivers. What do wolves have to do with trees?',
     [
       ['Food chains and webs', 'Plants make food, plant-eaters eat them, meat-eaters eat those. Many chains together make a web. Pull one thread, and all the others move.'],
@@ -527,7 +541,7 @@ export const BOOK_8: Short[] = [
   ],
   [
     'Our only home',
-    ['b8-savelight'],
+    ['b8-savelight', 'b8-planet'],
     'Venus is nearly as big as the Earth, but it is hot enough there to melt lead. What went wrong?',
     [
       ['Why life fits here', 'Earth has the right distance from the Sun, liquid water, air with oxygen, and a layer of ozone that stops harmful rays.'],

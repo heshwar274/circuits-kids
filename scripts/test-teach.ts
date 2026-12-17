@@ -14,7 +14,7 @@ import { simulate } from '../src/sim'
 import { DEFAULT_ROOM, buildCircuit } from '../src/store'
 import { barMagnet, clipsLifted, fieldAt, fieldLines } from '../src/magnets'
 import type { World } from '../src/program'
-import { BOOKS } from '../src/schoolBooks'
+import { BOOKS, needsBoard } from '../src/schoolBooks'
 import { SESSIONS, canRun, demoCode, pagesOf } from '../src/teach'
 
 let failures = 0
@@ -53,14 +53,18 @@ function run(code: string, board: 'arduino' | 'esp32', ms: number, opts: { analo
   return { error: r.error, r, seen }
 }
 
-// ---------- My school book: two missions per chapter, and every ready one exists ----------
+// ---------- My school book: 2 to 5 missions per chapter, with and without an Arduino, and every ready one exists ----------
 for (const b of BOOKS)
   b.chapters.forEach((c, i) => {
     const where = `Class ${b.grade} chapter ${c.no}`
     check(c.no === i + 1, `${where}: chapter numbers must go 1, 2, 3…`)
     for (const x of c.items) if ('id' in x) check(PATH.some((p) => p.id === x.id), `${where}: "${x.id}" is not in path.ts`)
     const missions = c.items.filter((x) => 'soon' in x || PATH.find((p) => p.id === x.id)?.kind === 'mission')
-    check(missions.length === 2, `${where}: needs 2 missions (found ${missions.length})`)
+    check(missions.length >= 2 && missions.length <= 5, `${where}: needs 2 to 5 missions (found ${missions.length})`)
+    const kinds = missions.flatMap((x) => ('id' in x ? [needsBoard(x.id)] : []))
+    check(kinds.includes(false), `${where}: needs a mission without an Arduino`)
+    check(kinds.includes(true), `${where}: needs a mission with an Arduino`)
+    check(new Set(c.items.map((x) => ('id' in x ? x.id : x.soon))).size === c.items.length, `${where}: a mission is there twice`)
   })
 
 // ---------- every step is in exactly one session, in its own chapter ----------
