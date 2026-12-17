@@ -598,6 +598,9 @@ export const METHODS: Record<string, Record<string, { args: number[]; example: s
     begin: { args: [1], example: 'Serial.begin(9600);' },
     print: { args: [1, 2], example: 'Serial.print("Hello");' },
     println: { args: [0, 1, 2], example: 'Serial.println(42);' },
+    available: { args: [0], example: 'Serial.available()', returns: true },
+    read: { args: [0], example: 'Serial.read()', returns: true },
+    parseInt: { args: [0], example: 'Serial.parseInt()', returns: true },
   },
   Servo: {
     attach: { args: [1, 3], example: 'myServo.attach(9);' },

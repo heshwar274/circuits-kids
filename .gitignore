@@ -27,3 +27,6 @@ dist-ssr
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# the Arduino compiler for testing on this computer (npm run compiler:setup)
+.compiler

@@ -10,6 +10,7 @@ import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
+import { buildForUno } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
 import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFromCode, classFull, findClass, hasRoom, serveLogo } from './teachers'
@@ -426,11 +427,12 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/delete': deleteAccount,
   'POST /api/account/class': setClass,
   'POST /api/account/grade': setGrade,
+  'POST /api/build': buildForUno,
   'POST /api/forgot': forgot,
   'POST /api/reset': resetWithCode,
   'GET /api/unsubscribe': unsubscribe,
   'POST /api/unsubscribe': unsubscribe,
-  'GET /api/health': async (_req, env) => json({ ok: true, mail: mailReady(env) }),
+  'GET /api/health': async (_req, env) => json({ ok: true, mail: mailReady(env), uno: !!env.COMPILER_URL }),
   'GET /api/admin/players': async (req, env) => (await requireAdmin(req, env), adminPlayers(env)),
   'POST /api/admin/reset-password': async (req, env) => (await requireAdmin(req, env), adminResetPassword(req, env)),
   'POST /api/admin/delete': async (req, env) => (await requireAdmin(req, env), adminDelete(req, env)),

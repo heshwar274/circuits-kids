@@ -70,6 +70,9 @@ export const WORDS: Word[] = [
   { word: 'Serial.begin', group: 'Serial', meaning: 'Switches on the Serial Monitor so the board can talk to the computer. Use 9600.', example: 'Serial.begin(9600);', complete: 'Serial.begin(9600);' },
   { word: 'Serial.println', group: 'Serial', meaning: 'Writes a message or number in the Serial Monitor, then starts a new line.', example: 'Serial.println("Hello!");', complete: 'Serial.println();' },
   { word: 'Serial.print', group: 'Serial', meaning: 'Writes without starting a new line, so the next print goes next to it.', example: 'Serial.print("Light: ");', complete: 'Serial.print();' },
+  { word: 'Serial.available', group: 'Serial', meaning: 'How many letters you typed in the Serial Monitor are waiting. 0 = none.', example: 'if (Serial.available() > 0) { … }', complete: 'Serial.available()' },
+  { word: 'Serial.read', group: 'Serial', meaning: 'Takes one typed letter. Compare it with a letter in single quotes.', example: "char letter = Serial.read();\nif (letter == 'a') { … }", complete: 'Serial.read()' },
+  { word: 'Serial.parseInt', group: 'Serial', meaning: 'Reads a whole number you typed, like 90.', example: 'int angle = Serial.parseInt();', complete: 'Serial.parseInt()' },
 
   // maths
   { word: 'map', group: 'Maths', meaning: 'Stretches a number from one range to another, like 0–1023 into 0–255.', example: 'int b = map(knob, 0, 1023, 0, 255);', complete: 'map(x, 0, 1023, 0, 255)' },

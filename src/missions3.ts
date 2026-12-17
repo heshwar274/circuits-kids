@@ -68,7 +68,7 @@ export const MISSIONS3: Mission[] = [
       },
       {
         label: '✓ Check, then press Start',
-        hint: 'Tap ✓ Check to look for mistakes. All good? Press ▶ Start to upload it to the board!',
+        hint: 'Tap ✓ Check to look for mistakes. All good? Press ▶ Start to run it!',
         check: (s) => now(s, 'codeOk'),
       },
     ],
@@ -127,7 +127,7 @@ export const MISSIONS3: Mission[] = [
       },
       {
         label: 'Run it again in 👣 Step mode',
-        hint: 'In the code panel tap 👣 Step, press ⏹ Stop and ⬆ Upload again, then “Next line ➜” to run one line at a time.',
+        hint: 'In the code panel tap 👣 Step, press ⏹ Stop and ▶ Run on screen again, then “Next line ➜” to run one line at a time.',
         check: (s) => ever(s, 'stepped'),
       },
     ],
@@ -169,8 +169,8 @@ void loop() {
         check: (s) => ever(s, 'sawDim') || ever(s, 'fixedDim'),
       },
       {
-        label: 'Fix it and ⬆ Upload',
-        hint: 'Something is missing in setup()! Every pin needs its job before digitalWrite. Fix it, then press ⬆ Upload.',
+        label: 'Fix it and ▶ Run on screen',
+        hint: 'Something is missing in setup()! Every pin needs its job before digitalWrite. Fix it, then press ▶ Run on screen.',
         check: (s) => ever(s, 'fixedDim'),
       },
     ],
@@ -289,8 +289,8 @@ void loop() {
         check: (s) => now(s, 'codeRunning', 'lit') || ever(s, 'codeRunning'),
       },
       {
-        label: 'Fix it, ⬆ Upload, and blink 3 times',
-        hint: 'After the LED turns OFF, the board needs to wait too. Add the missing line, then press ⬆ Upload.',
+        label: 'Fix it, ▶ Run on screen, and blink 3 times',
+        hint: 'After the LED turns OFF, the board needs to wait too. Add the missing line, then press ▶ Run on screen.',
         check: (s) => now(s, 'codeRunning') && s.facts.some((f) => f === 'kwLoop:delay') && blinks(s) >= 4,
       },
     ],

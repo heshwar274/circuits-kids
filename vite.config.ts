@@ -2,8 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const SERVER = 'http://127.0.0.1:8787'
+
 // While testing on this computer, /api/... goes to the local server (`npm run dev` starts both).
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+  server: {
+    proxy: {
+      '/api': {
+        target: SERVER,
+        changeOrigin: true,
+        // the server only listens to its own pages: while testing, this page is one of them
+        configure: (proxy) => proxy.on('proxyReq', (req) => req.getHeader('origin') && req.setHeader('origin', SERVER)),
+      },
+    },
+  },
 })

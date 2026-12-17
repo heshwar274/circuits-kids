@@ -40,6 +40,7 @@ export type Runner = {
   serialOn: boolean
   serialMissed: boolean // printed before Serial.begin
   serialOpen: boolean // the last Serial.print had no new line yet
+  serialIn: string // typed in the Serial Monitor, not read yet
   globals: Scope
   scopes: Scope[] // local variables of the running function(s)
   lastTrig: string | null // the last pin pulsed HIGH (for pulseIn with an HC-SR04)
@@ -83,6 +84,7 @@ export function newRunner(sketch: Sketch, board: BoardType, now: number): Runner
     line: 0,
     ran: 0,
     serialOpen: false,
+    serialIn: '',
     say: '',
     error: null,
     errorLine: 0,
@@ -533,6 +535,11 @@ function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pa
   return I(0)
 }
 
+// a message typed in the Serial Monitor (lost if the line is not open, like on a real board)
+export function sendSerial(r: Runner, text: string) {
+  if (r.serialOn) r.serialIn = (r.serialIn + text).slice(0, 64)
+}
+
 function addSerial(r: Runner, text: string, newline: boolean) {
   if (!r.serialOn) {
     r.serialMissed = true
@@ -562,6 +569,23 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
       r.serialOn = true
       r.say = `The Serial Monitor is ready, talking at ${num(a[0])} signals a second.`
       return I(0)
+    }
+    if (name === 'available') {
+      const n = r.serialOn ? r.serialIn.length : 0
+      r.say = n ? `${n} typed letter${n === 1 ? ' is' : 's are'} waiting to be read.` : 'No message is waiting.'
+      return I(n)
+    }
+    if (name === 'read') {
+      const c = r.serialIn
+      r.serialIn = c.slice(1)
+      r.say = c ? `The board read the letter “${c[0]}” (number ${c.charCodeAt(0)}).` : 'There was no letter to read, so the answer is -1.'
+      return I(c ? c.charCodeAt(0) & 255 : -1)
+    }
+    if (name === 'parseInt') {
+      const m = r.serialIn.match(/-?\d+/)
+      r.serialIn = m ? r.serialIn.slice(m.index! + m[0].length) : ''
+      r.say = m ? `The board read the number ${Number(m[0])}.` : 'There was no number to read, so the answer is 0.'
+      return I(m ? Number(m[0]) : 0)
     }
     // Serial.print(x, HEX) / Serial.print(x, BIN) for whole numbers, or Serial.print(x, 3) for 3 decimals
     const first = a[0]

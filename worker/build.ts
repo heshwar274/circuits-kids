@@ -1,0 +1,68 @@
+// ======================================================================
+// ⬆ Upload to a real Arduino: gets the code ready for the Uno (compiler/server.mjs does the work).
+// Finished results are kept, so a class sending the same code waits only once.
+// ======================================================================
+
+import { allowTry } from './db'
+import { sha256 } from './crypto'
+import type { Env } from './env'
+import { DAY, Problem, cookieToken, json, readBody } from './http'
+
+type Built = { ok: true; hex: string; flash: number; ram: number } | { ok: false; line: number; msg: string; retry?: boolean }
+
+const VERSION = 'uno-1' // change it when the board files or libraries change: everything is prepared afresh
+const KEEP = 60 * DAY
+const MAX_CODE = 60_000
+
+// a student or a teacher who is logged in
+async function whoAsks(req: Request, env: Env): Promise<string> {
+  for (const [cookie, table, col] of [
+    ['ck_session', 'sessions', 'player_id'],
+    ['ck_teacher', 'teacher_sessions', 'teacher_id'],
+  ]) {
+    const token = cookieToken(req, cookie)
+    if (!token) continue
+    const row = await env.DB.prepare(`SELECT ${col} AS id FROM ${table} WHERE token_hash = ? AND expires_at > ?`)
+      .bind(await sha256(token), Date.now())
+      .first<{ id: string }>()
+    if (row) return row.id
+  }
+  throw new Problem('Please log in first, then press ⬆ Upload again.', 401)
+}
+
+export async function buildForUno(req: Request, env: Env): Promise<Response> {
+  const who = await whoAsks(req, env)
+  const { code } = await readBody<{ code?: unknown }>(req)
+  if (typeof code !== 'string' || !code.trim()) throw new Problem('There is no code to send yet.')
+  if (code.length > MAX_CODE) throw new Problem('This code is too long for an Arduino Uno.', 413)
+
+  const src = code.replace(/\r\n?/g, '\n')
+  const key = await sha256(`${VERSION}\n${src}`)
+  const now = Date.now()
+  const kept = await env.DB.prepare('SELECT result FROM builds WHERE key = ?').bind(key).first<{ result: string }>()
+  if (kept) return json(JSON.parse(kept.result))
+
+  if (!env.COMPILER_URL) throw new Problem('Sending code to a real Arduino is not switched on yet.', 503, 'no-compiler')
+  if (!(await allowTry(env.DB, `build:${who}`, 60, 10 * 60 * 1000))) throw new Problem('That is a lot of uploads! Wait a few minutes, then try again.', 429)
+
+  let built: Built
+  try {
+    const res = await fetch(`${env.COMPILER_URL}/compile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(env.COMPILER_KEY ? { 'X-Compiler-Key': env.COMPILER_KEY } : {}) },
+      body: JSON.stringify({ code: src }),
+      signal: AbortSignal.timeout(90_000),
+    })
+    built = await res.json<Built>()
+    if (typeof built?.ok !== 'boolean') throw new Error(`compiler answered ${res.status}`)
+  } catch (e) {
+    console.error('compiler', e)
+    throw new Problem('The code could not be prepared right now. Try again in a minute.', 503)
+  }
+  if (built.ok || !built.retry)
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO builds (key, result, at) VALUES (?, ?, ?)').bind(key, JSON.stringify(built), now),
+      env.DB.prepare('DELETE FROM builds WHERE at < ?').bind(now - KEEP),
+    ])
+  return json(built)
+}

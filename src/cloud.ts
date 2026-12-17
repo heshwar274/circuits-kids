@@ -55,6 +55,10 @@ export const Cloud = {
   setClass: (code: string) => call<{ account: Account }>('POST', 'account/class', { code }),
   setGrade: (grade: string) => call<{ account: Account }>('POST', 'account/grade', { grade }),
   findClass: (code: string) => call<{ class: ClassInfo }>('GET', `class?code=${encodeURIComponent(code)}`),
+  // what the server can do: uno = prepare code for a real Arduino
+  health: () => call<{ uno?: boolean }>('GET', 'health'),
+  // ⬆ Upload to a real Uno: the code as numbers the chip understands, or the line with a mistake
+  build: (code: string) => call<{ ok: true; hex: string; flash: number; ram: number } | { ok: false; line: number; msg: string }>('POST', 'build', { code }),
   forgot: (username: string) => call<{ mail: boolean }>('POST', 'forgot', { username }),
   reset: (username: string, code: string, password: string) => call<Session>('POST', 'reset', { username, code, password }),
 }

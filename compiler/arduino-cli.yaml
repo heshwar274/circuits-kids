@@ -1,0 +1,7 @@
+# no "you have a new version" messages, nothing sent anywhere
+metrics:
+  enabled: false
+updater:
+  enable_notification: false
+output:
+  no_color: true

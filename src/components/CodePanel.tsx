@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BOARDS } from '../board'
 import type { BoardType } from '../board'
@@ -15,6 +15,7 @@ import {
 } from '../program'
 import type { CmpOp, Cond, MathOp, Program, Slot, Stmt, StmtType, Value } from '../program'
 import PanelHeader from './PanelHeader'
+import { RealUpload, SerialTab } from './RealBoard'
 
 // ======================================================================
 // The 🧩 Code panel: build a program from blocks, see it as real code, and read the Serial Monitor.
@@ -610,10 +611,7 @@ export default function CodePanel({ board, program, onChange, serial, running, p
     )
   }
 
-  const serialEnd = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (tab === 'serial') serialEnd.current?.scrollIntoView({ block: 'end' })
-  }, [serial, tab])
+  const made = useMemo(() => programToCode(program, b, phoneLink), [program, b, phoneLink])
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl border-4 border-indigo-300 bg-indigo-50 shadow-lg">
@@ -635,6 +633,8 @@ export default function CodePanel({ board, program, onChange, serial, running, p
           Add an Arduino or ESP32 to the board, wire it up, then press ▶ Start to run your blocks.
         </p>
       )}
+
+      <RealUpload board={board} code={made} onReading={() => setTab('serial')} />
 
       {tab === 'blocks' && (
         <>
@@ -689,21 +689,13 @@ export default function CodePanel({ board, program, onChange, serial, running, p
       {tab === 'code' && (
         <div className="min-h-0 flex-1 overflow-auto bg-slate-900 p-3">
           <p className="mb-2 text-xs font-bold text-slate-400">
-            This is the real Arduino code your blocks make. {running && onTypeCode ? 'Press ⏹ Stop, then tap ✍️ Code to type your own changes.' : 'You could paste it into the Arduino IDE!'}
+            This is the real Arduino code your blocks make. {running && onTypeCode ? 'Press ⏹ Stop, then tap ✍️ Code to type your own changes.' : ''}
           </p>
-          <pre className="whitespace-pre font-mono text-xs leading-5 text-green-300">{programToCode(program, b, phoneLink)}</pre>
+          <pre className="whitespace-pre font-mono text-xs leading-5 text-green-300">{made}</pre>
         </div>
       )}
 
-      {tab === 'serial' && (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-900 p-3 font-mono text-sm text-green-300">
-          <p className="mb-2 font-sans text-xs font-bold text-slate-400">
-            Serial Monitor: what your board prints with the 🖥️ print block. {running ? '' : 'Press ▶ Start to run.'}
-          </p>
-          {serial.length === 0 ? <p className="text-slate-500">(nothing printed yet)</p> : serial.map((line, i) => <p key={i}>{line}</p>)}
-          <div ref={serialEnd} />
-        </div>
-      )}
+      {tab === 'serial' && <SerialTab screen={serial} running={running} code={made} startWord="▶ Start" printWord="the 🖥️ print block" />}
     </div>
   )
 }

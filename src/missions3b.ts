@@ -112,8 +112,8 @@ void loop() {
         check: (s) => ever(s, 'sawGhost') || ever(s, 'fixedGhost'),
       },
       {
-        label: 'Fix it and ⬆ Upload: steady ON',
-        hint: 'Pin 2 is “floating”: nothing holds it HIGH. Which pin job has a built-in pull-up spring? Change one word, then press ⬆ Upload.',
+        label: 'Fix it and ▶ Run on screen: steady ON',
+        hint: 'Pin 2 is “floating”: nothing holds it HIGH. Which pin job has a built-in pull-up spring? Change one word, then press ▶ Run on screen.',
         check: (s) => ever(s, 'fixedGhost'),
       },
       {
@@ -307,8 +307,8 @@ void loop() {
         check: (s) => ever(s, 'sawNever') || ever(s, 'eqOn'),
       },
       {
-        label: 'Fix it, ⬆ Upload: press = ON',
-        hint: 'Look at the if line. One = PUTS a value into a box. To ASK “is it equal?” you need two: ==. Fix it, then press ⬆ Upload and hold the button.',
+        label: 'Fix it, ▶ Run on screen: press = ON',
+        hint: 'Look at the if line. One = PUTS a value into a box. To ASK “is it equal?” you need two: ==. Fix it, then press ▶ Run on screen and hold the button.',
         check: (s) => ever(s, 'eqOn'),
       },
       {
@@ -492,8 +492,8 @@ void loop() {
         check: (s) => ever(s, 'sawForever') || ever(s, 'fixedForever'),
       },
       {
-        label: 'Fix it, ⬆ Upload: 5 flashes, then lift-off',
-        hint: 'Look at the last part of the for line. i-- takes 1 away, so i goes 0, −1, −2… and is always smaller than 5! Which one adds 1? Fix it, then ⬆ Upload.',
+        label: 'Fix it, ▶ Run on screen: 5 flashes, then lift-off',
+        hint: 'Look at the last part of the for line. i-- takes 1 away, so i goes 0, −1, −2… and is always smaller than 5! Which one adds 1? Fix it, then ▶ Run on screen.',
         check: (s) => ever(s, 'fixedForever'),
       },
     ],
@@ -656,8 +656,8 @@ void loop() {
         check: (s) => ever(s, 'sawSilent') || ever(s, 'fixedSilent'),
       },
       {
-        label: 'Fix it, ⬆ Upload: hello!',
-        hint: 'The line to the computer was never opened! Add the missing line at the start of setup(), then press ⬆ Upload.',
+        label: 'Fix it, ▶ Run on screen: hello!',
+        hint: 'The line to the computer was never opened! Add the missing line at the start of setup(), then press ▶ Run on screen.',
         check: (s) => ever(s, 'fixedSilent'),
       },
     ],

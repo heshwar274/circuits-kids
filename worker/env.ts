@@ -7,5 +7,7 @@ export type Env = {
   APP_SECRET?: string // signs the "stop weekly email" links
   RESEND_API_KEY?: string // email service (resend.com); empty = no emails yet
   MAIL_FROM?: string // e.g. "Circuit Kids <hello@yourdomain.com>"
+  COMPILER_URL?: string // prepares code for a real Arduino (compiler/server.mjs); empty = switched off
+  COMPILER_KEY?: string // the password between this server and the compiler
   SITE_URL?: string // e.g. "https://circuits-kids.heshwarece.workers.dev"
 }

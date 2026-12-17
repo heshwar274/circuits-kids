@@ -252,10 +252,10 @@ const overlapArea = (a: Rect, b: Rect) =>
 
 const grow = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 })
 
-// the free spot closest to the middle of the board (not under a box, not on another part)
-function freeSpot(size: { w: number; h: number }, W: number, H: number, zones: Rect[], others: Rect[]) {
-  const cx = W / 2 - size.w / 2
-  const cy = H / 2 - size.h / 2
+// the free spot closest to `near`, or to the middle of the board (not under a box, not on another part)
+function freeSpot(size: { w: number; h: number }, W: number, H: number, zones: Rect[], others: Rect[], near?: { x: number; y: number }) {
+  const cx = near?.x ?? W / 2 - size.w / 2
+  const cy = near?.y ?? H / 2 - size.h / 2
   for (const avoidParts of [true, false]) {
     let best: { x: number; y: number } | null = null
     let bestD = Infinity
@@ -366,6 +366,24 @@ const roundButton =
 // the ➕ ➖ 🔍 buttons on the board
 const zoomButton =
   'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-white/90 text-lg shadow-md hover:bg-white active:scale-95'
+
+// the small ones beside the parts (computers)
+const smallZoom =
+  'flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-white/90 text-sm shadow hover:bg-white active:scale-95'
+
+// the red ✕ in the right corner of a box on the board
+function CloseX({ onClick, label, className }: { onClick: () => void; label: string; className: string }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-sm font-extrabold leading-none text-white shadow hover:bg-rose-500 active:scale-95 ${className}`}
+    >
+      ✕
+    </button>
+  )
+}
 
 // 🧪 a teacher shows this mission to the class (MissionDemo.tsx)
 type DemoProps = { finished: boolean; exitLabel: string; onExit: () => void }
@@ -1237,6 +1255,21 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     return best
   }
 
+  // the info box of the chosen part sits top right, or top left when the part itself is there
+  const inspectorRef = useRef<HTMLDivElement>(null)
+  const [infoLeft, setInfoLeft] = useState(false)
+  const placeInfo = (type: PartType, x: number, y: number) => {
+    const svg = svgRef.current
+    if (!svg) return
+    const W = svg.getBoundingClientRect().width
+    const v = viewRef.current
+    const { w, h } = SIZES[type]
+    const half = Math.max(w, h) / 2 // it may be turned
+    const right = (x + w / 2 + half) * v.s + v.x
+    const top = (y + h / 2 - half) * v.s + v.y
+    setInfoLeft(W > 640 && right > W - 284 && top < (inspectorRef.current?.offsetHeight ?? 260) + 24)
+  }
+
   // ---------- dragging parts (pressing a part also selects it) ----------
   const startDrag = (
     e: React.PointerEvent<SVGGElement>,
@@ -1261,6 +1294,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     e.currentTarget.setPointerCapture(e.pointerId)
     // a push button is pressed for as long as it is held
     const part = useCircuit.getState().parts.find((p) => p.id === id)
+    if (part) placeInfo(part.type, part.x, part.y)
     // grabbed a potentiometer's knob (not its body or legs)? then dragging turns the knob
     if (part?.type === 'pot') {
       const { w, h } = SIZES.pot
@@ -1295,11 +1329,18 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (!drag.current.moved && Math.hypot(pt.x - drag.current.sx, pt.y - drag.current.sy) < 5) return
     if (!drag.current.moved) releaseButton(drag.current.id) // moving it, not pressing it
     drag.current.moved = true
-    movePart(
-      drag.current.id,
-      Math.max(0, pt.x - drag.current.dx),
-      Math.max(0, pt.y - drag.current.dy)
-    )
+    const part = useCircuit.getState().parts.find((p) => p.id === drag.current?.id)
+    const svg = svgRef.current
+    if (!part || !svg) return
+    // anywhere on the board you can see (also zoomed or moved), but its middle never leaves the screen
+    const r = svg.getBoundingClientRect()
+    const v = viewRef.current
+    const { w, h } = SIZES[part.type]
+    const keep = (at: number, size: number, shift: number, screen: number) => Math.max(-shift / v.s, Math.min((screen - shift) / v.s, at + size / 2)) - size / 2
+    const x = keep(pt.x - drag.current.dx, w, v.x, r.width)
+    const y = keep(pt.y - drag.current.dy, h, v.y, r.height)
+    movePart(part.id, x, y)
+    placeInfo(part.type, x, y)
   }
 
   const stopDrag = () => {
@@ -1408,7 +1449,6 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- slide parts out from under Volt and the info boxes ----------
   const voltRef = useRef<HTMLDivElement>(null)
   const ohmRef = useRef<HTMLDivElement>(null)
-  const inspectorRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLDivElement>(null)
   const toolsRef = useRef<HTMLDivElement>(null)
 
@@ -1428,6 +1468,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const zones: Rect[] = []
     for (const ref of [voltRef, ohmRef, inspectorRef, pillRef, toolsRef]) {
       if (!ref.current) continue
+      // computers: the info box closes again, so only a new part keeps away from it
+      if (ref === inspectorRef && !phone && !keepInView) continue
       const b = ref.current.getBoundingClientRect()
       zones.push(grow({ x: (b.left - board.left) / v.s, y: (b.top - board.top) / v.s, w: b.width / v.s, h: b.height / v.s }, 8))
     }
@@ -1447,11 +1489,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       // only move it if a box hides a real chunk of it (or it is out of sight)
       if (!outside && !zones.some((z) => overlapArea(r, z) > 0.1 * r.w * r.h)) continue
       const others = [...placed].filter(([id]) => id !== p.id).map(([, rect]) => rect)
-      const spot = freeSpot({ w: r.w, h: r.h }, W, H, zones, others)
+      const spot = freeSpot({ w: r.w, h: r.h }, W, H, zones, others, outside ? undefined : r) // hidden by a box: the nearest place beside it
       placed.set(p.id, { ...r, x: spot.x, y: spot.y })
       glide(p.id, p.x, p.y, p.x + spot.x - r.x, p.y + spot.y - r.y)
     }
-  }, [viewRef, tidy])
+  }, [viewRef, tidy, phone])
 
   // a finished demo always shows the whole circuit, as big as it fits (for the projector),
   // also after the code or the window changes size
@@ -1541,9 +1583,31 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // (and that it lands where you can see it, even when the board is zoomed or moved)
   const add = (type: PartType) => {
     const id = useCircuit.getState().nextId
+    setInfoLeft(false)
     addPart(type)
     setTimeout(() => relocate(id, true), 80)
   }
+
+  // ---------- ➕ ➖ 🔍 ✋: beside the parts, or on the board on phones ----------
+  const zoomButtons = (look: string) => (
+    <>
+      <button onClick={() => boardView.zoomBy(1.25)} title="Zoom in" aria-label="Zoom in" className={look}>➕</button>
+      <button onClick={() => boardView.zoomBy(0.8)} title="Zoom out" aria-label="Zoom out" className={look}>➖</button>
+      <button onClick={() => fit(parts.map(partBox))} title="Show my whole circuit" aria-label="Show my whole circuit" className={look}>🔍</button>
+      <button
+        onClick={() => {
+          setMoveMode(!moveMode)
+          closeMoveTip()
+        }}
+        title={moveMode ? 'Move mode is on: tap to build again' : 'Move the whole board'}
+        aria-label="Move the board"
+        aria-pressed={moveMode}
+        className={`${look} ${moveMode ? 'bg-amber-200 ring-4 ring-amber-400 hover:bg-amber-200' : ''}`}
+      >
+        ✋
+      </button>
+    </>
+  )
 
   // ---------- the selected thing, for the inspector panel ----------
   const selPart = selected?.kind === 'part' ? parts.find((p) => p.id === selected.id) : undefined
@@ -2139,28 +2203,14 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           </g>
         </svg>
 
-        {/* 🔍 zoom buttons, and on upright phones the 🧰 tools button (right side of the board) */}
-        {!hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
+        {/* phones: the 🔍 zoom buttons and the 🧰 tools button (right side of the board; on computers they are beside the parts) */}
+        {compact && !hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
           <div
             className={`absolute z-10 flex gap-1.5 ${tidy && !phone ? 'top-3' : 'top-1/2 -translate-y-1/2 flex-col'} ${
               !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
             }`}
           >
-            <button onClick={() => boardView.zoomBy(1.25)} title="Zoom in" aria-label="Zoom in" className={zoomButton}>➕</button>
-            <button onClick={() => boardView.zoomBy(0.8)} title="Zoom out" aria-label="Zoom out" className={zoomButton}>➖</button>
-            <button onClick={() => fit(parts.map(partBox))} title="Show my whole circuit" aria-label="Show my whole circuit" className={zoomButton}>🔍</button>
-            <button
-              onClick={() => {
-                setMoveMode(!moveMode)
-                closeMoveTip()
-              }}
-              title={moveMode ? 'Move mode is on: tap to build again' : 'Move the board with one finger'}
-              aria-label="Move the board"
-              aria-pressed={moveMode}
-              className={`${zoomButton} ${moveMode ? 'bg-amber-200 ring-4 ring-amber-400 hover:bg-amber-200' : ''}`}
-            >
-              ✋
-            </button>
+            {zoomButtons(zoomButton)}
             {phone && showTools && (
               <button
                 onClick={() => setToolsOpen(!toolsOpen)}
@@ -2178,8 +2228,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         {!hideCircuit && moveTip && !moveMode && !tidy && !(touch && pending) && (
           <button
             onClick={closeMoveTip}
-            className={`absolute top-1/2 z-10 w-56 -translate-y-1/2 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${
-              !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : 'right-14'
+            className={`absolute z-10 w-56 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${
+              !compact ? 'bottom-3 left-1/2 -translate-x-1/2' : 'top-1/2 -translate-y-1/2'
+            } ${
+              !compact ? '' : !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : 'right-14'
             }`}
           >
             <span className="block font-extrabold text-amber-700">👆 Move around the board</span>
@@ -2436,6 +2488,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         {/* inspector (top-right) when something is selected */}
         {picked.length > 0 && !hideCircuit && (
           <div className={`${phone ? 'absolute inset-x-2 bottom-2 z-20' : 'absolute right-3 top-3 z-10 w-64'} rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}>
+            <CloseX onClick={() => setPicked([])} label="Close this box" className="float-right ml-2" />
             <p className="font-extrabold text-slate-700">☑️ {picked.length} parts selected</p>
             <p className="mt-1 text-xs font-bold text-slate-500">Their wires go too. Shift/Ctrl-click a part to add or remove it.</p>
             <div className="mt-3 flex gap-2">
@@ -2452,9 +2505,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           <div
             ref={inspectorRef}
             className={`${
-              phone ? 'absolute inset-x-2 bottom-2 z-20' : 'absolute right-3 top-3 w-64'
+              phone ? 'absolute inset-x-2 bottom-2 z-20' : `absolute top-3 w-64 ${!infoLeft ? 'right-3' : showOhm && info ? 'left-72' : 'left-3'}`
             } max-h-[calc(100%-1rem)] overflow-y-auto rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}
           >
+            {/* tapping the part (or wire) again opens the box again */}
+            <CloseX onClick={() => select(null)} label="Close this box" className="sticky top-0 z-10 float-right ml-2" />
             {selPart?.type === 'led' && (
               <>
                 <p className="font-extrabold text-slate-700">💡 LED colour</p>
@@ -2665,10 +2720,12 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           </button>
           {!voltMin && (
           <div
-            className={`rounded-2xl rounded-bl-none border-4 font-bold text-slate-700 shadow ${
+            className={`relative rounded-2xl rounded-bl-none border-4 font-bold text-slate-700 shadow ${
               compact ? 'mb-6 max-w-[min(24rem,calc(100vw-7.5rem))] px-3 py-1.5 text-sm' : 'mb-10 max-w-sm px-4 py-2 text-base'
             } ${hint ? 'border-yellow-300 bg-yellow-50' : 'border-sky-300 bg-white'}`}
           >
+            {/* Volt stays, small: a click on him brings his box back */}
+            <CloseX onClick={() => setVoltMin(true)} label="Close Volt's box (click Volt to open it again)" className="pointer-events-auto absolute -right-3 -top-3" />
             {exploring && (
               <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-green-600">
                 🔧 Explore mode · click “{demo ? '🎓 Lesson' : 'Lesson & next ➜'}” at the top when you're ready
@@ -2841,6 +2898,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               }}
               trace={traceNow}
               serial={runtime.out.serial}
+              onSend={runtime.sendSerial}
               stepping={runtime.stepping}
               onStepping={runtime.setStepping}
               onStep={() => {
@@ -2938,6 +2996,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               <span className="text-2xl">📟</span>
               <span className="font-extrabold">{meterOn ? 'Meter ON' : 'Meter'}</span>
             </button>
+          )}
+          {!compact && !hideCircuit && (
+            <div role="group" aria-label="Zoom and move the board" className="flex shrink-0 items-center gap-1 self-center rounded-full bg-white/15 px-1.5 py-1">
+              {zoomButtons(smallZoom)}
+            </div>
           )}
         </div>
         </div>

@@ -13,6 +13,7 @@ import { explainLine } from '../arduino/explain'
 import { ghostStart, matchTrace, nextTarget, wrongTip } from '../arduino/trace'
 import LibraryManager from './LibraryManager'
 import PanelHeader from './PanelHeader'
+import { RealUpload, SerialTab } from './RealBoard'
 
 // ======================================================================
 // ✍️ The typed-code editor: write real Arduino code, check it, upload it, and step through it.
@@ -55,8 +56,9 @@ type Props = {
   onChange: (code: string) => void
   view: CodeView
   running: boolean
-  onRun: (on: boolean) => void // ⬆ Upload starts the board, ⏹ Stop stops it
+  onRun: (on: boolean) => void // ▶ Run on screen starts the board, ⏹ Stop stops it
   serial: string[]
+  onSend: (text: string) => void // a message typed in the on-screen Serial Monitor
   stepping: boolean
   onStepping: (on: boolean) => void
   onStep: () => void
@@ -87,7 +89,7 @@ const SYMBOLS = [
   ['⏎', 'new line (Enter)'],
 ] as const
 
-export default function CodeEditor({ board, code, onChange, view, running, onRun, serial, stepping, onStepping, onStep, onSwitch, onClose, trace = null }: Props) {
+export default function CodeEditor({ board, code, onChange, view, running, onRun, serial, onSend, stepping, onStepping, onStep, onSwitch, onClose, trace = null }: Props) {
   const [tab, setTab] = useState<Tab>('code')
   const [libWanted, setLibWanted] = useState<string | null>(null) // a library the code asked for
   const area = useRef<HTMLTextAreaElement>(null)
@@ -109,7 +111,6 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const [sparkle, setSparkle] = useState<{ line: number; key: number } | null>(null) // ✨ a line was typed right
   const [slips, setSlips] = useState<{ line: string; n: number }>({ line: '', n: 0 }) // wrong letters on the ghost line
   const [stuckOn, setStuckOn] = useState('') // the ghost line the kid has been on for a long time
-  const serialEnd = useRef<HTMLDivElement>(null)
 
   const LH = Math.round(fontSize * 1.55) // line height (px)
   const lines = useMemo(() => colourCode(code), [code])
@@ -122,9 +123,6 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
       caret.current = null
     }
   })
-  useLayoutEffect(() => {
-    if (tab === 'serial') serialEnd.current?.scrollIntoView({ block: 'end' })
-  }, [tab, serial])
   // how wide is one letter at this text size? (for putting the suggestions at the cursor)
   useLayoutEffect(() => {
     if (ruler.current) setCharW(ruler.current.getBoundingClientRect().width / 20)
@@ -341,8 +339,8 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   }
   const check = verified?.code === code ? verified : null
 
-  // ⬆ Upload: check the code; with no mistakes, send it to the board (▶ Start)
-  const upload = () => {
+  // ▶ Run on screen: check the code; with no mistakes, start the on-screen board
+  const run = () => {
     if (running) return onRun(false)
     if (checkNow() && board) onRun(true)
   }
@@ -415,7 +413,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   // the slim status bar: the one thing worth reading right now
   const status: { tone: 'red' | 'green' | 'yellow' | 'slate'; text: string } = err
     ? running
-      ? { tone: 'red', text: `🐞 The board stopped at line ${err.line}. Press ⏹ Stop, fix the red line, then ⬆ Upload again.` }
+      ? { tone: 'red', text: `🐞 The board stopped at line ${err.line}. Press ⏹ Stop, fix the red line, then ▶ Run on screen again.` }
       : { tone: 'red', text: `🐞 Line ${err.line} has a mistake. Read the red note under it.` }
     : slipTip
       ? { tone: 'yellow', text: `✋ ${slipTip}` }
@@ -436,8 +434,8 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
               : running
                 ? { tone: 'slate', text: 'The board is running your code.' }
                 : check
-                  ? { tone: 'green', text: warnings.length ? '✓ No mistakes, but read the ⚠️ yellow note. Then press ⬆ Upload.' : '✓ No mistakes found! Press ⬆ Upload to send it to the board.' }
-                  : { tone: 'slate', text: 'Write your code, tap ✓ Check, then press ⬆ Upload.' }
+                  ? { tone: 'green', text: warnings.length ? '✓ No mistakes, but read the ⚠️ yellow note. Then press ▶ Run on screen.' : '✓ No mistakes found! Press ▶ Run on screen to try it.' }
+                  : { tone: 'slate', text: 'Write your code, tap ✓ Check, then press ▶ Run on screen.' }
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl border-4 border-indigo-300 bg-indigo-50 shadow-lg">
@@ -475,11 +473,25 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
         )}
       </PanelHeader>
 
-      {!board && <p className="bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Add an Arduino or ESP32 to the board, wire it up, then press ⬆ Upload to run your code.</p>}
+      {!board && <p className="bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Add an Arduino or ESP32 to the board, wire it up, then press ▶ Run on screen to run your code.</p>}
+
+      {(tab === 'code' || tab === 'serial') && (
+        <RealUpload
+          board={board}
+          code={code}
+          ready={checkNow}
+          onMistake={(line, msg) => {
+            setVerified({ code, error: { line, msg }, warnings: [] })
+            setSettled(code)
+            setTab('code')
+          }}
+          onReading={() => setTab('serial')}
+        />
+      )}
 
       {tab === 'code' && (
         <>
-          {/* the toolbar, like the Arduino IDE: ✓ verify, ⬆ upload, plus 👣 step */}
+          {/* the toolbar: ✓ check, ▶ run on screen, plus 👣 step */}
           <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-indigo-200 px-2 py-1.5">
             <span className="mr-1 rounded-lg bg-slate-800 px-2 py-1 font-mono text-[11px] font-bold text-slate-200" title="Arduino sketches are saved as .ino files">
               📄 sketch.ino
@@ -492,14 +504,14 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
               ✓ Check
             </button>
             <button
-              onClick={upload}
+              onClick={run}
               disabled={!running && !board}
-              title={running ? 'Stop the board so you can change the code' : board ? 'Check the code and send it to the board' : 'Add a board first'}
+              title={running ? 'Stop the board so you can change the code' : board ? 'Check the code and run it on the screen' : 'Add a board first'}
               className={`rounded-full px-3.5 py-1 text-xs font-extrabold text-white shadow transition active:scale-95 disabled:opacity-40 ${
                 running ? 'bg-rose-500 hover:bg-rose-400' : 'bg-green-500 hover:bg-green-400'
               }`}
             >
-              {running ? '⏹ Stop to edit' : '⬆ Upload'}
+              {running ? '⏹ Stop to edit' : '▶ Run on screen'}
             </button>
             <span className="mx-0.5 h-5 w-px bg-indigo-200" />
             <button
@@ -513,7 +525,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
               <button
                 onClick={onStep}
                 disabled={!running || !!err}
-                title={running ? 'Run the next line' : 'Press ⬆ Upload first'}
+                title={running ? 'Run the next line' : 'Press ▶ Run on screen first'}
                 className="rounded-full bg-amber-500 px-3 py-1 text-xs font-extrabold text-white shadow hover:bg-amber-400 disabled:opacity-40"
               >
                 Next line ➜
@@ -747,12 +759,16 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
       )}
 
       {tab === 'serial' && (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-900 p-3 font-mono text-green-300" style={{ fontSize: fontSize + 1 }}>
-          <p className="mb-2 font-sans text-xs font-bold text-slate-400">Serial Monitor: what your board prints with Serial.print and Serial.println. {running ? '' : 'Press ⬆ Upload to run.'}</p>
-          {view.serialMissed && <p className="mb-2 font-sans text-xs font-bold text-amber-300">Nothing shows up? Add Serial.begin(9600); inside setup().</p>}
-          {serial.length === 0 ? <p className="text-slate-500">(nothing printed yet)</p> : serial.map((line, i) => <p key={i} className="whitespace-pre">{line}</p>)}
-          <div ref={serialEnd} />
-        </div>
+        <SerialTab
+          screen={serial}
+          running={running}
+          code={code}
+          startWord="▶ Run on screen"
+          printWord="Serial.print and Serial.println"
+          missed={view.serialMissed}
+          fontSize={fontSize + 1}
+          onSend={onSend}
+        />
       )}
 
       {tab === 'libs' && <LibraryManager board={board} highlight={libWanted} />}

@@ -164,6 +164,17 @@ Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSW
 
 ## 3. Plan: replace the Arduino IDE (real boards)
 
+**Status 2026-12-17: ⬆ Upload to a real Uno + real Serial Monitor are BUILT. The website has the code, but the row stays hidden until the server has COMPILER_URL (/api/health → uno).**
+- Website: `src/real/` (port, flash = STK500 bootloader, uno = store), `src/components/RealBoard.tsx` (Upload row, Serial tab).
+- Server: `worker/build.ts` (`POST /api/build`, login needed, results kept in the `builds` table) → `compiler/server.mjs` (arduino-cli).
+- On a new PC: put arduino-cli in `.compiler/`, run `npm run compiler:setup` once, then `npm run dev`.
+- Test without a board: `npm run test:real` (pretend Uno + all mission codes).
+- Every ⬆ Upload first shows the do’s and don’ts (OK sends); ⏹ Stop stops at once and shows a message (`RealBoardPopups.tsx`).
+- ⏹ Stop Arduino sends an empty program (`src/real/empty.ts`); ▶ Start Arduino sends the last upload again.
+- Upload tested on the real Uno 2026-12-17 (works). Still to do: user checks Stop/Start + sensors → then Cloudflare Workers Paid ($5/month) + put `compiler/` in a container → push.
+- Later: ESP32, Android, real versions of the Kids* helpers.
+
+
 **Idea:** build and test the circuit here → plug in a real board → the same code runs on it.
 
 **Only when a board is plugged in:**

@@ -9,8 +9,9 @@ import { newMachine, stepMachine } from './program'
 import type { Machine, Outputs, Program, World } from './program'
 import { compile } from './arduino/lang'
 import type { CodeError, CodeInfo } from './arduino/lang'
-import { newRunner, runRunner, stepRunner, watchVars } from './arduino/run'
+import { newRunner, runRunner, sendSerial as sendToRunner, stepRunner, watchVars } from './arduino/run'
 import type { Runner } from './arduino/run'
+import { useUno } from './real/uno'
 
 // ======================================================================
 // The pretend microcontroller: while Start is on, it runs the blocks 20 times a second,
@@ -166,6 +167,11 @@ export function useRuntime({ running, program, code, lang, requireResistor, env,
     const timer = setTimeout(() => setOut(m ? { ...m.out, drive: new Map(m.out.drive) } : EMPTY_OUT), 0)
     return () => clearTimeout(timer)
   }, [running, program, boardType, lang])
+
+  // ▶ the on-screen board starts: the Serial tab shows what that one prints
+  useEffect(() => {
+    if (running) useUno.setState({ show: 'screen' })
+  }, [running])
 
   // typed code: check it and send it to the board when Start is pressed
   useEffect(() => {
@@ -369,6 +375,11 @@ export function useRuntime({ running, program, code, lang, requireResistor, env,
     publish(r)
   }, [boardType, requireResistor, makeWorld, publish])
 
+  // a message typed in the on-screen Serial Monitor
+  const sendSerial = useCallback((text: string) => {
+    if (runner.current) sendToRunner(runner.current, text)
+  }, [])
+
   const upload = useCallback(() => setUploads((n) => n + 1), [])
 
   // phone controls
@@ -383,5 +394,5 @@ export function useRuntime({ running, program, code, lang, requireResistor, env,
     setCar(START_CAR)
   }, [])
 
-  return { out, drive: out.drive, car, resetCar, phone, setPhoneInput, boardType, view, upload, step, stepping, setStepping }
+  return { out, drive: out.drive, car, resetCar, phone, setPhoneInput, boardType, view, upload, sendSerial, step, stepping, setStepping }
 }

@@ -47,6 +47,12 @@ const SCHEMA = [
     count INTEGER NOT NULL,
     window_start INTEGER NOT NULL
   )`,
+  // code already prepared for a real Arduino (see build.ts)
+  `CREATE TABLE IF NOT EXISTS builds (
+    key TEXT PRIMARY KEY,
+    result TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`,
   // "forgot password" codes sent by email
   `CREATE TABLE IF NOT EXISTS reset_codes (
     player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
