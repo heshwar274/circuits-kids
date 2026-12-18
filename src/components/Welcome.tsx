@@ -86,6 +86,7 @@ export default function Welcome() {
   const [forgotStage, setForgotStage] = useState<'ask' | 'code' | 'no-mail'>('ask')
   const { login, register, playAsGuest, resetWithCode } = useAuth()
   const dark = useScreenTheme((s) => s.dark)
+  const outWhy = useAuth((s) => s.outWhy)
 
   // class code from a teacher: checked as soon as all 6 letters are typed
   const typeClassCode = async (v: string) => {
@@ -200,6 +201,12 @@ export default function Welcome() {
           </p>
         </div>
 
+        {outWhy === 'other-device' && (
+          <p role="alert" className="mt-2 w-full rounded-3xl border-4 border-amber-300 bg-amber-50 px-4 py-3 font-bold text-amber-900">
+            🔒 Your account was opened on another device, so you were logged out here. One account works on one device at a time. Your work is
+            saved. Was that not you? Log in, then change your password in ⚙️ My account, or ask your teacher for a new one.
+          </p>
+        )}
         <div className="mt-2 w-full rounded-3xl border-4 border-white bg-white/80 p-5 shadow-xl">
           {/* tabs */}
           <div className="mb-5 grid grid-cols-2 gap-2 rounded-full bg-sky-100 p-1">

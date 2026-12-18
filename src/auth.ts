@@ -155,6 +155,7 @@ type AuthState = {
   status: 'out' | 'in' | 'guest'
   player: Player | null
   account: Account | null // email + weekly email choice (null until the cloud answers)
+  outWhy: 'other-device' | null // why this device was logged out (shown at the front door)
   syncing: 'saved' | 'saving' | 'waiting' // waiting = no internet: progress is kept on this device for now
   register: (username: string, avatar: string, password: string, details: SignUpDetails) => Promise<string | null> // null = it worked
   login: (username: string, password: string) => Promise<string | null>
@@ -194,7 +195,7 @@ export const useAuth = create<AuthState>((set, get) => {
     remember(s.player)
     fillBoard(progress, true)
     write(ACCOUNT_KEY, s.account)
-    set({ status: 'in', player: s.player, account: s.account, syncing: 'saved' })
+    set({ status: 'in', player: s.player, account: s.account, syncing: 'saved', outWhy: null })
     if (unsent) scheduleSave(0)
   }
 
@@ -202,6 +203,7 @@ export const useAuth = create<AuthState>((set, get) => {
     status: restored ? 'in' : 'out',
     player: restored,
     account: restored ? read<Account | null>(ACCOUNT_KEY, null) : null,
+    outWhy: null,
     syncing: restored && read<boolean>(dirtyKey(restored.id), false) ? 'waiting' : 'saved',
 
     register: async (username, avatar, password, details) => {
@@ -274,12 +276,13 @@ export const useAuth = create<AuthState>((set, get) => {
 })
 
 // back to the front door on this device (anything unsent stays here and is sent after the next login)
-function signOutHere() {
+function signOutHere(why: AuthState['outWhy'] = null) {
+  keepBoard() // (the circuit just built is kept with the unsent work)
   clearTimeout(saveTimer)
   forget(SESSION_KEY)
   forget(ACCOUNT_KEY)
   progress = empty()
-  useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved' })
+  useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved', outWhy: why })
   fillBoard(progress, true)
 }
 
@@ -318,7 +321,7 @@ async function flushSave(): Promise<void> {
       useAuth.setState({ syncing: progress === sent ? 'saved' : 'saving' })
     } else if (res.status === 401) {
       // logged out on the server (e.g. password changed elsewhere): keep the copy, ask to log in again
-      signOutHere()
+      signOutHere(whyOut(res.code))
     } else {
       useAuth.setState({ syncing: 'waiting' })
       scheduleSave(30_000) // try again in a while
@@ -329,6 +332,21 @@ async function flushSave(): Promise<void> {
   } finally {
     saving = null
   }
+}
+
+const whyOut = (code: string) => (code === 'other-device' ? 'other-device' : null)
+
+// 📱 one device at a time: every 30 seconds (and when the page comes back) ask if this device is still the one.
+// Logged in somewhere else? Out here, with what is not sent yet kept for this student's next login here.
+async function stillHere() {
+  const player = useAuth.getState().player
+  if (!player || document.visibilityState !== 'visible') return
+  const res = await Cloud.alive()
+  if (!res.ok && res.status === 401 && useAuth.getState().player?.id === player.id) signOutHere(whyOut(res.code))
+}
+if (typeof window !== 'undefined') {
+  setInterval(() => void stillHere(), 30_000)
+  document.addEventListener('visibilitychange', () => void stillHere())
 }
 
 // back online, or the page is being hidden/closed: send what is waiting
@@ -378,7 +396,7 @@ if (restored) {
       useAuth.setState({ player: res.data.player, account: res.data.account })
       if (unsent) scheduleSave(0)
     } else if (res.status === 401) {
-      signOutHere() // the login ran out: log in again (the unsent copy is kept and sent after login)
+      signOutHere(whyOut(res.code)) // the login ran out: log in again (the unsent copy is kept and sent after login)
     }
     // no internet: keep playing with this device's copy
   })

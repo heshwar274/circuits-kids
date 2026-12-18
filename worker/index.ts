@@ -9,7 +9,7 @@ import type { Progress, SignUpDetails } from '../src/rules'
 import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
-import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
+import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { buildForUno, canBuild } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
@@ -39,13 +39,19 @@ async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email'
   return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '' }
 }
 
+// One device at a time: a new login ends the student's other logins (they see why on that device).
+// Each time that happens it is counted per day, so a teacher can spot a password shared by friends.
 async function newSession(env: Env, playerId: string): Promise<string> {
   const token = randomToken()
   const now = Date.now()
-  await env.DB.batch([
+  const day = today(now)
+  const [ended] = await env.DB.batch([
+    env.DB.prepare('UPDATE sessions SET ended = ? WHERE player_id = ? AND ended IS NULL AND expires_at > ?').bind(now, playerId, now),
     env.DB.prepare('INSERT INTO sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), playerId, now + SESSION_DAYS * DAY),
-    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ? OR ended < ?').bind(now, now - 7 * DAY),
   ])
+  if (ended.meta.changes)
+    await env.DB.prepare('UPDATE players SET switches = CASE WHEN switch_day = ?1 THEN switches + 1 ELSE 1 END, switch_day = ?1 WHERE id = ?2').bind(day, playerId).run()
   return token
 }
 
@@ -53,11 +59,12 @@ async function currentPlayer(req: Request, env: Env): Promise<PlayerRow> {
   const token = cookieToken(req, COOKIE)
   if (!token) throw new Problem('Please log in again.', 401)
   const row = await env.DB.prepare(
-    `SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`,
+    `SELECT p.*, s.ended FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires_at > ?`,
   )
     .bind(await sha256(token), Date.now())
-    .first<PlayerRow>()
+    .first<PlayerRow & { ended: number | null }>()
   if (!row) throw new Problem('Please log in again.', 401)
+  if (row.ended) throw new Problem('Your account was opened on another device, so you were logged out here.', 401, 'other-device')
   return row
 }
 
@@ -460,6 +467,8 @@ const ROUTES: Record<string, Route> = {
   'POST /api/login': login,
   'POST /api/logout': logout,
   'GET /api/me': me,
+  // still logged in on this device? (asked every 30 seconds while a student plays)
+  'GET /api/alive': async (req, env) => (await currentPlayer(req, env), json({ ok: true })),
   'PUT /api/progress': putProgress,
   'GET /api/how': getHow,
   'PUT /api/how': putHow,

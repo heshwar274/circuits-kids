@@ -39,7 +39,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    ended INTEGER
   )`,
   // how the code of a mission was written: every edit (data) and the short story of it (summary), see src/howText.ts
   `CREATE TABLE IF NOT EXISTS how_written (
@@ -151,6 +152,11 @@ const LATER_COLUMNS = [
   "ALTER TABLE schools ADD COLUMN teach_mode TEXT NOT NULL DEFAULT 'own'",
   'ALTER TABLE classes ADD COLUMN taught TEXT',
   'ALTER TABLE classes ADD COLUMN books TEXT',
+  // one device at a time: a login elsewhere ends the old session (ended = when; kept a week to say why)
+  'ALTER TABLE sessions ADD COLUMN ended INTEGER',
+  // how often this student's login moved to another device on day switch_day (a shared password?)
+  'ALTER TABLE players ADD COLUMN switches INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE players ADD COLUMN switch_day INTEGER',
 ]
 
 let ready: Promise<void> | null = null

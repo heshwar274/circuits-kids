@@ -12,7 +12,7 @@
 import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './crypto'
 import { allowTry, clearTries, triesUsedUp } from './db'
 import type { Env } from './env'
-import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, ip, json, readBody, sessionCookie, str } from './http'
+import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, today, ip, json, readBody, sessionCookie, str } from './http'
 import { CHAPTER_1, emailProblem, gradeProblem } from '../src/rules'
 
 const TEACHER_COOKIE = 'ck_teacher'
@@ -249,9 +249,10 @@ function passwordRoute(kind: Kind): Route {
 
 // ---------- progress lists ----------
 
-const STUDENT_COLUMNS = `p.id, p.username, p.avatar, p.age, p.grade, p.class_code, p.created_at, p.last_seen_at,
+const studentColumns = () => `p.id, p.username, p.avatar, p.age, p.grade, p.class_code, p.created_at, p.last_seen_at,
   COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
-  (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?1) AS done_this_week`
+  (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?1) AS done_this_week,
+  CASE WHEN p.switch_day = ${today()} THEN p.switches ELSE 0 END AS switches_today`
 
 // ======================================================================
 // Teachers
@@ -300,7 +301,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
-      `SELECT ${STUDENT_COLUMNS} FROM players p JOIN classes c ON c.code = p.class_code LEFT JOIN progress g ON g.player_id = p.id
+      `SELECT ${studentColumns()} FROM players p JOIN classes c ON c.code = p.class_code LEFT JOIN progress g ON g.player_id = p.id
        WHERE c.teacher_id = ?2 ORDER BY p.username COLLATE NOCASE`,
     ).bind(Date.now() - 7 * DAY, t.id),
   ])
@@ -430,6 +431,19 @@ async function codeBy(env: Env, b: { id: string; step: string }, where: 't.id' |
   const row = await env.DB.prepare('SELECT data FROM how_written WHERE player_id = ? AND step_id = ?').bind(id, String(b.step ?? '')).first<{ data: string }>()
   if (!row) throw new Problem('There is no code for this mission yet.', 404)
   return { how: JSON.parse(row.data) }
+}
+
+// a new password for one of my students (a shared or forgotten password): every device is logged out
+async function newStudentPassword(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
+  const id = await myStudent(env, studentId, where, staffId)
+  const password = friendlyPassword()
+  await env.DB.batch([
+    env.DB.prepare('UPDATE players SET password = ?, switches = 0 WHERE id = ?').bind(await hashPassword(password), id),
+    env.DB.prepare('DELETE FROM sessions WHERE player_id = ?').bind(id),
+  ])
+  const p = await env.DB.prepare('SELECT username FROM players WHERE id = ?').bind(id).first<{ username: string }>()
+  await clearTries(env.DB, `login:${p?.username.toLowerCase()}`)
+  return { password }
 }
 
 async function teacherRemoveStudent(req: Request, env: Env): Promise<Response> {
@@ -599,7 +613,7 @@ async function schoolDashboard(req: Request, env: Env): Promise<Response> {
   const s = await current<SchoolRow>(req, env, 'school')
   const lists = await manageList(env, { schoolId: s.id })
   const { results: students } = await env.DB.prepare(
-    `SELECT ${STUDENT_COLUMNS}, t.name AS teacher FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id
+    `SELECT ${studentColumns()}, t.name AS teacher FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id
      LEFT JOIN progress g ON g.player_id = p.id WHERE t.school_id = ?2 ORDER BY p.username COLLATE NOCASE`,
   )
     .bind(Date.now() - 7 * DAY, s.id)
@@ -744,6 +758,10 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     const t = await current<TeacherRow>(req, env, 'teacher')
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.id', t.id))
   },
+  'POST /api/teacher/student-password': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    return json(await newStudentPassword(env, (await readBody<{ id: string }>(req)).id, 't.id', t.id))
+  },
   'POST /api/teacher/remove-student': teacherRemoveStudent,
   'POST /api/teacher/weekly': teacherWeekly,
   // schools
@@ -758,6 +776,10 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/school/student-code': async (req, env) => {
     const s = await current<SchoolRow>(req, env, 'school')
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.school_id', s.id))
+  },
+  'POST /api/school/student-password': async (req, env) => {
+    const s = await current<SchoolRow>(req, env, 'school')
+    return json(await newStudentPassword(env, (await readBody<{ id: string }>(req)).id, 't.school_id', s.id))
   },
   'POST /api/school/remove-student': schoolRemoveStudent,
   'POST /api/school/logo': async (req, env) => json(await saveLogo(env, (await current<SchoolRow>(req, env, 'school')).id, (await readBody<{ logo: string | null }>(req)).logo)),

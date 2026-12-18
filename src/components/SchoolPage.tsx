@@ -17,6 +17,7 @@ export default function SchoolPage() {
   const [teacherId, setTeacherId] = useState<string | null>(null) // looking at one teacher
   const [student, setStudent] = useState<Student | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
 
   const load = async () => {
     const res = await SchoolApi.me()
@@ -65,6 +66,14 @@ export default function SchoolPage() {
 
   const { school, teachers, classes, students, now } = data
   const given = teachers.reduce((n, t) => n + (t.seats ?? 0), 0)
+  // 🔑 a shared or forgotten password
+  const newPassword = async (s: Student) => {
+    if (!confirm(`Give ${s.username} a new password? The old one stops working, and ${s.username} is logged out on every device. Their stars and code stay.`)) return
+    const res = await SchoolApi.studentPassword(s.id)
+    if (!res.ok) return setError(res.error)
+    setNote(`New password for ${s.username}: ${res.data.password}  (give it only to ${s.username}; they can change it in ⚙️ My account)`)
+    void load()
+  }
   const removeStudent = async (s: Student) => {
     if (!confirm(`Take ${s.username} out of their class? Their account and stars stay. Outside a class they see every lesson again.`)) return
     const res = await SchoolApi.removeStudent(s.id)
@@ -73,6 +82,11 @@ export default function SchoolPage() {
   }
   const popups = (
     <>
+      {note && (
+        <Message kind="good" onClose={() => setNote(null)}>
+          {note}
+        </Message>
+      )}
       {error && (
         <Message kind="error" onClose={() => setError(null)}>
           {error}
@@ -116,7 +130,7 @@ export default function SchoolPage() {
             })}
           </div>
         </Card>
-        <StudentsTable key={teacher.id} students={theirStudents} classes={theirs} now={now} onOpen={setStudent} onRemove={(s) => void removeStudent(s)} />
+        <StudentsTable key={teacher.id} students={theirStudents} classes={theirs} now={now} onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
       </Shell>
     )
   }
@@ -190,7 +204,7 @@ export default function SchoolPage() {
 
       <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} onOpen={(t) => setTeacherId(t.id)} />
 
-      <StudentsTable students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onRemove={(s) => void removeStudent(s)} />
+      <StudentsTable students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
     </Shell>
   )
 }

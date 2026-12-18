@@ -45,6 +45,7 @@ export const Cloud = {
   login: (username: string, password: string) => call<Session>('POST', 'login', { username, password }),
   logout: () => call<{ ok: true }>('POST', 'logout', {}),
   me: () => call<Session>('GET', 'me'),
+  alive: () => call<{ ok: true }>('GET', 'alive'),
   // keepalive: still sent when the page is closing (only small bodies are allowed)
   save: (upload: Upload) => {
     const size = JSON.stringify(upload).length
@@ -129,6 +130,7 @@ export type Student = {
   done: number
   total: number
   done_this_week: number
+  switches_today: number // how often the login moved to another device today
   teacher?: string
 }
 export type HowRow = { id: string; sum: HowSum } // how the code of this mission was written, in short
@@ -192,6 +194,7 @@ export const TeacherApi = {
   student: (id: string) => call<StudentWork>('POST', 'teacher/student', { id }),
   studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'teacher/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
+  studentPassword: (id: string) => call<{ password: string }>('POST', 'teacher/student-password', { id }),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'teacher/password', { old, password }),
 }
 
@@ -204,6 +207,7 @@ export const SchoolApi = {
   student: (id: string) => call<StudentWork>('POST', 'school/student', { id }),
   studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'school/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'school/remove-student', { id }),
+  studentPassword: (id: string) => call<{ password: string }>('POST', 'school/student-password', { id }),
 }
 
 // approving and looking after teachers: the same actions for a school (its cookie) and the owner (admin key)

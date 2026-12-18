@@ -3,6 +3,9 @@
 // ======================================================================
 
 export const DAY = 24 * 60 * 60 * 1000
+// today's number, counted in India's time (for "logins on another device today")
+export const today = (now = Date.now()) => Math.floor((now + 5.5 * 3600_000) / 86_400_000)
+
 export const SESSION_DAYS = 60
 export const MAX_PROGRESS_BYTES = 900_000
 

@@ -37,6 +37,10 @@ _Saved on 11 December 2026. Pick up from here._
 - A teacher's demo keeps the one-click code and has no limits. Check with `npm run test:how`.
 - Sign-up: the class code has its own green box and says which class you will join. A class code typed in the teacher or school box is moved there (before: the account was made without a class, with no warning). The teacher's list refreshes when they come back to the page.
 
+### 📱 One device per student (LIVE 2026-12-18)
+- A new login ends the student's other logins (`sessions.ended`); the old device checks `/api/alive` every 30 s and shows why. Unsent work stays there and is sent at the next login on it.
+- Teachers/schools: ⚠️ "N devices today" (4 or more, `players.switches`), and 🔑 gives a student a new password (logs out every device). Teacher and school logins are not limited.
+
 ## 👆 Easier wires on phones (LIVE 17 December 2026)
 
 - **Too many taps on the empty board** (the 4th) take the unfinished wire away, and Volt says so. With a mouse nothing changes (Esc cancels).

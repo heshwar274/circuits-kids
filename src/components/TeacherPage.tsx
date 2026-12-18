@@ -142,6 +142,14 @@ export default function TeacherPage() {
     )
 
   const { teacher, classes, students, counts, now } = data
+  // 🔑 a shared or forgotten password
+  const newPassword = async (s: Student) => {
+    if (!confirm(`Give ${s.username} a new password? The old one stops working, and ${s.username} is logged out on every device. Their stars and code stay.`)) return
+    const res = await TeacherApi.studentPassword(s.id)
+    if (!res.ok) return setError(res.error)
+    setNote(`New password for ${s.username}: ${res.data.password}  (give it only to ${s.username}; they can change it in ⚙️ My account)`)
+    void load()
+  }
   const teachFirst = teacher.teachMode === 'teacher'
   return (
     <Shell
@@ -290,6 +298,7 @@ export default function TeacherPage() {
           setNote(`Saved: ${s.username} studies in ${grade}.`)
           void load()
         }}
+        onPassword={newPassword}
         onRemove={async (s) => {
           if (!confirm(`Take ${s.username} out of your class? Their account and stars stay. Outside a class they see every lesson again.`)) return
           const res = await TeacherApi.removeStudent(s.id)

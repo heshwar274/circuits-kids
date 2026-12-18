@@ -172,6 +172,9 @@ export function ChangePassword({ save }: { save: (old: string, pw: string) => Pr
 
 // ---------- students and their progress ----------
 
+// this many logins on another device in one day: maybe friends share one password
+const SHARED = 4
+
 export function StudentsTable({
   students,
   classes,
@@ -180,6 +183,7 @@ export function StudentsTable({
   onOpen,
   onGrade,
   onRemove,
+  onPassword,
 }: {
   students: Student[]
   classes: StaffClass[]
@@ -188,6 +192,7 @@ export function StudentsTable({
   onOpen?: (s: Student) => void // show what this student finished
   onGrade?: (s: Student, grade: string) => void // change the class this student studies in
   onRemove?: (s: Student) => void
+  onPassword?: (s: Student) => void // give this student a new password
 }) {
   const [cls, setCls] = useState('')
   const [search, setSearch] = useState('')
@@ -242,6 +247,11 @@ export function StudentsTable({
                         {s.avatar} {s.username}
                       </>
                     )}
+                    {s.switches_today >= SHARED && (
+                      <span title="This login moved to another device many times today. Is the password shared? Tap 🔑 for a new one." className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+                        ⚠️ {s.switches_today} devices today
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">{className(s.class_code)}</td>
                   {showTeacher && <td className="whitespace-nowrap px-2 py-2">{s.teacher}</td>}
@@ -278,7 +288,12 @@ export function StudentsTable({
                   </td>
                   <td className="px-2 py-2 font-bold">{s.done_this_week ? `⭐ ${s.done_this_week}` : '—'}</td>
                   <td className="whitespace-nowrap px-2 py-2">{when(s.last_seen_at, now)}</td>
-                  <td className="px-2 py-2">
+                  <td className="whitespace-nowrap px-2 py-2">
+                    {onPassword && (
+                      <button onClick={() => onPassword(s)} title="Give a new password (logs out every device)" className="rounded-full px-2 py-1 hover:bg-sky-50">
+                        🔑
+                      </button>
+                    )}
                     {onRemove && (
                       <button onClick={() => onRemove(s)} title="Take out of the class" className="rounded-full px-2 py-1 hover:bg-rose-50">
                         ✖️
