@@ -14,6 +14,17 @@ const VERSION = 'uno-1' // change it when the board files or libraries change: e
 const KEEP = 60 * DAY
 const MAX_CODE = 60_000
 
+const PER_DAY = 2000 // new programs a day for everyone together, so the bill stays small
+
+// can this server prepare code for a real Arduino?
+export const canBuild = (env: Env) => !env.UPLOADS_OFF && !!(env.COMPILER_URL || env.COMPILER)
+
+function askCompiler(env: Env, code: string): Promise<Response> {
+  const ask = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }), signal: AbortSignal.timeout(90_000) }
+  if (env.COMPILER_URL) return fetch(`${env.COMPILER_URL}/compile`, ask)
+  return env.COMPILER!.get(env.COMPILER!.idFromName('uno')).fetch('http://compiler/compile', ask)
+}
+
 // a student or a teacher who is logged in
 async function whoAsks(req: Request, env: Env): Promise<string> {
   for (const [cookie, table, col] of [
@@ -42,17 +53,13 @@ export async function buildForUno(req: Request, env: Env): Promise<Response> {
   const kept = await env.DB.prepare('SELECT result FROM builds WHERE key = ?').bind(key).first<{ result: string }>()
   if (kept) return json(JSON.parse(kept.result))
 
-  if (!env.COMPILER_URL) throw new Problem('Sending code to a real Arduino is not switched on yet.', 503, 'no-compiler')
+  if (!canBuild(env)) throw new Problem('Sending code to a real Arduino is not switched on yet.', 503, 'no-compiler')
   if (!(await allowTry(env.DB, `build:${who}`, 60, 10 * 60 * 1000))) throw new Problem('That is a lot of uploads! Wait a few minutes, then try again.', 429)
+  if (!(await allowTry(env.DB, 'build:everyone', PER_DAY, DAY))) throw new Problem('Very many programs were uploaded today. Please try again tomorrow.', 429)
 
   let built: Built
   try {
-    const res = await fetch(`${env.COMPILER_URL}/compile`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(env.COMPILER_KEY ? { 'X-Compiler-Key': env.COMPILER_KEY } : {}) },
-      body: JSON.stringify({ code: src }),
-      signal: AbortSignal.timeout(90_000),
-    })
+    const res = await askCompiler(env, src)
     built = await res.json<Built>()
     if (typeof built?.ok !== 'boolean') throw new Error(`compiler answered ${res.status}`)
   } catch (e) {

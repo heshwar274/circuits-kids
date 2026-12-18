@@ -186,7 +186,9 @@ Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSW
 - Test without a board: `npm run test:real` (pretend Uno + all mission codes).
 - Every ⬆ Upload first shows the do’s and don’ts (OK sends); ⏹ Stop stops at once and shows a message (`RealBoardPopups.tsx`).
 - ⏹ Stop Arduino sends an empty program (`src/real/empty.ts`); ▶ Start Arduino sends the last upload again.
-- Upload tested on the real Uno 2026-12-17 (works). Still to do: user checks Stop/Start + sensors → then Cloudflare Workers Paid ($5/month) + put `compiler/` in a container → push.
+- Upload tested on the real Uno 2026-12-17 (works).
+- **Container for the website: LIVE 2026-12-18 (Workers Paid on).** `compiler/Dockerfile` + `worker/compiler.ts` (starts it, stops it after 5 quiet minutes) + `containers` in `wrangler.jsonc`. Check: `/api/health` → `uno: true`.
+- Emergency stop: in the Cloudflare dashboard add the variable `UPLOADS_OFF` = `yes`. Limit: 2000 new programs a day for everyone together (`PER_DAY` in `worker/build.ts`).
 - Later: ESP32, Android, real versions of the Kids* helpers.
 
 

@@ -2,7 +2,7 @@
 // 🔨 The compiler: turns Arduino code into the numbers a real Uno understands (an Intel HEX file),
 // with the same tools as the Arduino IDE (arduino-cli).
 //   POST /compile { code }  →  { ok: true, hex, flash, ram }  or  { ok: false, line, msg }
-// Only our own server may ask (COMPILER_KEY), and it has checked the code before.
+// Only our own server can reach it: in a container without internet (worker/compiler.ts), or on this computer.
 // On this computer: npm run dev starts it.
 // ======================================================================
 import { spawn } from 'node:child_process'
@@ -14,7 +14,6 @@ import { CLI, cliArgs, cliEnv } from './tool.mjs'
 
 const PORT = Number(process.env.PORT ?? 8790)
 const HOST = process.env.HOST ?? '127.0.0.1'
-const KEY = process.env.COMPILER_KEY ?? ''
 const MAX_CODE = 60_000
 const AT_ONCE = Number(process.env.AT_ONCE ?? 2)
 const MAX_WAITING = 40
@@ -96,7 +95,6 @@ const server = createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true })
     if (req.method !== 'POST' || req.url !== '/compile') return send(404, { ok: false })
-    if (KEY && req.headers['x-compiler-key'] !== KEY) return send(403, { ok: false })
     let body = ''
     for await (const part of req) if ((body += part).length > MAX_CODE * 2) return send(413, { ok: false, line: 0, msg: 'This code is too long.' })
     const { code } = JSON.parse(body)
