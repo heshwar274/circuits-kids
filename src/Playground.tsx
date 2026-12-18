@@ -16,6 +16,12 @@ import CodePanel from './components/CodePanel'
 import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
+import type { HelpStep } from './components/CodeHelp'
+import { VoltAsks } from './components/VoltAsks'
+import { blockQuestion, codeQuestion, lineQuestion } from './codeQuestion'
+import type { Question } from './codeQuestion'
+import { noteAnswer, noteHint, writeAs } from './howWritten'
+import { useAuth } from './auth'
 import { NewSensorPart } from './components/NewSensors'
 import { Shade3dDefs } from './components/shade3d'
 import { useBoardView } from './useBoardView'
@@ -29,7 +35,7 @@ import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor, lampLight } from './sensors'
 import type { NewSensor } from './sensors'
 import { SOLUTIONS } from './solutions'
-import { missingBlocks } from './codeHelp'
+import { describeProgram, missingBlocks } from './codeHelp'
 import { MISSION_WORLDS, REAL_LIFE_WORLDS, WORLD_INFO, worldForParts, worldTip } from './worlds'
 import type { WorldAction, WorldKind, WorldLive } from './worlds'
 import { useRuntime, carDistance } from './runtime'
@@ -108,7 +114,7 @@ const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; c
   { type: 'transistor', name: 'Transistor', emoji: '', color: 'bg-purple-300 hover:bg-purple-200', cat: 'control' },
   { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200', cat: 'boards' },
   { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300', cat: 'boards' },
-  { type: 'breadboard', name: 'Breadboard', emoji: '🔳', color: 'bg-stone-300 hover:bg-stone-200', cat: 'boards' },
+  { type: 'breadboard', name: 'Breadboard', emoji: '🔳', color: 'bg-stone-300 hover:bg-stone-200', cat: 'basics' },
   { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100', cat: 'sensors' },
   { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100', cat: 'sensors' },
   { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100', cat: 'sensors' },
@@ -1036,6 +1042,27 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- 💡 code help ----------
   const solution = current && boardType ? SOLUTIONS[current.id] : undefined
   const [helpOpen, setHelpOpen] = useState(false)
+  const helpFor = `${current?.id}:${!!demo}`
+  const [helpStep, setHelpStep] = useState<HelpStep & { for: string; asked: boolean }>({ for: '', level: 1, at: 0, work: '', asked: false })
+  const [question, setQuestion] = useState<Question | null>(null) // 🤔 Volt asks after a big help
+  const myWork = lang === 'code' ? code : JSON.stringify(program)
+  const inClass = useAuth((s) => !!s.account?.class)
+  const openHelp = () => {
+    if (helpStep.for !== helpFor) setHelpStep({ for: helpFor, level: 1, at: Date.now(), work: myWork, asked: false })
+    setHelpOpen(true)
+  }
+  const nextHint = () => {
+    noteHint(helpStep.level + 1)
+    setHelpStep({ ...helpStep, level: helpStep.level + 1, at: Date.now(), work: myWork })
+  }
+  // the student has read the whole answer: one easy question about it, once
+  const closeHelp = () => {
+    setHelpOpen(false)
+    if (demo || !solution || helpStep.level < 3 || helpStep.asked) return
+    setHelpStep({ ...helpStep, asked: true })
+    const typedAnswer = programToCode(solution, boardType ?? 'arduino', phoneLink)
+    setQuestion(lang === 'code' ? codeQuestion(typedAnswer) : blockQuestion(describeProgram(solution)))
+  }
   // what the code must do: the hint of the mission's coding step
   const codeStep = current?.steps.find((s) => /code/i.test(s.label) || /🧩 Code|Code:/.test(s.hint))
   const codeGoal = codeStep?.hint ?? current?.steps.find((s) => !s.check(status))?.hint ?? ''
@@ -2973,7 +3000,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             )}
             {solution && !missionDone && (
               <button
-                onClick={() => setHelpOpen(true)}
+                onClick={openHelp}
                 className="pointer-events-auto mt-2 block rounded-full bg-amber-300 px-3 py-1 text-sm font-extrabold text-amber-900 shadow hover:bg-amber-200"
               >
                 💡 Code help
@@ -2999,7 +3026,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             </button>
           </div>
         )}
-        {helpOpen && solution && boardType && (
+        {helpOpen && helpStep.for === helpFor && solution && boardType && (
           <CodeHelp
             goal={codeGoal}
             solution={solution}
@@ -3011,7 +3038,19 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               applyAnswer()
               setCodeOpen(true)
             }}
-            onClose={() => setHelpOpen(false)}
+            step={helpStep}
+            work={myWork}
+            onNext={nextHint}
+            teacher={!!demo}
+            seen={inClass}
+            onClose={closeHelp}
+          />
+        )}
+        {question && (
+          <VoltAsks
+            q={question}
+            onTry={(right) => noteAnswer(right, question.about)}
+            onDone={() => setQuestion(null)}
           />
         )}
 
@@ -3116,11 +3155,16 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               view={runtime.view}
               running={running}
               onRun={(go) => {
+                if (go && helpOpen) closeHelp()
                 setRunning(go)
                 // phones: ▶ from the code shows the board, so you see what your code does
                 if (go && compact && !runtime.stepping) setCodeOpen(false)
               }}
               trace={traceNow}
+              free={!!demo}
+              onTyped={(line) => {
+                if (!demo) setQuestion(lineQuestion(line, `${code}\n${traceNow?.lines.join('\n') ?? ''}`))
+              }}
               serial={runtime.out.serial}
               onSend={runtime.sendSerial}
               stepping={runtime.stepping}
@@ -3136,7 +3180,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             <CodePanel
               board={boardType ?? null}
               program={program}
-              onChange={setProgram}
+              onChange={(p) => writeAs('k', () => setProgram(p))}
               serial={runtime.out.serial}
               running={running}
               phoneLink={phoneLink}
@@ -3242,7 +3286,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             🗑️{!compact && ' Clear'}
           </button>
           <button
-            onClick={() => setRunning(!running)}
+            onClick={() => {
+              if (!running && helpOpen) closeHelp()
+              setRunning(!running)
+            }}
             className={`rounded-full font-extrabold text-white shadow-lg transition active:scale-95 ${compact ? 'px-5 py-2.5 text-base' : 'px-7 py-3 text-lg'} ${
               running ? 'bg-rose-500 hover:bg-rose-400' : 'bg-green-500 hover:bg-green-400'
             }`}

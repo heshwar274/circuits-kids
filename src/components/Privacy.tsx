@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 // TODO(owner): put the email address parents can write to here, e.g. 'hello@yourdomain.com'
 export const CONTACT_EMAIL = ''
 
-const UPDATED = '16 December 2026'
+const UPDATED = '18 December 2026'
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -43,7 +43,7 @@ export default function Privacy() {
             <li>if you choose to: country, experience, email language, school name, trainer's name</li>
             <li>a <b>password</b>, stored only in scrambled form (we can never read it)</li>
           </ul>
-          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries and the code they typed.</p>
+          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries, their circuits and the code they typed. For missions we also save how the code was written (typed, typed by Volt, or pasted) and how long it took, so a teacher can see where a child needs help.</p>
           <p>We do <b>not</b> use advertising, we do not sell or share the details with anyone, and there is no chat between children.</p>
         </Part>
 
@@ -67,7 +67,7 @@ export default function Privacy() {
         <Part title="Schools and teachers">
           <p>
             A child can type a <b>class code</b> from their teacher (at sign-up, or later in ⚙️ My account). Then that teacher, and the school's Circuit Kids
-            account, can see the child's player name, picture, age group, class and progress. They <b>never</b> see the grown-up's email or the password.
+            account, can see the child's player name, picture, age group, class, progress and how the code of each mission was written. They <b>never</b> see the grown-up's email or the password.
           </p>
           <p>Teachers get their accounts only after their school approves them; school accounts are made only by the Circuit Kids team. The teacher also chooses which lessons the class sees. To leave a class, ask the teacher or the school: they can take a child out at any time.</p>
         </Part>

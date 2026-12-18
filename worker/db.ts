@@ -41,6 +41,16 @@ const SCHEMA = [
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     expires_at INTEGER NOT NULL
   )`,
+  // how the code of a mission was written: every edit (data) and the short story of it (summary), see src/howText.ts
+  `CREATE TABLE IF NOT EXISTS how_written (
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    step_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (player_id, step_id)
+  )`,
   // wrong passwords and sign-ups, counted per name / per address, to slow down guessing
   `CREATE TABLE IF NOT EXISTS attempts (
     key TEXT PRIMARY KEY,

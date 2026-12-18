@@ -58,6 +58,9 @@ const Rule = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
   </li>
 )
 
+// "ABC-123", "abc 123" or "ab12cd" (a plain name like "Sharma" is not a code)
+const looksLikeCode = (v: string) => /^[a-z0-9]{3}[- ][a-z0-9]{3}$/i.test(v.trim()) || (/^[a-z0-9]{6}$/i.test(v.trim()) && /\d/.test(v))
+
 export default function Welcome() {
   const [players] = useState(() => KnownPlayers.list())
   const [tab, setTab] = useState<Tab>(players.length ? 'login' : 'register')
@@ -94,6 +97,18 @@ export default function Welcome() {
     const res = await Cloud.findClass(typed)
     if (res.ok) setClassInfo(res.data.class)
     else setClassIssue(res.error)
+  }
+
+  // a class code typed in the teacher's or the school's box: move it to the right box (or the teacher would never see this student)
+  const moveCode = async () => {
+    if (classCode) return
+    if (looksLikeCode(trainer)) {
+      setTrainer('')
+      await typeClassCode(trainer)
+    } else if (looksLikeCode(school)) {
+      setSchool('')
+      await typeClassCode(school)
+    }
   }
 
   const switchTab = (t: Tab) => {
@@ -153,6 +168,11 @@ export default function Welcome() {
     if (pwIssue) return setError(pwIssue)
     if (!same) return setError('The two passwords are not the same. Type them again carefully.')
     if (consentIssue) return setError(consentIssue)
+    const misplaced = classCode ? '' : [trainer, school].find(looksLikeCode)
+    if (misplaced) {
+      await moveCode()
+      return setError('That was a class code, so we moved it to the class code box. Check it, then press the button again.')
+    }
     setBusy(true)
     const err = await register(username, avatar, password, { email, age, consent, grade, experience, language, country, school, trainer, classCode: classInfo ? classInfo.code : classCode })
     setBusy(false)
@@ -358,25 +378,32 @@ export default function Welcome() {
                 <PasswordInput value={repeat} onChange={setRepeat} placeholder="the same password" autoComplete="new-password" />
               </Field>
 
+              <div className="space-y-2 rounded-2xl border-4 border-emerald-300 bg-emerald-50 p-3">
+                <Field label="🏫 Class code from your teacher">
+                  <input
+                    value={classCode}
+                    onChange={(e) => void typeClassCode(e.target.value)}
+                    placeholder="e.g. ABC-123"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className={`${inputClass} font-mono tracking-wider`}
+                  />
+                </Field>
+                {classInfo ? (
+                  <p className="text-sm font-bold text-emerald-900">
+                    ✓ You will join {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email), and chooses your lessons.
+                  </p>
+                ) : classIssue ? (
+                  <p className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{classIssue}</p>
+                ) : (
+                  <p className="text-sm font-bold text-slate-700">{classCode ? 'A class code has 6 letters or numbers.' : 'No code? Leave it empty: you play on your own, and no teacher sees you.'}</p>
+                )}
+              </div>
+
               <div className="space-y-3 rounded-2xl border-4 border-dashed border-sky-200 p-3">
                 <p className="text-sm font-extrabold text-slate-600">
                   More about you <span className="font-bold text-slate-400">(you can skip these)</span>
                 </p>
-                <Field label="Class code from your teacher">
-                  <input
-                    value={classCode}
-                    onChange={(e) => void typeClassCode(e.target.value)}
-                    placeholder="e.g. ABC-123 (only if your teacher gave one)"
-                    autoCapitalize="characters"
-                    className={`${inputClass} font-mono tracking-wider`}
-                  />
-                </Field>
-                {classInfo && (
-                  <p className="rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    🏫 {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email), and chooses your lessons.
-                  </p>
-                )}
-                {classIssue && <p className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{classIssue}</p>}
                 <div>
                   <p className="mb-2 text-sm font-extrabold text-slate-600">Pick your picture <span className="font-bold text-slate-400">(or keep 🦊)</span></p>
                   <div className="grid grid-cols-8 gap-1.5">
@@ -430,10 +457,10 @@ export default function Welcome() {
                 {!classInfo && (
                 <>
                 <Field label="School name">
-                  <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
+                  <input value={school} onChange={(e) => setSchool(e.target.value)} onBlur={() => void moveCode()} placeholder="optional" maxLength={60} className={inputClass} />
                 </Field>
                 <Field label="Trainer or teacher's name">
-                  <input value={trainer} onChange={(e) => setTrainer(e.target.value)} placeholder="optional" maxLength={60} className={inputClass} />
+                  <input value={trainer} onChange={(e) => setTrainer(e.target.value)} onBlur={() => void moveCode()} placeholder="optional" maxLength={60} className={inputClass} />
                 </Field>
                 </>
                 )}

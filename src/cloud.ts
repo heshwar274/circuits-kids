@@ -3,6 +3,7 @@
 // { ok: true, data } or { ok: false, error, code } with a message kind enough to show a child.
 // ======================================================================
 
+import type { How, HowSum } from './howText'
 import type { Player, Progress, SignUpDetails } from './rules'
 
 export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[] } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
@@ -49,6 +50,9 @@ export const Cloud = {
     const size = JSON.stringify(upload).length
     return call<{ progress: Progress }>('PUT', 'progress', upload, size < 60_000)
   },
+  // ✍️ how the code of one mission was written (howText.ts)
+  how: (step: string) => call<{ how: How | null }>('GET', `how?step=${encodeURIComponent(step)}`),
+  saveHow: (step: string, how: How) => call<{ ok: true }>('PUT', 'how', { step, how }, true),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'account/password', { old, password }),
   setEmail: (change: Partial<Account>) => call<{ account: Account }>('POST', 'account/email', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),
@@ -127,6 +131,8 @@ export type Student = {
   done_this_week: number
   teacher?: string
 }
+export type HowRow = { id: string; sum: HowSum } // how the code of this mission was written, in short
+export type StudentWork = { steps: FinishedStep[]; how: HowRow[] }
 export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
 export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[] } // taught: teaching sessions given, and when
 export type StepCount = { code: string; id: string; n: number } // n students of this class finished this step
@@ -183,7 +189,8 @@ export const TeacherApi = {
   setGrade: (id: string, grade: string) => call<{ ok: true }>('POST', 'teacher/student-grade', { id, grade }),
   // open a session's lessons and missions for a class (taught = it was taught just now)
   session: (code: string, session: string, steps: string[], taught: boolean) => call<{ ok: true }>('POST', 'teacher/session', { code, session, steps, taught }),
-  student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'teacher/student', { id }),
+  student: (id: string) => call<StudentWork>('POST', 'teacher/student', { id }),
+  studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'teacher/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'teacher/password', { old, password }),
 }
@@ -194,7 +201,8 @@ export const SchoolApi = {
   me: () => call<SchoolHome>('GET', 'school/me'),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'school/password', { old, password }),
   setLogo: (logo: string | null) => call<{ logo: string | null }>('POST', 'school/logo', { logo }),
-  student: (id: string) => call<{ steps: FinishedStep[] }>('POST', 'school/student', { id }),
+  student: (id: string) => call<StudentWork>('POST', 'school/student', { id }),
+  studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'school/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'school/remove-student', { id }),
 }
 

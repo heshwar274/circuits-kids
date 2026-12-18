@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { Answer, FinishedStep, StaffClass, Student } from '../cloud'
+import type { Answer, StaffClass, Student, StudentWork } from '../cloud'
+import { LEVELS, howLevel } from '../howText'
+import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
 import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { when } from '../staffText'
+import { CodeReplay, HowBadge } from './CodeReplay'
 import { Message, Popup } from './staff'
 
 // ======================================================================
@@ -15,15 +18,19 @@ export function StudentProgress({
   cls,
   now,
   load,
+  loadCode,
   onClose,
 }: {
   student: Student
   cls: StaffClass | undefined
   now: number
-  load: (id: string) => Promise<Answer<{ steps: FinishedStep[] }>>
+  load: (id: string) => Promise<Answer<StudentWork>>
+  loadCode: (id: string, step: string) => Promise<Answer<{ how: How }>>
   onClose: () => void
 }) {
   const [done, setDone] = useState<Map<string, number> | null>(null)
+  const [how, setHow] = useState<Map<string, HowSum>>(new Map()) // how the code of each mission was written
+  const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const open = studentSteps(cls?.visible, student.grade)
 
@@ -31,28 +38,44 @@ export function StudentProgress({
     let alive = true
     void load(student.id).then((res) => {
       if (!alive) return
-      if (res.ok) setDone(new Map(res.data.steps.map((s) => [s.id, s.at])))
-      else setError(res.error)
+      if (res.ok) {
+        setDone(new Map(res.data.steps.map((s) => [s.id, s.at])))
+        setHow(new Map(res.data.how.map((h) => [h.id, h.sum])))
+      }      else setError(res.error)
     })
     return () => {
       alive = false
     }
   }, [load, student.id])
 
+  const levels = [...how.values()].filter((h) => h.done).map(howLevel)
   return (
     <Popup title={`${student.avatar} ${student.username}`} onClose={onClose}>
+      {replay && <CodeReplay key={replay.id} title={replay.title} load={() => loadCode(student.id, replay.id)} onBack={() => setReplay(null)} />}
+      <div className={replay ? 'hidden' : ''}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
         {cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not open for this student
       </p>
       {error && <Message kind="error">{error}</Message>}
       {!done && !error && <p className="font-semibold text-slate-500">Loading…</p>}
+      {done && levels.length > 0 && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
+          ✍️ Code written:
+          {(Object.keys(LEVELS) as HowLevel[]).filter((l) => levels.includes(l)).map((l) => (
+            <span key={l} className={`rounded-full px-3 py-1 font-extrabold ${LEVELS[l].look}`}>
+              {LEVELS[l].icon} {LEVELS[l].label}: {levels.filter((x) => x === l).length}
+            </span>
+          ))}
+          <span className="font-semibold text-slate-500">Tap ▶ beside a mission to see how it was written.</span>
+        </p>
+      )}
       {done && (
         <div className="space-y-2">
           {CHAPTERS.map((ch, ci) => {
             const items = chapterItems(ci)
             const count = items.filter((p) => done.has(p.id)).length
             return (
-              <details key={ch.from} open={count > 0 && count < items.length} className="rounded-xl p-3 ring-1 ring-slate-200">
+              <details key={ch.from} open={(count > 0 && count < items.length) || items.some((p) => how.has(p.id))} className="rounded-xl p-3 ring-1 ring-slate-200">
                 <summary className="cursor-pointer font-extrabold text-slate-800">
                   {ch.emoji} {ch.title}{' '}
                   <span className="text-sm text-amber-700">
@@ -63,10 +86,17 @@ export function StudentProgress({
                   {items.map((p) => {
                     const at = done.get(p.id)
                     const got = at !== undefined
+                    const sum = how.get(p.id)
                     return (
-                      <li key={p.id} className={`flex gap-2 py-0.5 text-sm font-semibold ${got ? 'text-slate-800' : 'text-slate-400'}`}>
+                      <li key={p.id} className={`flex flex-wrap items-center gap-x-2 py-0.5 text-sm font-semibold ${got ? 'text-slate-800' : 'text-slate-400'}`}>
                         <span>{got ? '⭐' : isOpen(open, p.id) ? '⬜' : '🔒'}</span>
                         <span className="mr-auto">{p.title}</span>
+                        {sum && (
+                          <button onClick={() => setReplay({ id: p.id, title: p.title })} title="See how the code was written" className="flex items-center gap-1 rounded-full pr-2 hover:bg-sky-100">
+                            {sum.done ? <HowBadge sum={sum} /> : <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-extrabold text-sky-900">✍️ Working on it</span>}
+                            <span className="text-xs font-extrabold text-sky-700">▶ See</span>
+                          </button>
+                        )}
                         {at ? <span className="whitespace-nowrap text-xs text-slate-500">{when(at, now)}</span> : null}
                       </li>
                     )
@@ -77,6 +107,7 @@ export function StudentProgress({
           })}
         </div>
       )}
+      </div>
     </Popup>
   )
 }

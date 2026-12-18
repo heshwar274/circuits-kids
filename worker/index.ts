@@ -13,6 +13,7 @@ import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, cookieToken, friendlyPa
 import { buildForUno, canBuild } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
+import { cleanHow, sumHow } from '../src/howText'
 import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFromCode, classFull, findClass, hasRoom, serveLogo } from './teachers'
 import type { ClassInfo } from './teachers'
 
@@ -238,6 +239,36 @@ async function putProgress(req: Request, env: Env): Promise<Response> {
   return json({ progress: merged })
 }
 
+// ✍️ how the code of one mission was written (kept apart from the stars, so those stay small to save)
+const MAX_HOW_ROWS = 500 // missions per student
+const stepId = (v: unknown) => {
+  const id = String(v ?? '')
+  if (!/^[\w-]{1,80}$/.test(id)) throw new Problem('No such mission.')
+  return id
+}
+async function getHow(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const row = await env.DB.prepare('SELECT data FROM how_written WHERE player_id = ? AND step_id = ?').bind(p.id, stepId(new URL(req.url).searchParams.get('step'))).first<{ data: string }>()
+  return json({ how: row ? JSON.parse(row.data) : null })
+}
+async function putHow(req: Request, env: Env): Promise<Response> {
+  const p = await currentPlayer(req, env)
+  const b = await readBody<{ step: string; how: unknown }>(req)
+  const how = cleanHow(b.how)
+  if (!how) throw new Problem('That could not be saved.')
+  // the record of a finished mission stays: only another finished one may take its place
+  await env.DB.prepare(
+    `INSERT INTO how_written (player_id, step_id, data, summary, done, at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM how_written WHERE player_id = ?1) < ?7
+       OR EXISTS (SELECT 1 FROM how_written WHERE player_id = ?1 AND step_id = ?2)
+     ON CONFLICT(player_id, step_id) DO UPDATE SET data = excluded.data, summary = excluded.summary, done = excluded.done, at = excluded.at
+     WHERE excluded.done >= how_written.done`,
+  )
+    .bind(p.id, stepId(b.step), JSON.stringify(how), JSON.stringify(sumHow(how)), how.done ? 1 : 0, Date.now(), MAX_HOW_ROWS)
+    .run()
+  return json({ ok: true })
+}
+
 async function changePassword(req: Request, env: Env): Promise<Response> {
   const p = await currentPlayer(req, env)
   const b = await readBody<{ old: string; password: string }>(req)
@@ -303,7 +334,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
 
 async function removePlayer(env: Env, id: string) {
   await env.DB.batch(
-    ['sessions', 'progress', 'finished', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+    ['sessions', 'progress', 'finished', 'how_written', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
   )
 }
 
@@ -430,6 +461,8 @@ const ROUTES: Record<string, Route> = {
   'POST /api/logout': logout,
   'GET /api/me': me,
   'PUT /api/progress': putProgress,
+  'GET /api/how': getHow,
+  'PUT /api/how': putHow,
   'POST /api/account/password': changePassword,
   'POST /api/account/email': setEmail,
   'POST /api/account/delete': deleteAccount,

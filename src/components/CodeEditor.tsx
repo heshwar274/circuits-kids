@@ -10,7 +10,11 @@ import type { Word } from '../arduino/words'
 import type { CodeView } from '../runtime'
 import { useCircuit } from '../store'
 import { explainLine } from '../arduino/explain'
+import { TYPE_FOR_ME } from '../howText'
+import type { Who } from '../howText'
+import { linesByVolt, noteCopy, noteTyped, whoPasted, writeAs } from '../howWritten'
 import { ghostStart, matchTrace, nextTarget, wrongTip } from '../arduino/trace'
+import { ding } from '../ding'
 import LibraryManager from './LibraryManager'
 import PanelHeader from './PanelHeader'
 import { RealUpload, SerialTab } from './RealBoard'
@@ -65,6 +69,8 @@ type Props = {
   onSwitch?: () => void // back to blocks (Free Build and block missions only)
   onClose: () => void
   trace?: Trace | null // 👻 the mission step's lines to type over
+  free?: boolean // a teacher's demo: Volt types as many lines as they like
+  onTyped?: (line: string) => void // Volt typed this line
 }
 
 // 👻 trace typing: the lines of this step, the lines of the steps before it, and how much ghost to show
@@ -89,13 +95,14 @@ const SYMBOLS = [
   ['⏎', 'new line (Enter)'],
 ] as const
 
-export default function CodeEditor({ board, code, onChange, view, running, onRun, serial, onSend, stepping, onStepping, onStep, onSwitch, onClose, trace = null }: Props) {
+export default function CodeEditor({ board, code, onChange, view, running, onRun, serial, onSend, stepping, onStepping, onStep, onSwitch, onClose, trace = null, free = false, onTyped }: Props) {
   const [tab, setTab] = useState<Tab>('code')
   const [libWanted, setLibWanted] = useState<string | null>(null) // a library the code asked for
   const area = useRef<HTMLTextAreaElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null) // the code area (to know its size)
   const ruler = useRef<HTMLSpanElement>(null) // measures how wide one letter is
+  const pasted = useRef('') // the text of the last paste
   const caret = useRef<number | null>(null) // where to put the cursor after our own edits
   const [cursor, setCursor] = useState(0)
   const [focused, setFocused] = useState(false)
@@ -111,6 +118,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const [words, setWords] = useState(() => localStorage.getItem('code-words') !== 'off') // 🗣️ plain words beside each line
   const [sparkle, setSparkle] = useState<{ line: number; key: number } | null>(null) // ✨ a line was typed right
   const [slips, setSlips] = useState<{ line: string; n: number }>({ line: '', n: 0 }) // wrong letters on the ghost line
+  const [letters, setLetters] = useState('') // the ghost line whose letters all show (Volt has typed enough)
   const [stuckOn, setStuckOn] = useState('') // the ghost line the kid has been on for a long time
 
   const LH = Math.round(fontSize * 1.55) // line height (px)
@@ -161,7 +169,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const progress = (src: string) => (trace ? (nextTarget(src, trace.lines, trace.before)?.index ?? trace.lines.length) : 0)
 
   // every change goes through here: a line typed right gets a ✨ and a ding, a wrong letter is counted
-  const commit = (next: string, at: number, moveCaret: boolean) => {
+  const commit = (next: string, at: number, moveCaret: boolean, who: Who = 'k') => {
     if (running) return // 🔒 the code is locked while the board runs it
     if (moveCaret) caret.current = at
     setCursor(at)
@@ -178,9 +186,9 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
         if (m.wrong) setSlips((x) => (x.line === target.line ? { line: x.line, n: x.n + 1 } : { line: target.line, n: 1 }))
       }
     }
-    onChange(next)
+    writeAs(who, () => onChange(next))
   }
-  const edit = (next: string, at: number) => commit(next, at, true)
+  const edit = (next: string, at: number, who: Who = 'k') => commit(next, at, true, who)
   const moveTo = (at: number) => {
     const t = area.current
     if (t) t.selectionStart = t.selectionEnd = at
@@ -198,7 +206,7 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
   const tm = target ? matchTrace(lineText, target.line) : null
   // the ghost shows on the cursor's line when it is empty or already starts like the target
   const onGhostLine = !!target && !!tm && focused && (!lineText.trim() || tm.matched > 0 || lineText.trim().length <= 2)
-  const ghostEnd = target && trace?.mode === 'start' ? ghostStart(target.line) : target?.line.length ?? 0
+  const ghostEnd = target && trace?.mode === 'start' && letters !== target.line ? ghostStart(target.line) : target?.line.length ?? 0
   let ghost = onGhostLine && tm && !tm.wrong && !tm.done ? target!.line.slice(tm.matched, Math.max(tm.matched, ghostEnd)) : ''
   if (lineText.endsWith(' ')) ghost = ghost.replace(/^\s+/, '')
   const slipTip = onGhostLine && tm?.wrong ? wrongTip(tm.wrong) : null
@@ -316,8 +324,15 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
     }
   }
 
+  // ✨ Volt types only 2 lines in a mission; after that he shows the letters and the student types
+  const voltLeft = free ? Infinity : TYPE_FOR_ME - linesByVolt()
   const typeForMe = () => {
     if (!target) return
+    if (voltLeft <= 0) {
+      setLetters(target.line)
+      area.current?.focus()
+      return
+    }
     const t = area.current
     const s = t ? t.selectionStart : cursor
     const ls = code.lastIndexOf('\n', s - 1) + 1
@@ -337,8 +352,10 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
       at = le + ins.length
     }
     if (text.endsWith('{')) [src, at] = newLine(src, at, at)
-    edit(src, at)
+    noteTyped(text)
+    edit(src, at, 'v')
     t?.focus()
+    onTyped?.(text)
   }
 
   const checkNow = () => {
@@ -569,16 +586,16 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
                   {label}
                 </button>
               ))}
-              {target && stuck && (
+              {target && stuck && (voltLeft > 0 || (trace?.mode === 'start' && letters !== target.line)) && (
                 <button
                   onMouseDown={(e) => {
                     e.preventDefault()
                     typeForMe()
                   }}
-                  title="Volt types this line for you"
+                  title={voltLeft > 0 ? 'Volt types this line for you' : 'Volt shows which letters come next'}
                   className="ml-auto animate-pulse rounded-full bg-violet-500 px-3 py-1 text-xs font-extrabold text-white shadow hover:bg-violet-400"
                 >
-                  ✨ Type it for me
+                  {voltLeft > 0 ? `✨ Type it for me${free ? '' : ` (${voltLeft} left)`}` : '👻 Show me the letters'}
                 </button>
               )}
             </div>
@@ -674,7 +691,19 @@ export default function CodeEditor({ board, code, onChange, view, running, onRun
                 setPick(0)
                 setFocused(true)
                 setTyped(true)
-                commit(e.target.value, e.target.selectionStart, false)
+                const how = (e.nativeEvent as InputEvent).inputType
+                // (a phone keyboard can also drop in a long copied text: that is a paste too)
+                const long = e.target.value.length - code.length > 25
+                commit(e.target.value, e.target.selectionStart, false, how === 'insertFromPaste' ? whoPasted(pasted.current) : long ? 'p' : 'k')
+              }}
+              onPaste={(e) => {
+                pasted.current = e.clipboardData.getData('text')
+              }}
+              onCopy={(e) => noteCopy(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+              onCut={(e) => noteCopy(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+              onDrop={(e) => e.preventDefault()}
+              onDragStart={(e) => {
+                e.preventDefault()
               }}
               onKeyDown={onKey}
               onFocus={() => setFocused(true)}
@@ -824,28 +853,4 @@ function fixFor(err: CodeError, code: string): string | null {
   if (m.startsWith('Write Serial with a capital S')) return line.replace(/\bserial\./i, 'Serial.')
   if (m.startsWith('Careful: there is a ; right after if')) return line.replace(/\)\s*;/, ')')
   return null
-}
-
-// ✨ a soft two-note ding when a line is typed right (quiet, and silent when the sound is muted)
-function ding() {
-  if (localStorage.getItem('sound-muted') === 'yes') return
-  try {
-    const ctx = new AudioContext()
-    ;[880, 1320].forEach((freq, i) => {
-      const at = ctx.currentTime + i * 0.09
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      o.type = 'sine'
-      o.frequency.value = freq
-      g.gain.setValueAtTime(0, at)
-      g.gain.linearRampToValueAtTime(0.05, at + 0.01)
-      g.gain.exponentialRampToValueAtTime(0.001, at + 0.35)
-      o.connect(g).connect(ctx.destination)
-      o.start(at)
-      o.stop(at + 0.4)
-    })
-    setTimeout(() => void ctx.close(), 800)
-  } catch {
-    // no sound: the ✨ still shows
-  }
 }

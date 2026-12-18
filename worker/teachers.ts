@@ -96,8 +96,12 @@ export async function classFromCode(req: Request, env: Env, typed: string): Prom
   const HOUR = 60 * 60 * 1000
   if (await triesUsedUp(env.DB, key, 60, HOUR)) throw new Problem('Too many wrong class codes. Please wait an hour.', 429)
   const cls = await findClass(env, tidyCode(typed))
-  if (!cls) await allowTry(env.DB, key, 60, HOUR)
-  return cls
+  if (cls) return cls
+  await allowTry(env.DB, key, 60, HOUR)
+  if (await env.DB.prepare('SELECT 1 FROM schools WHERE join_code = ?').bind(tidyCode(typed)).first())
+    throw new Problem('That is the school code: it is only for teachers. Ask your teacher for the class code.', 404, 'school-code')
+  if (await findClass(env, tidyCode(typed), true)) throw new Problem('This class is closed for new students right now. Ask your teacher.', 404, 'closed')
+  return null
 }
 
 // ---------- student logins ("seats"): one seat = one student in a class ----------
@@ -400,15 +404,32 @@ async function teacherSession(req: Request, env: Env): Promise<Response> {
   return json({ ok: true })
 }
 
-// what one student finished, for their own teacher or school only
-async function finishedBy(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
+// a student may be seen by their own teacher or school only
+async function myStudent(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string): Promise<string> {
   const id = String(studentId ?? '')
   const mine = await env.DB.prepare(`SELECT 1 FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE p.id = ?1 AND ${where} = ?2`)
     .bind(id, staffId)
     .first()
   if (!mine) throw new Problem('No such student.', 404)
-  const { results } = await env.DB.prepare('SELECT step_id AS id, at FROM finished WHERE player_id = ?').bind(id).all<{ id: string; at: number }>()
-  return { steps: results }
+  return id
+}
+
+// what one student finished, and in short how they wrote the code of each mission
+async function finishedBy(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
+  const id = await myStudent(env, studentId, where, staffId)
+  const [steps, how] = await env.DB.batch([
+    env.DB.prepare('SELECT step_id AS id, at FROM finished WHERE player_id = ?').bind(id),
+    env.DB.prepare('SELECT step_id AS id, summary FROM how_written WHERE player_id = ?').bind(id),
+  ])
+  return { steps: steps.results, how: (how.results as { id: string; summary: string }[]).map((r) => ({ id: r.id, sum: JSON.parse(r.summary) })) }
+}
+
+// every edit of one mission, for the replay
+async function codeBy(env: Env, b: { id: string; step: string }, where: 't.id' | 't.school_id', staffId: string) {
+  const id = await myStudent(env, b.id, where, staffId)
+  const row = await env.DB.prepare('SELECT data FROM how_written WHERE player_id = ? AND step_id = ?').bind(id, String(b.step ?? '')).first<{ data: string }>()
+  if (!row) throw new Problem('There is no code for this mission yet.', 404)
+  return { how: JSON.parse(row.data) }
 }
 
 async function teacherRemoveStudent(req: Request, env: Env): Promise<Response> {
@@ -719,6 +740,10 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     const t = await current<TeacherRow>(req, env, 'teacher')
     return json(await finishedBy(env, (await readBody<{ id: string }>(req)).id, 't.id', t.id))
   },
+  'POST /api/teacher/student-code': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.id', t.id))
+  },
   'POST /api/teacher/remove-student': teacherRemoveStudent,
   'POST /api/teacher/weekly': teacherWeekly,
   // schools
@@ -729,6 +754,10 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/school/student': async (req, env) => {
     const s = await current<SchoolRow>(req, env, 'school')
     return json(await finishedBy(env, (await readBody<{ id: string }>(req)).id, 't.school_id', s.id))
+  },
+  'POST /api/school/student-code': async (req, env) => {
+    const s = await current<SchoolRow>(req, env, 'school')
+    return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.school_id', s.id))
   },
   'POST /api/school/remove-student': schoolRemoveStudent,
   'POST /api/school/logo': async (req, env) => json(await saveLogo(env, (await current<SchoolRow>(req, env, 'school')).id, (await readBody<{ logo: string | null }>(req)).logo)),

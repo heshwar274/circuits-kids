@@ -94,6 +94,20 @@ export default function TeacherPage() {
     }
   }, [])
 
+  // back on this page (a student may have joined meanwhile): look again
+  useEffect(() => {
+    if (state !== 'in') return
+    const again = () => {
+      if (document.visibilityState === 'visible') void TeacherApi.me().then((res) => res.ok && setData(res.data))
+    }
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('focus', again)
+    return () => {
+      document.removeEventListener('visibilitychange', again)
+      window.removeEventListener('focus', again)
+    }
+  }, [state])
+
   if (state === 'loading') return <Shell title="👩‍🏫 Circuit Kids for teachers">{null}</Shell>
 
   if (state === 'out' || !data)
@@ -309,7 +323,7 @@ export default function TeacherPage() {
           }}
         />
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

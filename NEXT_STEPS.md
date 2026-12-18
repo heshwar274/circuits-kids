@@ -29,6 +29,14 @@ _Saved on 11 December 2026. Pick up from here._
 - Breadboard (LIVE 18 December 2026). Part, lesson, practice mission, teacher session, and the first 5 Arduino missions.
 - Next: test the breadboard with students, then decide about the other Arduino missions.
 
+### ✍️ Students write their own code (LIVE 2026-12-18)
+- 💡 Code help: the next hint opens after a change in the code, or after 1 minute. The answer can be read (with the meaning of each line) but not copied or put in.
+- ✨ Type it for me: 2 lines per mission, then Volt shows only the letters.
+- 🤔 Volt asks one easy question after a big help (`src/codeQuestion.ts`). A wrong answer shows the meaning and lets them try again.
+- Teachers and schools: student → ▶ See → a replay of how the code was written, coloured by who wrote it (`src/howText.ts`, `src/howWritten.ts`, table `how_written`). Recording stops when the mission is finished.
+- A teacher's demo keeps the one-click code and has no limits. Check with `npm run test:how`.
+- Sign-up: the class code has its own green box and says which class you will join. A class code typed in the teacher or school box is moved there (before: the account was made without a class, with no warning). The teacher's list refreshes when they come back to the page.
+
 ## 👆 Easier wires on phones (LIVE 17 December 2026)
 
 - **Too many taps on the empty board** (the 4th) take the unfinished wire away, and Volt says so. With a mouse nothing changes (Esc cancels).

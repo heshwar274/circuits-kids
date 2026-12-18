@@ -87,6 +87,21 @@ const badReg = await person()('POST', 'register', { username: `Bad${stamp}`, ava
 check(badReg.status === 400 && badReg.data.code === 'no-class', 'sign-up with a wrong class code is refused')
 await kid('PUT', 'progress', { progress: { completed: ['glow', 'switch'], codes: {} }, titles: { glow: 'Make it glow', switch: 'Switch' }, total: 120 })
 
+// 6b) ✍️ how the code of a mission was written
+const how = (edits, done) => ({ v: 1, at: Date.now(), lang: 'code', ghost: false, secs: 40, base: 'void loop() {}', baseWho: 's14', edits, events: [[5, 'hint', '3'], [9, 'typed', 'delay(5);']], done })
+check((await person()('PUT', 'how', { step: 'code-blink', how: how([], false) })).status === 401, 'how code was written: a login is needed to save')
+check((await kid('PUT', 'how', { step: 'code-blink', how: how([[3, 13, 0, 'delay(5);', 'v']], true) })).status === 200, 'a student saves how the code was written')
+await kid('PUT', 'how', { step: 'code-blink', how: how([], false) })
+check((await kid('GET', 'how?step=code-blink')).data.how.edits.length === 1, 'a finished record is not replaced by an unfinished one')
+check((await kid('PUT', 'how', { step: 'code-blink', how: { v: 1, base: 5 } })).status === 400 && (await kid('PUT', 'how', { step: '<b>', how: how([], true) })).status === 400, 'strange records are refused')
+const kidId = reg.data.player.id
+const kidCode = (await kid('GET', 'me')).data.account.class?.code
+check(!!kidCode, 'the student is in a class')
+const work = (await schoolA('POST', 'school/student', { id: kidId })).data
+check(work.how?.length === 1 && work.how[0].sum.letters.v === 9 && work.how[0].sum.answer && work.how[0].sum.typed === 1, 'the school sees the short story')
+check((await teacher('POST', 'teacher/student-code', { id: kidId, step: 'code-blink' })).data.how?.edits?.[0][3] === 'delay(5);', "the student's teacher sees every edit")
+check((await schoolB('POST', 'school/student-code', { id: kidId, step: 'code-blink' })).status === 404, 'another school does not')
+
 const kid2 = person()
 await kid2('POST', 'register', { username: `Late${stamp}`, avatar: '🦊', password: 'secret1', details: { email: 'p2@example.com', age: 11, grade: 'Class 7', consent: true } })
 const join = await kid2('POST', 'account/class', { code: ok.data.code })
