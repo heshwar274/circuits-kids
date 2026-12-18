@@ -102,6 +102,14 @@ check(work.how?.length === 1 && work.how[0].sum.letters.v === 9 && work.how[0].s
 check((await teacher('POST', 'teacher/student-code', { id: kidId, step: 'code-blink' })).data.how?.edits?.[0][3] === 'delay(5);', "the student's teacher sees every edit")
 check((await schoolB('POST', 'school/student-code', { id: kidId, step: 'code-blink' })).status === 404, 'another school does not')
 
+// 6d) 📖 My school book: hidden until the teacher shows it
+const bookOf = async () => (await kid('GET', 'me')).data.account.class.book
+check((await bookOf()) === false, 'a class starts with My school book hidden')
+check((await teacher('POST', 'teacher/class-book', { code: ok.data.code, show: true })).status === 200 && (await bookOf()) === true, 'the teacher shows it')
+check((await teacher('GET', 'teacher/me')).data.classes.find((c) => c.code === ok.data.code).show_book === 1, 'the teacher page says it is shown')
+check((await schoolA('POST', 'school/class-book', { code: ok.data.code, show: false })).status === 200 && (await bookOf()) === false, 'the school hides it again')
+check((await schoolB('POST', 'school/class-book', { code: ok.data.code, show: true })).status === 404 && (await bookOf()) === false, "another school cannot change it")
+check((await person()('POST', 'teacher/class-book', { code: ok.data.code, show: true })).status === 401, 'a login is needed')
 // 6c) 📱 one device at a time
 const phone = person()
 check((await kid('GET', 'alive')).status === 200, 'the student is logged in on device 1')

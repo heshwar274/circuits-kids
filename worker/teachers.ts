@@ -51,7 +51,7 @@ async function makeClass(env: Env, teacherId: string, name: string): Promise<str
 // logo: the address of the school's logo picture, or null
 // visible: the steps the teacher opened for this class, or null = all of them
 // books: school books opened besides the student's own class ([8] = also the Class 8 book)
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books: number[] }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books: number[]; book: boolean }
 
 function readVisible(raw: string | null): string[] | null {
   if (raw === null) return null
@@ -79,14 +79,14 @@ const logoUrl = (schoolId: string, version: number) => `/api/logo/${schoolId}?v=
 export async function findClass(env: Env, code: string, member = false): Promise<ClassInfo | null> {
   if (!code) return null
   const row = await env.DB.prepare(
-    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible, c.books
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible, c.books, c.show_book
      FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
      WHERE c.code = ? ${member ? '' : `AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`}`,
   )
     .bind(code)
-    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null; books: string | null }>()
+    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null; books: string | null; show_book: number }>()
   if (!row) return null
-  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible), books: readBooks(row.books) }
+  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible), books: readBooks(row.books), book: !!row.show_book }
 }
 
 // the class for a code a student typed. Only wrong codes are counted, per internet connection: a whole school
@@ -297,7 +297,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
   const [{ results: classes }, { results: students }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, c.books, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, c.books, c.show_book, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
@@ -486,7 +486,7 @@ async function manageList(env: Env, scope: Scope) {
     ),
     bind(
       env.DB.prepare(
-        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, c.books, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, c.books, c.show_book, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
          FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
       ),
     ),
@@ -565,6 +565,15 @@ async function setClassOn(env: Env, scope: Scope, b: { code?: string; active?: b
   return { ok: true }
 }
 
+// 📖 show or hide My school book for a class's students (a school: any class of the school)
+async function setClassBook(env: Env, scope: Scope, b: { code?: string; show?: boolean }) {
+  const code = tidyCode(b.code)
+  const c = await env.DB.prepare('SELECT t.school_id FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE c.code = ?').bind(code).first<{ school_id: string }>()
+  if (!c || (scope.schoolId && c.school_id !== scope.schoolId)) throw new Problem('No such class.', 404)
+  await env.DB.prepare('UPDATE classes SET show_book = ? WHERE code = ?').bind(b.show ? 1 : 0, code).run()
+  return { ok: true }
+}
+
 // how many student logins a teacher may use, over all their classes.
 // The shares of one school never add up to more than the school's own number (checked in the same UPDATE).
 async function setTeacherSeats(env: Env, scope: Scope, b: { id?: string; seats?: unknown }) {
@@ -590,6 +599,7 @@ const MANAGE = {
   'teacher-delete': deleteTeacher,
   'teacher-class': addClassForTeacher,
   'class-on': setClassOn,
+  'class-book': setClassBook,
   'teacher-seats': setTeacherSeats,
 } as const
 
@@ -748,6 +758,13 @@ export const TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/teacher/class-active': teacherClassActive,
   'POST /api/teacher/class-visible': teacherClassVisible,
   'POST /api/teacher/class-books': teacherClassBooks,
+  'POST /api/teacher/class-book': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    const b = await readBody<{ code: string; show: boolean }>(req)
+    const res = await env.DB.prepare('UPDATE classes SET show_book = ? WHERE code = ? AND teacher_id = ?').bind(b.show ? 1 : 0, tidyCode(b.code), t.id).run()
+    if (!res.meta.changes) throw new Problem('No such class.', 404)
+    return json({ ok: true })
+  },
   'POST /api/teacher/student-grade': teacherStudentGrade,
   'POST /api/teacher/session': teacherSession,
   'POST /api/teacher/student': async (req, env) => {

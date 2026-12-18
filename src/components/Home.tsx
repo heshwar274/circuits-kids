@@ -7,6 +7,7 @@ import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
 import { useState } from 'react'
 import { useAuth } from '../auth'
+import { bookShown } from '../cloud'
 
 type HomeProps = {
   completed: string[]
@@ -24,6 +25,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
+  const showBook = useAuth((s) => bookShown(s.account))
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 
   return (
@@ -91,6 +93,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
           </button>
 
+          {showBook && (
           <button
             onClick={onSchoolBook}
             className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 sm:col-span-2"
@@ -99,6 +102,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <span className="text-3xl font-extrabold text-slate-800">My school book</span>
             <span className="text-base font-bold text-slate-600">Missions for the chapters you learn at school</span>
           </button>
+          )}
         </div>
 
         <div className="mt-8 w-full">

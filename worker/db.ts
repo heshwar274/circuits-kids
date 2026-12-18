@@ -127,7 +127,8 @@ const SCHEMA = [
     created_at INTEGER NOT NULL,
     visible TEXT,
     taught TEXT,
-    books TEXT
+    books TEXT,
+    show_book INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS teacher_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -152,6 +153,8 @@ const LATER_COLUMNS = [
   "ALTER TABLE schools ADD COLUMN teach_mode TEXT NOT NULL DEFAULT 'own'",
   'ALTER TABLE classes ADD COLUMN taught TEXT',
   'ALTER TABLE classes ADD COLUMN books TEXT',
+  // 📖 My school book: shown to the class's students only when the teacher switches it on
+  'ALTER TABLE classes ADD COLUMN show_book INTEGER NOT NULL DEFAULT 0',
   // one device at a time: a login elsewhere ends the old session (ended = when; kept a week to say why)
   'ALTER TABLE sessions ADD COLUMN ended INTEGER',
   // how often this student's login moved to another device on day switch_day (a shared password?)

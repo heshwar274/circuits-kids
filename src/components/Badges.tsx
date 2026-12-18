@@ -5,6 +5,7 @@ import { CHAPTERS } from '../path'
 import { bookGradeOf } from '../schoolBooks'
 import { useCircuit } from '../store'
 import { BadgesSeen, useAuth } from '../auth'
+import { bookShown } from '../cloud'
 import { isOpen, useTeacherSteps } from '../openSteps'
 import type { OpenSteps } from '../openSteps'
 import Mascot from './Mascot'
@@ -39,9 +40,11 @@ export function BadgeMedal({ badge, locked = false, size = 64 }: { badge: Badge;
 // a class sees only the badges of chapters its teacher opened (at least partly), plus any it already earned
 // (a class-book badge shows only to students of that class, or once it is earned)
 const badgesFor = (open: OpenSteps, completed: string[], seen?: string[]) => {
-  const mine = bookGradeOf(useAuth.getState().account?.grade)
+  const account = useAuth.getState().account
+  const mine = bookGradeOf(account?.grade)
   return BADGES.filter((b) => {
     const { grade } = CHAPTERS[b.chapter]
+    if (grade && !bookShown(account)) return false // 📖 the teacher hides My school book
     return hasBadge(b.chapter, completed, seen) || (grade ? grade === mine : chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
   })
 }

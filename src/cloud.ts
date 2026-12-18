@@ -6,7 +6,9 @@
 import type { How, HowSum } from './howText'
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[] } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
+// 📖 My school book: always for a student without a class; in a class only when the teacher shows it
+export const bookShown = (a: Account | null | undefined) => !a?.class || !!a.class.book
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string } // grade: the class they study in, '' = not asked yet
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
@@ -136,7 +138,7 @@ export type Student = {
 export type HowRow = { id: string; sum: HowSum } // how the code of this mission was written, in short
 export type StudentWork = { steps: FinishedStep[]; how: HowRow[] }
 export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
-export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[] } // taught: teaching sessions given, and when
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[]; show_book: number } // taught: teaching sessions given, and when
 export type StepCount = { code: string; id: string; n: number } // n students of this class finished this step
 export type TeachMode = 'own' | 'teacher' // own = students learn by themselves; teacher = teach a session, then open it
 export type StaffTeacher = {
@@ -187,6 +189,7 @@ export const TeacherApi = {
   addClass: (name: string) => call<{ code: string }>('POST', 'teacher/class', { name }),
   setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
   setVisible: (code: string, visible: string[] | null) => call<{ ok: true }>('POST', 'teacher/class-visible', { code, visible }),
+  setBook: (code: string, show: boolean) => call<{ ok: true }>('POST', 'teacher/class-book', { code, show }),
   setBooks: (code: string, books: number[], steps: string[]) => call<{ ok: true }>('POST', 'teacher/class-books', { code, books, steps }),
   setGrade: (id: string, grade: string) => call<{ ok: true }>('POST', 'teacher/student-grade', { id, grade }),
   // open a session's lessons and missions for a class (taught = it was taught just now)
@@ -219,6 +222,7 @@ export type ManageApi = {
   teacherDelete: (id: string) => Promise<Answer<{ ok: true }>>
   teacherClass: (id: string, name: string) => Promise<Answer<{ code: string }>>
   classOn: (code: string, active: boolean) => Promise<Answer<{ ok: true }>>
+  classBook: (code: string, show: boolean) => Promise<Answer<{ ok: true }>> // 📖 My school book shown or hidden
   teacherSeats: (id: string, seats: string) => Promise<Answer<{ ok: true }>> // '' = no limit
 }
 
@@ -231,6 +235,7 @@ function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>)
     teacherDelete: (id) => post('teacher-delete', { id }),
     teacherClass: (id, name) => post('teacher-class', { id, name }),
     classOn: (code, active) => post('class-on', { code, active }),
+    classBook: (code, show) => post('class-book', { code, show }),
     teacherSeats: (id, seats) => post('teacher-seats', { id, seats }),
   }
 }

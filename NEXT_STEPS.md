@@ -41,6 +41,9 @@ _Saved on 11 December 2026. Pick up from here._
 - A new login ends the student's other logins (`sessions.ended`); the old device checks `/api/alive` every 30 s and shows why. Unsent work stays there and is sent at the next login on it.
 - Teachers/schools: ⚠️ "N devices today" (4 or more, `players.switches`), and 🔑 gives a student a new password (logs out every device). Teacher and school logins are not limited.
 
+### 📖 School book switch (LIVE 2026-12-18)
+- Each class: 📖 School book: Hidden / Shown (teacher's class card, and the school's class list). New and existing classes start hidden (`classes.show_book`). Students without a class always see it.
+
 ## 👆 Easier wires on phones (LIVE 17 December 2026)
 
 - **Too many taps on the empty board** (the 4th) take the unfinished wire away, and Volt says so. With a mouse nothing changes (Esc cancels).

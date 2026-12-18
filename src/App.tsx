@@ -10,6 +10,7 @@ import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
 import { refreshAccount, useAuth } from './auth'
+import { bookShown } from './cloud'
 import { nextOpenStep, useOpenSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
@@ -27,6 +28,7 @@ function App() {
   const status = useAuth((s) => s.status)
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
+  const showBook = useAuth((s) => bookShown(s.account))
 
   // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Classes
   const [book, setBook] = useState(false)
@@ -62,7 +64,7 @@ function App() {
 
   return (
     <>
-      {book ? (
+      {book && showBook ? (
         <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
       ) : (
         <Menu completed={completed} onPick={startStep} onHome={goHome} />

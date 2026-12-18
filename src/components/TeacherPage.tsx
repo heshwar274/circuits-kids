@@ -233,7 +233,19 @@ export default function TeacherPage() {
                   👁️ Lessons: {openSteps(c.visible)?.size ?? PATH.length} / {PATH.length}
                 </button>
                 <button onClick={() => setBooksFor(c)} className={btnSoft} title="Students see the school book of their own class. Open other books here">
-                  📖 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}
+                  📚 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}
+                </button>
+                <button
+                  onClick={async () => {
+                    const res = await TeacherApi.setBook(c.code, !c.show_book)
+                    if (!res.ok) return setError(res.error)
+                    void load()
+                  }}
+                  aria-pressed={!!c.show_book}
+                  className={c.show_book ? `${btnSoft} !bg-lime-100 !text-lime-900` : btnSoft}
+                  title={c.show_book ? 'Students see 📖 My school book on their home page. Tap to hide it' : 'Students do not see 📖 My school book. Tap to show it'}
+                >
+                  📖 School book: {c.show_book ? 'Shown' : 'Hidden'}
                 </button>
                 <button
                   onClick={async () => {
