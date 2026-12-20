@@ -3166,6 +3166,17 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 {c.emoji} {c.name}
               </button>
             ))}
+            {/* 🧩 next to Boards; on a phone it stays in sight while the row is swiped */}
+            <button
+              onClick={() => setCodeOpen(!codeOpen)}
+              aria-pressed={codeOpen}
+              title="Write code for your board"
+              className={`shrink-0 whitespace-nowrap rounded-full py-1 text-sm font-extrabold shadow ring-2 ring-inset ring-white transition ${compact ? 'sticky right-0 px-3' : 'px-4'} ${
+                codeOpen ? 'bg-indigo-300 text-slate-900' : 'bg-indigo-500 text-white hover:bg-indigo-400'
+              }`}
+            >
+              🧩 Code
+            </button>
           </div>
         )}
         <div className={`flex gap-2 ${compact ? 'no-scrollbar flex-nowrap overflow-x-auto py-1' : 'flex-wrap'}`}>
@@ -3193,7 +3204,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               <span className="font-extrabold">{s.name}</span>
             </button>
           ))}
-          {codeAvailable && (
+          {codeAvailable && !sandbox && (
             <button
               onClick={() => setCodeOpen(!codeOpen)}
               title="Write code for your board with blocks"
