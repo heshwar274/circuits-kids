@@ -7,8 +7,10 @@ import type { How, HowSum } from './howText'
 import type { Player, Progress, SignUpDetails } from './rules'
 
 export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
+// 📖 My school book is being rebuilt: hidden for everyone until this is true again (the teachers' choices are kept)
+export const SCHOOL_BOOK_ON: boolean = false
 // 📖 My school book: always for a student without a class; in a class only when the teacher shows it
-export const bookShown = (a: Account | null | undefined) => !a?.class || !!a.class.book
+export const bookShown = (a: Account | null | undefined) => SCHOOL_BOOK_ON && (!a?.class || !!a.class.book)
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number } // grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }

@@ -38,7 +38,7 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
   return (
     <Popup title={`👁️ Lessons for ${cls.name}`} onClose={onClose}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
-        Students of this class see only what you switch on, and the school book of the class they study in (that one is always open). Stars they already have are kept.
+        Students of this class see only what you switch on. Stars they already have are kept.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-auto font-extrabold text-slate-700">

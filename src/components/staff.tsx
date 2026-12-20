@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { SCHOOL_BOOK_ON } from '../cloud'
 import type { Answer, Approved, ManageApi, StaffClass, StaffTeacher, Student } from '../cloud'
 import { GRADES, ageLabel } from '../rules'
 import { DAY, askSeats, gmailLink, mailtoLink, teacherWelcome, when } from '../staffText'
@@ -535,6 +536,7 @@ export function TeacherManager({
                         <button onClick={() => void run(api.classOn(c.code, !c.active))} title={c.active ? 'Stop new students joining' : 'Open again'} className="rounded-full bg-white px-2 py-0.5 text-xs ring-1 ring-slate-200">
                           {c.active ? 'close' : 'open'}
                         </button>
+                        {SCHOOL_BOOK_ON && (
                         <button
                           onClick={() => void run(api.classBook(c.code, !c.show_book))}
                           title={c.show_book ? 'Students see 📖 My school book. Tap to hide it' : 'Students do not see 📖 My school book. Tap to show it'}
@@ -542,6 +544,7 @@ export function TeacherManager({
                         >
                           📖 {c.show_book ? 'shown' : 'hidden'}
                         </button>
+                        )}
                       </span>
                     ))}
                   </div>

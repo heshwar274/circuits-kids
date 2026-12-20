@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth'
+import { SCHOOL_BOOK_ON } from '../cloud'
 import ClassPicker from './ClassPicker'
 
 // 🎒 asked once after login, for accounts made before every player had to pick a class
@@ -13,7 +14,7 @@ export default function ClassQuestion() {
         <h2 id="class-question" className="text-center text-2xl font-extrabold text-sky-800">
           🎒 Which class do you study in?
         </h2>
-        <p className="text-center font-bold text-slate-600">Then 📖 My school book opens at your class.</p>
+        {SCHOOL_BOOK_ON && <p className="text-center font-bold text-slate-600">Then 📖 My school book opens at your class.</p>}
         <ClassPicker />
         <button onClick={() => setLater(true)} className="w-full text-center text-sm font-extrabold text-sky-600 underline">
           Ask me later
