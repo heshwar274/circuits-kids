@@ -3,6 +3,7 @@
 // The owner gives the number of builds per student: one for everybody, and (if wanted) another for a school.
 // ======================================================================
 
+import { EMPTY_SKETCH } from '../src/arduino/empty'
 import { BUILD_STARS, DEFAULT_BUILDS, MAX_BUILD_CODE, MAX_BUILD_NAME, MAX_COMMENT, MOST_BUILDS, hasCode, isBoardText, markOf, splitDraft } from '../src/buildRules'
 import { MAX_BOARD } from '../src/rules'
 import type { Env } from './env'
@@ -126,7 +127,7 @@ const MINE = 'JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = 
 // the board a student is working on: shown only while it is not the same as a saved build
 function draftOf(r: { player_id: string; username: string; avatar: string; board: string | null; code: string | null }) {
   const { board, link } = splitDraft(r.board)
-  const code = r.code ?? ''
+  const code = r.code ?? EMPTY_SKETCH // (kept only once the student types in it)
   if (!isBoardText(board) || link?.mark === markOf(board, code)) return []
   return [{ player_id: r.player_id, username: r.username, avatar: r.avatar, name: link?.name ?? '', board, has_code: hasCode(board, code) ? 1 : 0 }]
 }

@@ -1,5 +1,8 @@
 // Checks saved Free Builds on the local server: save, open, the owner's number, the unfinished board, stars and comments.
 // Run: npm run dev:server (in one window), then: npm run test:builds
+import { EMPTY_SKETCH } from '../src/arduino/empty.ts'
+import { joinDraft, markOf } from '../src/buildRules.ts'
+
 const U = process.env.API ?? 'http://127.0.0.1:8787/api/'
 const ADMIN = process.env.ADMIN_PASSWORD ?? 'test-admin'
 const stamp = Date.now() % 1_000_000
@@ -90,6 +93,13 @@ check((await a.teacher('POST', 'teacher/build', { id: lamp.id })).data.code.incl
 check((await a.school('POST', 'school/builds', { student: a.kidId })).data.builds.length === 3 && (await a.school('POST', 'school/build', { id: lamp.id })).status === 200, 'the school sees them too')
 check((await b.teacher('POST', 'teacher/builds', { code: a.code })).data.builds.length === 0 && (await b.teacher('POST', 'teacher/build', { id: lamp.id })).status === 404 && (await b.school('POST', 'school/build', { id: lamp.id })).status === 404, 'another teacher or school does not')
 check((await a.kid('POST', 'teacher/builds', { code: a.code })).status === 401, 'a student cannot use the teacher page')
+
+// a saved build still on the board, the code never touched (so there is no code in the progress): not "unfinished"
+const linked = (mark) => a.kid('PUT', 'progress', { progress: { completed: [], codes: {}, boards: { free: joinDraft(board(2), { id: 'x', name: 'Saved', mark }) } }, titles: {}, total: 1 })
+await linked(markOf(board(2), EMPTY_SKETCH))
+check((await a.teacher('POST', 'teacher/builds', { code: a.code })).data.drafts.length === 0, 'a saved board without code is not shown as unfinished')
+await linked(markOf(board(1), EMPTY_SKETCH))
+check((await a.teacher('POST', 'teacher/builds', { code: a.code })).data.drafts[0]?.name === 'Saved', 'after a change it is')
 
 // the unfinished board
 const progress = (free, code = '') => a.kid('PUT', 'progress', { progress: { completed: [], codes: { free: code }, boards: { free } }, titles: {}, total: 10 })

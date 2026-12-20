@@ -4,7 +4,7 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
-## 🎨 Free Build saved (built 19 December 2026, waits for your check; not committed, not live)
+## 🎨 Free Build saved (LIVE 20 December 2026)
 
 - The Free Build board comes back by itself. 💾 Save keeps it with a name in 📂 My builds (open, rename, copy, delete).
 - Owner: /admin → schools → "🎨 Each student can save … Free Builds" (everybody) and 🎨 Builds (one school).
