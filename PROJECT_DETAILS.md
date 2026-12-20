@@ -89,7 +89,7 @@ Circuit Kids is a website where children (about 8 to 16 years old) learn electri
 - **🔳 Breadboard** that works like a real one (rows of 5, power rails).
 - **Wire colours**: red = +, black = − / GND, green = others. ✨ Clean wire (square corners).
 - **💾 Saved boards**: every mission's circuit, blocks and code come back.
-- **Free Build**: every part unlocked.
+- **Free Build**: every part unlocked. The board saves itself; 💾 Save keeps a named build in 📂 My builds. Teachers see builds (and the unfinished board), give 1 to 3 stars and a comment. The owner sets how many builds a student can save.
 
 ### Coding
 - **🧩 Blocks** (`src/program.ts`), shown as real code too.
@@ -1146,6 +1146,7 @@ Clear local login limits: `npx wrangler d1 execute circuits-kids-db --local --co
 | `npm run test:how` | How-written record and Volt's questions for every mission with an answer |
 | `npm run test:real` | ⬆ Upload with a pretend Uno (`scripts/pretendUno.ts`) |
 | `npm run test:schools` | End to end: owner → school → teachers → classes → students, one device, how-written, school book switch (needs the local server and `ADMIN_PASSWORD`) |
+| `npm run test:builds` | Saved Free Builds: save, open, the owner's number, unfinished boards, stars and comments, who may see what (needs the local server) |
 | `npm run make:finished` | Re-draws finished circuits (`src/finishedCircuits.ts`) after a wiring plan changes |
 | `npm run lab:sheet` | Picture sheet of the experiments for checking by eye |
 

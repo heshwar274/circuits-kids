@@ -9,6 +9,7 @@
 //    Nobody here sees a parent's email.
 // ======================================================================
 
+import { buildsFor, giveFeedback, openBuildFor, ownerBuilds, ownerSetBuilds } from './builds'
 import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './crypto'
 import { allowTry, clearTries, triesUsedUp } from './db'
 import type { Env } from './env'
@@ -670,7 +671,7 @@ async function ownerSchoolTeachMode(req: Request, env: Env): Promise<Response> {
 // owner only: make, list and look after school accounts
 async function ownerSchools(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.teach_mode, s.logo_version, s.logo IS NOT NULL AS has_logo,
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.builds_max, s.teach_mode, s.logo_version, s.logo IS NOT NULL AS has_logo,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
        (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
@@ -775,6 +776,10 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     const t = await current<TeacherRow>(req, env, 'teacher')
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.id', t.id))
   },
+  // 🎨 the Free Builds of one student or a class; open one; ⭐ stars and a comment (teachers only)
+  'POST /api/teacher/builds': async (req, env) => json(await buildsFor(env, { where: 't.id', id: (await current<TeacherRow>(req, env, 'teacher')).id }, await readBody(req))),
+  'POST /api/teacher/build': async (req, env) => json(await openBuildFor(env, { where: 't.id', id: (await current<TeacherRow>(req, env, 'teacher')).id }, await readBody(req))),
+  'POST /api/teacher/build-feedback': async (req, env) => json(await giveFeedback(env, await current<TeacherRow>(req, env, 'teacher'), await readBody(req))),
   'POST /api/teacher/student-password': async (req, env) => {
     const t = await current<TeacherRow>(req, env, 'teacher')
     return json(await newStudentPassword(env, (await readBody<{ id: string }>(req)).id, 't.id', t.id))
@@ -794,6 +799,8 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     const s = await current<SchoolRow>(req, env, 'school')
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.school_id', s.id))
   },
+  'POST /api/school/builds': async (req, env) => json(await buildsFor(env, { where: 't.school_id', id: (await current<SchoolRow>(req, env, 'school')).id }, await readBody(req))),
+  'POST /api/school/build': async (req, env) => json(await openBuildFor(env, { where: 't.school_id', id: (await current<SchoolRow>(req, env, 'school')).id }, await readBody(req))),
   'POST /api/school/student-password': async (req, env) => {
     const s = await current<SchoolRow>(req, env, 'school')
     return json(await newStudentPassword(env, (await readBody<{ id: string }>(req)).id, 't.school_id', s.id))
@@ -811,6 +818,8 @@ export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/admin/school-code': ownerSchoolCode,
   'POST /api/admin/school-seats': ownerSchoolSeats,
   'POST /api/admin/school-teach-mode': ownerSchoolTeachMode,
+  'GET /api/admin/builds': async (_req, env) => json(await ownerBuilds(env)),
+  'POST /api/admin/builds': async (req, env) => json(await ownerSetBuilds(env, await readBody(req))),
   'POST /api/admin/school-on': ownerSchoolOn,
   'POST /api/admin/school-delete': ownerDeleteSchool,
   'POST /api/admin/school-logo': async (req, env) => {

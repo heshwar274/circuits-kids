@@ -9,6 +9,7 @@ import type { Progress, SignUpDetails } from '../src/rules'
 import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
+import { buildNews, copyBuild, deleteBuild, myBuild, myBuilds, renameBuild, saveBuild, seenBuilds } from './builds'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { buildForUno, canBuild } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
@@ -34,9 +35,9 @@ type PlayerRow = {
 
 const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
 // what ⚙️ My account shows: the grown-up's email, the weekly email choice, the teacher's class (if any) and the class they study in
-async function accountInfo(env: Env, p: Pick<PlayerRow, 'email' | 'weekly_email' | 'class_code' | 'grade'>) {
+async function accountInfo(env: Env, p: Pick<PlayerRow, 'id' | 'email' | 'weekly_email' | 'class_code' | 'grade'>) {
   const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code, true) : null
-  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '' }
+  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '', buildNews: await buildNews(env, p.id) }
 }
 
 // One device at a time: a new login ends the student's other logins (they see why on that device).
@@ -300,7 +301,7 @@ async function setEmail(req: Request, env: Env): Promise<Response> {
   }
   const weekly = b.weeklyEmail === undefined ? !!p.weekly_email : b.weeklyEmail === true
   await env.DB.prepare('UPDATE players SET email = ?, weekly_email = ? WHERE id = ?').bind(email || null, weekly && email ? 1 : 0, p.id).run()
-  return json({ account: await accountInfo(env, { email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code, grade: p.grade }) })
+  return json({ account: await accountInfo(env, { id: p.id, email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code, grade: p.grade }) })
 }
 
 // the class they study in ("Class 7"): My school book opens there
@@ -341,7 +342,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
 
 async function removePlayer(env: Env, id: string) {
   await env.DB.batch(
-    ['sessions', 'progress', 'finished', 'how_written', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
   )
 }
 
@@ -472,6 +473,14 @@ const ROUTES: Record<string, Route> = {
   'PUT /api/progress': putProgress,
   'GET /api/how': getHow,
   'PUT /api/how': putHow,
+  // 🎨 saved Free Builds
+  'GET /api/builds': async (req, env) => json(await myBuilds(env, (await currentPlayer(req, env)).id)),
+  'POST /api/builds/open': async (req, env) => json(await myBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
+  'POST /api/builds/save': async (req, env) => json(await saveBuild(env, (await currentPlayer(req, env)).id, await readBody(req))),
+  'POST /api/builds/rename': async (req, env) => json(await renameBuild(env, (await currentPlayer(req, env)).id, await readBody(req))),
+  'POST /api/builds/copy': async (req, env) => json(await copyBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
+  'POST /api/builds/delete': async (req, env) => json(await deleteBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
+  'POST /api/builds/seen': async (req, env) => json(await seenBuilds(env, (await currentPlayer(req, env)).id)),
   'POST /api/account/password': changePassword,
   'POST /api/account/email': setEmail,
   'POST /api/account/delete': deleteAccount,

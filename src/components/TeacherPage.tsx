@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { TeacherApi } from '../cloud'
+import { TeacherApi, teacherBuilds } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
+import ClassBuilds from './ClassBuilds'
 import { ClassBooks } from './ClassBooks'
 import { ClassLessons } from './ClassLessons'
 import { StudentProgress } from './StudentProgress'
@@ -72,6 +73,7 @@ export default function TeacherPage() {
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState(false) // choosing a mission to show
   const [lessonsFor, setLessonsFor] = useState<StaffClass | null>(null)
+  const [buildsFor, setBuildsFor] = useState<StaffClass | null>(null) // 🎨 Free builds of a class
   const [booksFor, setBooksFor] = useState<StaffClass | null>(null)
   const [student, setStudent] = useState<Student | null>(null)
 
@@ -247,6 +249,9 @@ export default function TeacherPage() {
                 >
                   📖 School book: {c.show_book ? 'Shown' : 'Hidden'}
                 </button>
+                <button onClick={() => setBuildsFor(c)} className={btnSoft} title="See what this class made in Free Build, give stars and write comments">
+                  🎨 Free builds
+                </button>
                 <button
                   onClick={async () => {
                     const res = await TeacherApi.setClassOn(c.code, !c.active)
@@ -344,7 +349,8 @@ export default function TeacherPage() {
           }}
         />
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} onClose={() => setStudent(null)} />}
+      {buildsFor && <ClassBuilds cls={buildsFor} api={teacherBuilds} onClose={() => setBuildsFor(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

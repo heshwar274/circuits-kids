@@ -9,7 +9,7 @@ import type { Player, Progress, SignUpDetails } from './rules'
 export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
 // 📖 My school book: always for a student without a class; in a class only when the teacher shows it
 export const bookShown = (a: Account | null | undefined) => !a?.class || !!a.class.book
-export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string } // grade: the class they study in, '' = not asked yet
+export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number } // grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
 
@@ -39,6 +39,19 @@ async function call<T>(method: string, path: string, body?: unknown, keepalive =
   return { ok: false, error: err.error ?? OFFLINE, code: err.code ?? (res.status >= 500 || !data ? 'offline' : ''), status: res.status }
 }
 
+// 🎨 a saved Free Build (the code comes when it is opened) and what the teacher said about it
+export type Feedback = { stars: number; comment: string; comment_by: string; feedback_at: number | null }
+export type Build = Feedback & { id: string; name: string; board: string; has_code: number; updated_at: number; seen?: number }
+export type BuildOwner = { player_id: string; username: string; avatar: string }
+export type StudentBuild = Build & BuildOwner
+export type Draft = BuildOwner & { name: string; board: string; has_code: number } // the unfinished board of a student
+export type ClassBuildList = { builds: StudentBuild[]; drafts: Draft[] }
+export type BuildsApi = {
+  list: (of: { student: string } | { code: string }) => Promise<Answer<ClassBuildList>>
+  open: (which: { id: string } | { draft: string }) => Promise<Answer<{ board: string; code: string }>>
+  feedback?: (id: string, stars: number, comment: string) => Promise<Answer<Feedback>> // teachers only
+}
+
 export type Upload = { progress: Progress; titles: Record<string, string>; total: number }
 
 export const Cloud = {
@@ -56,6 +69,14 @@ export const Cloud = {
   // ✍️ how the code of one mission was written (howText.ts)
   how: (step: string) => call<{ how: How | null }>('GET', `how?step=${encodeURIComponent(step)}`),
   saveHow: (step: string, how: How) => call<{ ok: true }>('PUT', 'how', { step, how }, true),
+  // 🎨 saved Free Builds
+  builds: () => call<{ builds: Build[]; max: number }>('GET', 'builds'),
+  openBuild: (id: string) => call<{ name: string; board: string; code: string }>('POST', 'builds/open', { id }),
+  saveBuild: (b: { id?: string; name?: string; board: string; code: string }) => call<{ id: string; name: string }>('POST', 'builds/save', b),
+  renameBuild: (id: string, name: string) => call<{ name: string }>('POST', 'builds/rename', { id, name }),
+  copyBuild: (id: string) => call<{ id: string; name: string }>('POST', 'builds/copy', { id }),
+  deleteBuild: (id: string) => call<{ ok: true }>('POST', 'builds/delete', { id }),
+  seenBuilds: () => call<{ ok: true }>('POST', 'builds/seen', {}),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'account/password', { old, password }),
   setEmail: (change: Partial<Account>) => call<{ account: Account }>('POST', 'account/email', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),
@@ -177,6 +198,7 @@ export type SchoolRow = {
   waiting: number
   students: number
   seats: number | null
+  builds_max: number | null // saved Free Builds per student, null = the number for everybody
   teach_mode: TeachMode
 }
 export type Approved = { email: string; password: string; code: string }
@@ -211,6 +233,16 @@ export const SchoolApi = {
   studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'school/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'school/remove-student', { id }),
   studentPassword: (id: string) => call<{ password: string }>('POST', 'school/student-password', { id }),
+}
+
+export const teacherBuilds: BuildsApi = {
+  list: (of) => call('POST', 'teacher/builds', of),
+  open: (which) => call('POST', 'teacher/build', which),
+  feedback: (id, stars, comment) => call('POST', 'teacher/build-feedback', { id, stars, comment }),
+}
+export const schoolBuilds: BuildsApi = {
+  list: (of) => call('POST', 'school/builds', of),
+  open: (which) => call('POST', 'school/build', which),
 }
 
 // approving and looking after teachers: the same actions for a school (its cookie) and the owner (admin key)
@@ -251,6 +283,8 @@ export const OwnerSchools = {
   newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
   newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
   setSeats: (key: string, id: string, seats: string) => adminCall<{ ok: true }>(key, 'POST', 'school-seats', { id, seats }), // '' = no limit
+  builds: (key: string) => adminCall<{ max: number }>(key, 'GET', 'builds'), // saved Free Builds per student, for everybody
+  setBuilds: (key: string, max: string, school?: string) => adminCall<{ ok: true }>(key, 'POST', 'builds', { max, school }), // '' for a school = the number for everybody
   setTeachMode: (key: string, id: string, teachMode: TeachMode) => adminCall<{ ok: true }>(key, 'POST', 'school-teach-mode', { id, teachMode }),
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),

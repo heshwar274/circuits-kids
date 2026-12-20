@@ -43,8 +43,8 @@ export default function Privacy() {
             <li>if you choose to: country, experience, email language, school name, trainer's name</li>
             <li>a <b>password</b>, stored only in scrambled form (we can never read it)</li>
           </ul>
-          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries, their circuits and the code they typed. For missions we also save how the code was written (typed, typed by Volt, or pasted) and how long it took, so a teacher can see where a child needs help.</p>
-          <p>We do <b>not</b> use advertising, we do not sell or share the details with anyone, and there is no chat between children.</p>
+          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries, their circuits and the code they typed. For missions we also save how the code was written (typed, typed by Volt, or pasted) and how long it took, so a teacher can see where a child needs help. In Free Build we save the circuits the child keeps, with the names they give them, and the board they are working on.</p>
+          <p>We do <b>not</b> use advertising, we do not sell or share the details with anyone, and there is no chat between children. A teacher can write a short comment on a child's Free Build; the child cannot write back.</p>
         </Part>
 
         <Part title="Why">
@@ -67,7 +67,7 @@ export default function Privacy() {
         <Part title="Schools and teachers">
           <p>
             A child can type a <b>class code</b> from their teacher (at sign-up, or later in ⚙️ My account). Then that teacher, and the school's Circuit Kids
-            account, can see the child's player name, picture, age group, class, progress and how the code of each mission was written. They <b>never</b> see the grown-up's email or the password.
+            account, can see the child's player name, picture, age group, class, progress and how the code of each mission was written, and the child's Free Builds (also the one on the board now). The teacher can give a build stars and a comment. They <b>never</b> see the grown-up's email or the password.
           </p>
           <p>Teachers get their accounts only after their school approves them; school accounts are made only by the Circuit Kids team. The teacher also chooses which lessons the class sees. To leave a class, ask the teacher or the school: they can take a child out at any time.</p>
         </Part>

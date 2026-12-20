@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { SchoolApi, schoolManage } from '../cloud'
+import { SchoolApi, schoolBuilds, schoolManage } from '../cloud'
 import type { SchoolHome, Student } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
@@ -92,7 +92,7 @@ export default function SchoolPage() {
           {error}
         </Message>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} onClose={() => setStudent(null)} />}
     </>
   )
 

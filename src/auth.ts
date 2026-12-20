@@ -3,7 +3,7 @@ import { useCircuit } from './store'
 import { PATH, gradeOfStep } from './path'
 import { bookGradeOf } from './schoolBooks'
 import { setBoardLookup, setCodeLookup } from './progress'
-import { packBoard } from './savedBoard'
+import { packBoard, packDraft } from './savedBoard'
 import { Cloud } from './cloud'
 import type { Account, Session, Upload } from './cloud'
 import { MAX_BOARD } from './rules'
@@ -434,7 +434,7 @@ function keepBoard() {
   boardWaiting = null
   const key = s && missionKey(s.step)
   if (!key) return
-  const text = packBoard(s)
+  const text = s.step === -1 ? packDraft(s) : packBoard(s)
   if (text === (progress.boards?.[key] ?? '') || text.length > MAX_BOARD) return
   progress = { ...progress, boards: { ...progress.boards, [key]: text } }
   changed()
@@ -443,7 +443,7 @@ function keepBoard() {
 useCircuit.subscribe((state, prev) => {
   if (applying || state.demo || prev.demo || useAuth.getState().status === 'out') return // (a teacher's demo is never saved)
   if (state.step !== prev.step || state.screen !== 'play') keepBoard() // leaving a mission: keep it right away
-  else if (prev.screen === 'play' && PATH[state.step]?.kind === 'mission' && (state.parts !== prev.parts || state.wires !== prev.wires || state.program !== prev.program || state.lang !== prev.lang)) {
+  else if (prev.screen === 'play' && (state.step === -1 || PATH[state.step]?.kind === 'mission') && (state.build !== prev.build || state.parts !== prev.parts || state.wires !== prev.wires || state.program !== prev.program || state.lang !== prev.lang)) {
     boardWaiting = state
     clearTimeout(boardTimer)
     boardTimer = setTimeout(keepBoard, 800)

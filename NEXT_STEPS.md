@@ -4,6 +4,16 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 🎨 Free Build saved (20 December 2026)
+
+- The Free Build board comes back by itself. 💾 Save keeps it with a name in 📂 My builds (open, rename, copy, delete).
+- Owner: /admin → schools → "🎨 Each student can save … Free Builds" (everybody) and 🎨 Builds (one school).
+- Teacher: 🎨 Free builds on a class or a student: saved builds + the unfinished board, ▶ Open, 1 to 3 stars, a comment. The school only looks.
+- Files: `worker/builds.ts`, `src/buildRules.ts`, `src/builds.ts`, `src/components/MyBuilds.tsx`, `ClassBuilds.tsx`, `BuildDemo.tsx`. Check: `npm run test:builds` (needs the local server).
+- The Arduino courses are not live: they wait on the branch `arduino-courses` for the owner's check.
+
+---
+
 ## 🆕 15 December 2026: user requests (LIVE)
 
 - **Student logins:** owner sets a number per school (`/admin` → 🎟️ Logins), the school sets a share per teacher (`/school` → 🎟️ Logins). One login = one student in a class. Empty = no limit. Shares can't add up to more than the school's number.

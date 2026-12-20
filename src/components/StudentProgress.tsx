@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Answer, StaffClass, Student, StudentWork } from '../cloud'
+import type { Answer, BuildsApi, StaffClass, Student, StudentWork } from '../cloud'
 import { LEVELS, howLevel } from '../howText'
 import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
@@ -7,6 +7,7 @@ import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { when } from '../staffText'
 import { CodeReplay, HowBadge } from './CodeReplay'
+import { BuildCards } from './ClassBuilds'
 import { Message, Popup } from './staff'
 
 // ======================================================================
@@ -19,6 +20,7 @@ export function StudentProgress({
   now,
   load,
   loadCode,
+  builds,
   onClose,
 }: {
   student: Student
@@ -26,12 +28,14 @@ export function StudentProgress({
   now: number
   load: (id: string) => Promise<Answer<StudentWork>>
   loadCode: (id: string, step: string) => Promise<Answer<{ how: How }>>
+  builds: BuildsApi
   onClose: () => void
 }) {
   const [done, setDone] = useState<Map<string, number> | null>(null)
   const [how, setHow] = useState<Map<string, HowSum>>(new Map()) // how the code of each mission was written
   const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showBuilds, setShowBuilds] = useState(false) // 🎨 loaded when opened
   const open = studentSteps(cls?.visible, student.grade)
 
   useEffect(() => {
@@ -58,6 +62,14 @@ export function StudentProgress({
       </p>
       {error && <Message kind="error">{error}</Message>}
       {!done && !error && <p className="font-semibold text-slate-500">Loading…</p>}
+      <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showBuilds} onToggle={(e) => setShowBuilds(e.currentTarget.open)}>
+        <summary className="cursor-pointer font-extrabold text-slate-800">🎨 Free builds</summary>
+        {showBuilds && (
+          <div className="mt-2">
+            <BuildCards of={{ student: student.id }} api={builds} />
+          </div>
+        )}
+      </details>
       {done && levels.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
           ✍️ Code written:

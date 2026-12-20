@@ -26,6 +26,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
   const showBook = useAuth((s) => bookShown(s.account))
+  const news = useAuth((s) => (player && s.account?.buildNews) || 0) // stars or comments on Free Builds
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 
   return (
@@ -91,6 +92,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">🎨</span>
             <span className="text-3xl font-extrabold text-slate-800">Free Build</span>
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
+            {news > 0 && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-violet-700">💬 News from your teacher</span>}
           </button>
 
           {showBook && (

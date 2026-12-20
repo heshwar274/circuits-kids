@@ -19,7 +19,9 @@ const SCHEMA = [
     last_seen_at INTEGER NOT NULL,
     moved_from_device INTEGER NOT NULL DEFAULT 0,
     last_report_at INTEGER,
-    class_code TEXT
+    class_code TEXT,
+    switches INTEGER NOT NULL DEFAULT 0,
+    switch_day INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS progress (
     player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
@@ -51,6 +53,28 @@ const SCHEMA = [
     done INTEGER NOT NULL DEFAULT 0,
     at INTEGER NOT NULL,
     PRIMARY KEY (player_id, step_id)
+  )`,
+  // 🎨 saved Free Builds (builds.ts). stars + comment: from the teacher; seen = 0: the student has not looked at them yet
+  `CREATE TABLE IF NOT EXISTS free_builds (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    board TEXT NOT NULL,
+    code TEXT NOT NULL,
+    has_code INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    stars INTEGER NOT NULL DEFAULT 0,
+    comment TEXT NOT NULL DEFAULT '',
+    comment_by TEXT NOT NULL DEFAULT '',
+    feedback_at INTEGER,
+    seen INTEGER NOT NULL DEFAULT 1
+  )`,
+  `CREATE INDEX IF NOT EXISTS free_builds_player ON free_builds(player_id)`,
+  // choices of the owner for the whole site ('builds' = saved Free Builds per student)
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
   )`,
   // wrong passwords and sign-ups, counted per name / per address, to slow down guessing
   `CREATE TABLE IF NOT EXISTS attempts (
@@ -89,6 +113,7 @@ const SCHEMA = [
     logo TEXT,
     logo_version INTEGER NOT NULL DEFAULT 0,
     seats INTEGER,
+    builds_max INTEGER,
     teach_mode TEXT NOT NULL DEFAULT 'own'
   )`,
   `CREATE TABLE IF NOT EXISTS school_sessions (
@@ -149,6 +174,8 @@ const LATER_COLUMNS = [
   'ALTER TABLE schools ADD COLUMN logo_version INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE schools ADD COLUMN seats INTEGER',
   'ALTER TABLE teachers ADD COLUMN seats INTEGER',
+  // saved Free Builds per student of this school, NULL = the number for everybody
+  'ALTER TABLE schools ADD COLUMN builds_max INTEGER',
   'ALTER TABLE classes ADD COLUMN visible TEXT',
   "ALTER TABLE schools ADD COLUMN teach_mode TEXT NOT NULL DEFAULT 'own'",
   'ALTER TABLE classes ADD COLUMN taught TEXT',
