@@ -402,7 +402,7 @@ if (restored) {
   })
 }
 
-// the teacher may open more lessons while a student is playing: look again when they come to Home or Classes
+// the teacher may open more lessons while a student is playing: look again when they come to Home or Lessons
 let accountAt = 0
 export async function refreshAccount() {
   const player = useAuth.getState().player

@@ -38,7 +38,7 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
           </button>
           <ThemeButton />
         </div>
-        <h1 className="text-4xl font-extrabold text-sky-700">📚 Classes</h1>
+        <h1 className="text-4xl font-extrabold text-sky-700">📚 Lessons</h1>
 
         <div className="mt-4 flex items-end gap-2">
           <Mascot happy={path.length > 0 && doneCount === path.length} />

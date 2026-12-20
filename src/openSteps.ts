@@ -34,7 +34,7 @@ export function useOpenSteps(): OpenSteps {
   const grade = useAuth((s) => s.account?.grade)
   return useMemo(() => studentSteps(visible, grade), [visible, grade])
 }
-// only what the teacher opened: for the Classes page and its badges
+// only what the teacher opened: for the Lessons page and its badges
 export function useTeacherSteps(): OpenSteps {
   const visible = useAuth((s) => s.account?.class?.visible)
   return useMemo(() => openSteps(visible), [visible])
@@ -44,5 +44,5 @@ export function useTeacherSteps(): OpenSteps {
 // (a class book's missions only lead to missions of the same class)
 export const nextOpenStep = (open: OpenSteps, step: number) => PATH.findIndex((p, i) => i > step && isOpen(open, p.id) && gradeOfStep(i) === gradeOfStep(step))
 
-// the steps a student sees on the Classes page (the school-book missions are in My school book)
+// the steps a student sees on the Lessons page (the school-book missions are in My school book)
 export const classSteps = (open: OpenSteps) => PATH.slice(0, MAIN_STEPS).filter((p) => isOpen(open, p.id))

@@ -149,7 +149,7 @@ const withSensorLessons = MAIN_PATH.flatMap((item) => {
 })
 
 // 📖 the missions made for the school books: one chapter per class, after the main path.
-// Students reach them through My school book, not through Classes.
+// Students reach them through My school book, not through Lessons.
 const BOOK_GRADES = [6, 7, 8, 9, 10]
 const bookMissions = (grade: number) => BOOK_MISSIONS.filter((b) => b.grade === grade).map((b) => mission(b.mission.id))
 
@@ -159,8 +159,8 @@ export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', 'learn-breadboar
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 
-// Chapter headings on the Classes page: each starts at the path item with this id.
-// grade: the missions of that class's school book (not shown on the Classes page)
+// Chapter headings on the Lessons page: each starts at the path item with this id.
+// grade: the missions of that class's school book (not shown on the Lessons page)
 export const CHAPTERS: { title: string; emoji: string; from: string; grade?: number }[] = [
   { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'learn-wires' },
   { title: 'Chapter 2: More parts', emoji: '🔔', from: 'learn-buttons' },

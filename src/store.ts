@@ -319,7 +319,7 @@ type CircuitState = {
   nextId: number
   selected: Selection | null
 
-  screen: 'home' | 'menu' | 'play' | 'lesson' // home = Classes / Free Build, menu = the Classes path
+  screen: 'home' | 'menu' | 'play' | 'lesson' // home = Lessons / Free Build, menu = the Lessons path
   step: number // where we are on the learning path (PATH), or -1 for Free Build
   completed: string[] // ids of path items the kid has finished
   showLesson: boolean // the lesson after a mission is open
@@ -687,7 +687,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
       return fresh.length ? { flags: [...state.flags, ...fresh] } : {}
     }),
 
-  // leaving Free Build goes Home; leaving a mission or lesson goes back to the Classes list
+  // leaving Free Build goes Home; leaving a mission or lesson goes back to the Lessons list
   exitToMenu: () =>
     set((state) => ({ screen: state.step === -1 ? 'home' : 'menu', showLesson: false, running: false, selected: null })),
 

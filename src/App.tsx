@@ -30,7 +30,7 @@ function App() {
   const logout = useAuth((s) => s.logout)
   const showBook = useAuth((s) => bookShown(s.account))
 
-  // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Classes
+  // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Lessons
   const [book, setBook] = useState(false)
   const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
   const openFrom = (fromBook: boolean) => () => {
