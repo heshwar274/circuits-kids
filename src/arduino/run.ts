@@ -11,7 +11,7 @@ import type { Expr, Func, ObjectClass, Sketch, Stmt, VarType } from './lang'
 // ======================================================================
 
 type Val = { v: number; int: boolean } | { s: string }
-type Cell = { v: number; type: VarType; isConst: boolean }
+type Cell = { v: number; type: VarType; isConst: boolean; list?: number[] } // list: the places of an array
 type Scope = Map<string, Cell>
 
 // what the generator tells the board: "about to run this line", "wait this long", "a loop just ended"
@@ -186,6 +186,17 @@ function* stmt(r: Runner, s: Stmt, scopes: Scope[]): Generator<Pause, Flow, void
     case 'decl': {
       for (const d of s.decls) {
         yield { line: d.line }
+        if (d.list) {
+          const items: number[] = []
+          for (const x of d.list.items) items.push(fit(d.type, num(yield* expr(r, x, scopes))))
+          const size = d.list.size ? Math.trunc(num(yield* expr(r, d.list.size, scopes))) : items.length
+          if (size < 1 || size > 500) throw new RunError(d.line, `The list ${d.name} must have 1 to 500 places.`)
+          if (items.length > size) throw new RunError(d.line, `The list ${d.name} has ${size} places, but there are ${items.length} things in it.`)
+          while (items.length < size) items.push(0)
+          scopes[scopes.length - 1].set(d.name, { v: 0, type: d.type, isConst: d.isConst, list: items })
+          r.say = `A list called ${d.name} with ${size} places: ${d.name}[0] to ${d.name}[${size - 1}].`
+          continue
+        }
         const v = d.init ? num(yield* expr(r, d.init, scopes)) : 0
         scopes[scopes.length - 1].set(d.name, { v: fit(d.type, v), type: d.type, isConst: d.isConst })
         r.say = `A box called ${d.name} now holds ${fit(d.type, v)}.`
@@ -262,6 +273,14 @@ function* stmt(r: Runner, s: Stmt, scopes: Scope[]): Generator<Pause, Flow, void
 
 // ---------- expressions ----------
 
+// which place of a list: it must exist (a real board reads nonsense there; we say what is wrong)
+function* placeOf(r: Runner, name: string, c: Cell, index: Expr, line: number, scopes: Scope[]): Generator<Pause, number, void> {
+  const n = Math.trunc(num(yield* expr(r, index, scopes)))
+  const size = c.list!.length
+  if (n < 0 || n >= size) throw new RunError(line, `${name} has ${size} places: ${name}[0] to ${name}[${size - 1}]. There is no ${name}[${n}]. (Counting starts at 0!)`)
+  return n
+}
+
 function* expr(r: Runner, e: Expr, scopes: Scope[], top = false): Generator<Pause, Val, void> {
   switch (e.k) {
     case 'num':
@@ -274,6 +293,11 @@ function* expr(r: Runner, e: Expr, scopes: Scope[], top = false): Generator<Paus
       const d = r.sketch.defines.get(e.name)
       if (d !== undefined) return Number.isInteger(d) ? I(d) : F(d)
       return I(constantValue(e.name, r.board) ?? 0)
+    }
+    case 'item': {
+      const c = lookup(scopes, e.name)!
+      const v = c.list![yield* placeOf(r, e.name, c, e.index, e.line, scopes)]
+      return c.type === 'float' ? F(v) : I(v)
     }
     case 'un': {
       const a = yield* expr(r, e.a, scopes)
@@ -335,8 +359,10 @@ function* expr(r: Runner, e: Expr, scopes: Scope[], top = false): Generator<Paus
     case 'step': {
       const c = lookup(scopes, e.name)!
       if (c.isConst) throw new RunError(e.line, `${e.name} is a const: its value can never change.`)
-      const old = c.v
-      if (e.k === 'step') c.v = fit(c.type, old + (e.op === '++' ? 1 : -1))
+      const place = e.index ? yield* placeOf(r, e.name, c, e.index, e.line, scopes) : -1
+      const old = place < 0 ? c.v : c.list![place]
+      let now: number
+      if (e.k === 'step') now = fit(c.type, old + (e.op === '++' ? 1 : -1))
       else {
         const v = num(yield* expr(r, e.value, scopes))
         const both = c.type !== 'float'
@@ -358,10 +384,12 @@ function* expr(r: Runner, e: Expr, scopes: Scope[], top = false): Generator<Paus
                     : v === 0
                       ? old
                       : old % v
-        c.v = fit(c.type, res)
+        now = fit(c.type, res)
       }
-      if (top) r.say = `${e.name} is now ${c.type === 'float' ? c.v.toFixed(2) : c.v}.`
-      const val = c.type === 'float' ? F(c.v) : I(c.v)
+      if (place < 0) c.v = now
+      else c.list![place] = now
+      if (top) r.say = `${e.name}${place < 0 ? '' : `[${place}]`} is now ${c.type === 'float' ? now.toFixed(2) : now}.`
+      const val = c.type === 'float' ? F(now) : I(now)
       return e.k === 'step' && !e.prefix ? (c.type === 'float' ? F(old) : I(old)) : val
     }
     case 'call': {
@@ -771,7 +799,8 @@ function outputKey(r: Runner) {
 // the variables you can see in the 📦 watch, with their values
 export function watchVars(r: Runner): { name: string; value: string; local: boolean }[] {
   const list: { name: string; value: string; local: boolean }[] = []
-  const add = (s: Scope, local: boolean) => s.forEach((c, name) => list.push({ name, value: c.type === 'float' ? c.v.toFixed(2) : String(c.v), local }))
+  const one = (c: Cell) => (v: number) => (c.type === 'float' ? v.toFixed(2) : String(v))
+  const add = (s: Scope, local: boolean) => s.forEach((c, name) => list.push({ name: c.list ? `${name}[ ]` : name, value: c.list ? `${c.list.slice(0, 12).map(one(c)).join(', ')}${c.list.length > 12 ? ' …' : ''}` : one(c)(c.v), local }))
   add(r.globals, false)
   r.scopes.forEach((s) => add(s, true))
   return list

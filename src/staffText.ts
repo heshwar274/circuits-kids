@@ -11,6 +11,9 @@ export const when = (t: number | null | undefined, now: number) => {
   return new Date(t).toLocaleDateString()
 }
 
+// 🎨 how many Free Builds a student can save: for everybody (school null) or one school
+export const askBuilds = (school: string | null, now: number | null, all: number | null) =>
+  prompt(`How many Free Builds can each student ${school ? `of ${school} ` : ''}save? (1 to 500)${school ? ` Leave it empty for the same as everybody (${all ?? 30}).` : ''}`, now === null ? '' : String(now))
 // ask for a number of student logins: null = cancelled, '' = no limit
 export const askSeats = (who: string, now: number | null) => prompt(`How many student logins for ${who}? Leave it empty for no limit.`, now === null ? '' : String(now))
 

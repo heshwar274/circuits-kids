@@ -17,6 +17,7 @@ import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
 import type { HelpStep } from './components/CodeHelp'
+import { isQuickTest } from './course/quick'
 import { VoltAsks } from './components/VoltAsks'
 import { blockQuestion, codeQuestion, lineQuestion } from './codeQuestion'
 import type { Question } from './codeQuestion'
@@ -33,7 +34,6 @@ import { labAmps } from './lab/types'
 import { useLabClock } from './lab/useLab'
 import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor, lampLight } from './sensors'
-import type { NewSensor } from './sensors'
 import { SOLUTIONS } from './solutions'
 import { describeProgram, missingBlocks } from './codeHelp'
 import { MISSION_WORLDS, REAL_LIFE_WORLDS, WORLD_INFO, worldForParts, worldTip } from './worlds'
@@ -64,15 +64,18 @@ import {
   BATTERY_VOLTS,
   formatOhms,
 } from './store'
+import { unchangedBuild } from './builds'
+import FreeBuildBar from './components/MyBuilds'
+import { PART_NAMES, SHELF_ALL } from './shelf'
+import type { ShelfCat } from './shelf'
 import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
 import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
-import { CHAPTERS, PATH, gradeOfStep, isBookStep, nextLabel } from './path'
+import { CHAPTERS, PATH, isBookStep, nextLabel, trackOfStep } from './path'
 import { isOpen, nextOpenStep, useOpenSteps } from './openSteps'
 import type { Mission, Status } from './missions'
 
-type ShelfCat = 'basics' | 'light' | 'move' | 'control' | 'boards' | 'sensors'
 // the tabs of the Free Build shelf
 // on a touch screen a wire can have this many corners: one more tap on the empty board takes the wire away
 const TOUCH_CORNERS = 3
@@ -101,34 +104,6 @@ function TransistorIcon() {
   )
 }
 
-const SHELF_ALL: { type: PartType; name: string; emoji: string; color: string; cat: ShelfCat }[] = [
-  { type: 'battery', name: 'Battery', emoji: '🔋', color: 'bg-amber-300 hover:bg-amber-200', cat: 'basics' },
-  { type: 'led', name: 'LED', emoji: '💡', color: 'bg-rose-300 hover:bg-rose-200', cat: 'light' },
-  { type: 'resistor', name: 'Resistor', emoji: '〰️', color: 'bg-lime-300 hover:bg-lime-200', cat: 'basics' },
-  { type: 'switch', name: 'Switch', emoji: '🔘', color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' },
-  { type: 'pot', name: 'Knob', emoji: '🎛️', color: 'bg-violet-300 hover:bg-violet-200', cat: 'basics' },
-  { type: 'ldr', name: 'Light sensor', emoji: '🌞', color: 'bg-orange-300 hover:bg-orange-200', cat: 'sensors' },
-  { type: 'button', name: 'Button', emoji: '🔴', color: 'bg-red-300 hover:bg-red-200', cat: 'basics' },
-  { type: 'buzzer', name: 'Buzzer', emoji: '🔔', color: 'bg-slate-300 hover:bg-slate-200', cat: 'light' },
-  { type: 'motor', name: 'Motor', emoji: '🌀', color: 'bg-cyan-300 hover:bg-cyan-200', cat: 'move' },
-  { type: 'transistor', name: 'Transistor', emoji: '', color: 'bg-purple-300 hover:bg-purple-200', cat: 'control' },
-  { type: 'arduino', name: 'Arduino', emoji: '🟦', color: 'bg-teal-300 hover:bg-teal-200', cat: 'boards' },
-  { type: 'esp32', name: 'ESP32', emoji: '⬛', color: 'bg-slate-400 hover:bg-slate-300', cat: 'boards' },
-  { type: 'breadboard', name: 'Breadboard', emoji: '🔳', color: 'bg-stone-300 hover:bg-stone-200', cat: 'basics' },
-  { type: 'temp', name: 'Temp sensor', emoji: '🌡️', color: 'bg-rose-200 hover:bg-rose-100', cat: 'sensors' },
-  { type: 'distance', name: 'Distance', emoji: '📏', color: 'bg-sky-200 hover:bg-sky-100', cat: 'sensors' },
-  { type: 'pir', name: 'Motion', emoji: '🚶', color: 'bg-lime-200 hover:bg-lime-100', cat: 'sensors' },
-  { type: 'sound', name: 'Sound sensor', emoji: '👂', color: 'bg-purple-200 hover:bg-purple-100', cat: 'sensors' },
-  { type: 'soil', name: 'Soil sensor', emoji: '🌱', color: 'bg-yellow-200 hover:bg-yellow-100', cat: 'sensors' },
-  { type: 'servo', name: 'Servo', emoji: '🦾', color: 'bg-blue-300 hover:bg-blue-200', cat: 'move' },
-  { type: 'rgb', name: 'RGB LED', emoji: '🌈', color: 'bg-fuchsia-300 hover:bg-fuchsia-200', cat: 'light' },
-  { type: 'display', name: 'Screen', emoji: '📺', color: 'bg-green-300 hover:bg-green-200', cat: 'light' },
-  { type: 'relay', name: 'Relay', emoji: '🧲', color: 'bg-indigo-300 hover:bg-indigo-200', cat: 'control' },
-  { type: 'pump', name: 'Pump', emoji: '💧', color: 'bg-sky-300 hover:bg-sky-200', cat: 'move' },
-  { type: 'emagnet', name: 'Electromagnet', emoji: '🧲', color: 'bg-rose-300 hover:bg-rose-200', cat: 'move' },
-  { type: 'car', name: 'Robot car', emoji: '🚗', color: 'bg-orange-300 hover:bg-orange-200', cat: 'move' },
-  ...NEW_SENSORS.map((t) => ({ type: t, name: SENSOR_INFO[t].name, emoji: SENSOR_INFO[t].emoji, color: SENSOR_INFO[t].shelf, cat: 'sensors' as ShelfCat })),
-]
 
 // A short "fingerprint" of what every LED and buzzer is doing, to tell whether a change makes a difference.
 const ledOutcome = (parts: Part[], wires: Wire[], requireResistor: boolean, env: Environment) => {
@@ -158,36 +133,6 @@ const MEASURE_ENDS: Partial<Record<PartType, [TerminalRef['term'], TerminalRef['
   pump: ['a', 'b'],
   emagnet: ['a', 'b'],
   transistor: ['c', 'e'],
-}
-const PART_NAMES: Record<PartType, string> = {
-  lab: 'experiment part', // (a mission gives it its own name)
-  labcell: 'experiment part',
-  battery: 'battery',
-  led: 'LED',
-  resistor: 'resistor',
-  switch: 'switch',
-  pot: 'knob',
-  ldr: 'light sensor',
-  button: 'button',
-  buzzer: 'buzzer',
-  motor: 'motor',
-  transistor: 'transistor',
-  arduino: 'Arduino',
-  esp32: 'ESP32',
-  breadboard: 'breadboard',
-  temp: 'temperature sensor',
-  distance: 'distance sensor',
-  pir: 'motion sensor',
-  sound: 'sound sensor',
-  soil: 'soil sensor',
-  servo: 'servo',
-  rgb: 'RGB LED',
-  display: 'screen',
-  relay: 'relay',
-  pump: 'pump',
-  emagnet: 'electromagnet',
-  car: 'robot car',
-  ...(Object.fromEntries(NEW_SENSORS.map((t) => [t, SENSOR_INFO[t].short])) as Record<NewSensor, string>),
 }
 
 // size of the grab box (and selection outline) for each part
@@ -305,13 +250,17 @@ function freeSpot(size: { w: number; h: number }, W: number, H: number, zones: R
 const gliding = new Set<number>()
 function glide(id: number, x0: number, y0: number, x1: number, y1: number) {
   gliding.add(id)
+  const keepMark = unchangedBuild() // (the game moves this part, not the student: no unsaved change)
   const start = performance.now()
   const frame = (t: number) => {
     const k = Math.min(1, (t - start) / 450)
     const e = 1 - (1 - k) ** 3
     useCircuit.getState().movePart(id, x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)
     if (k < 1) requestAnimationFrame(frame)
-    else gliding.delete(id)
+    else {
+      gliding.delete(id)
+      if (keepMark && !gliding.size) keepMark()
+    }
   }
   requestAnimationFrame(frame)
 }
@@ -411,7 +360,7 @@ function CloseX({ onClick, label, className }: { onClick: () => void; label: str
 }
 
 // 🧪 a teacher shows this mission to the class (MissionDemo.tsx)
-type DemoProps = { finished: boolean; exitLabel: string; onExit: () => void }
+type DemoProps = { title?: string; finished: boolean; exitLabel: string; onExit: () => void }
 
 export default function Playground({ demo }: { demo?: DemoProps }) {
   const parts = useCircuit((s) => s.parts)
@@ -447,6 +396,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const addProbe = useCircuit((s) => s.addProbe)
   const flags = useCircuit((s) => s.flags)
   const addFlags = useCircuit((s) => s.addFlags)
+  const buildName = useCircuit((s) => s.build?.name) // 🎨 the saved Free Build on the board
 
   const svgRef = useRef<SVGSVGElement>(null)
   // remembers which part is being dragged and where we grabbed it
@@ -478,7 +428,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const open = useOpenSteps() // the missions and lessons this student's teacher opened
-  const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && gradeOfStep(i) === gradeOfStep(step))
+  const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && trackOfStep(i) === trackOfStep(step))
   const followingStep = nextOpenStep(open, step)
 
   // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
@@ -1040,7 +990,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const lookAtWorld = showWorld && worldView
 
   // ---------- 💡 code help ----------
-  const solution = current && boardType ? SOLUTIONS[current.id] : undefined
+  const onMyOwn = !demo && isQuickTest(current?.id) // 🎯 the build of a skip test: no Help me, no hints, no code help
+  const solution = current && boardType && !onMyOwn ? SOLUTIONS[current.id] : undefined
   const [helpOpen, setHelpOpen] = useState(false)
   const helpFor = `${current?.id}:${!!demo}`
   const [helpStep, setHelpStep] = useState<HelpStep & { for: string; asked: boolean }>({ for: '', level: 1, at: 0, work: '', asked: false })
@@ -1153,6 +1104,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
   if (wireDropped) message = 'I took that wire away. To start again, tap a dot, then tap the dot where the wire should end.'
 
+  if (onMyOwn && !missionDone && !anyBurnt && !sim.shorted && !untested) message = `🎯 Show what you know! Build this without help: ${steps.find((x) => !x.done)?.label ?? ''}`
+
   // ---------- 💡 hints: right away for a mistake, after 2 minutes for being stuck ----------
   // a mistake: the same order as Volt's messages above (the last one wins), plus the parts to ring
   const ofType = (...t: PartType[]) => parts.filter((p) => t.includes(p.type)).map((p) => p.id)
@@ -1166,7 +1119,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (running && sim.baseTooMuch) mistakeParts = ofType('transistor')
   if (running && boardPart && (sim.overloadedPins.length || sim.boardShorted)) mistakeParts = [boardPart.id]
   if (heldBack && wiringProblem) mistakeParts = wiringProblem.parts
-  const mistake = mistakeParts.length ? message : null
+  const mistake = mistakeParts.length && !onMyOwn ? message : null
   const [shrugged, setShrugged] = useState<string | null>(null) // the mistake hint the kid closed
 
   // stuck: no step done for 2 minutes (the clock restarts with every step, and after "Got it")
@@ -1178,7 +1131,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const t = window.setTimeout(() => setStuckAt(stuckClock), 120_000)
     return () => window.clearTimeout(t)
   }, [current, missionDone, stuckClock, hintRound])
-  const stuck = !!current && !missionDone && stuckAt === stuckClock
+  const stuck = !!current && !onMyOwn && !missionDone && stuckAt === stuckClock
 
   // what to say when stuck: a missing part, then the dots with no wire, then the step itself
   const TERM_WORDS: Record<string, string> = { pos: '+ end', neg: '− end', anode: '+ long leg', cathode: '− short leg', a: 'left leg', b: 'right leg', w: 'middle leg' }
@@ -1203,7 +1156,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- 💡 Help me: the next thing to do, from the mission's wiring plan (guides.ts) ----------
   const [helpOn, setHelpOn] = useState(false)
   const openStep = steps.findIndex((x) => !x.done)
-  const plan = current && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
+  const plan = current && !onMyOwn && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
   // once the step that proves the wiring has passed, help talks about the next step instead
   const wiringProven = !!plan && !wiringProblem && (rawDone[plan.wiring] || steps.slice(plan.wiring + 1).some((x) => x.done))
   // Mission 1: the hand shows every wire without asking (until "Got it")
@@ -1863,15 +1816,18 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               </>
             ) : (
               <>
-                <p className={`flex-1 truncate font-extrabold text-amber-700 ${phone ? 'text-sm' : ''}`}>
-                  {phone ? '🎨 Free Build' : '🎨 Free Build: make any circuit you like!'}
+                <p className={`min-w-0 flex-1 truncate font-extrabold text-amber-700 ${phone ? 'text-sm' : ''}`}>
+                  {demo?.title ? demo.title : buildName ? `🎨 ${buildName}` : phone ? '🎨 Free Build' : '🎨 Free Build: make any circuit you like!'}
                 </p>
-                {nextStepIndex !== -1 && (
+                {!demo && <FreeBuildBar small={phone} />}
+                {!demo && nextStepIndex !== -1 && (
                   <button
                     onClick={() => startStep(nextStepIndex)}
+                    title={nextLabel(nextStepIndex)}
+                    aria-label={nextLabel(nextStepIndex)}
                     className={`shrink-0 rounded-full bg-green-500 font-extrabold text-white shadow hover:bg-green-400 ${phone ? 'px-3 py-1 text-sm' : 'px-4 py-1.5'}`}
                   >
-                    {nextLabel(nextStepIndex)}
+                    {phone ? '➜' : nextLabel(nextStepIndex)}
                   </button>
                 )}
               </>
@@ -2990,7 +2946,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 🧩 Open the code
               </button>
             )}
-            {current && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
+            {current && !onMyOwn && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
               <button
                 onClick={askHelp}
                 className="pointer-events-auto mt-2 mr-2 inline-block rounded-full bg-amber-400 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-amber-500"
@@ -3061,7 +3017,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               <Mascot happy />
               <h2 className="mt-2 text-3xl font-extrabold text-sky-700">🎉 Mission complete!</h2>
               <p className="mt-2 text-lg font-bold text-slate-600">
-                {demo ? 'Keep showing the circuit, or watch the lesson together?' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
+                {onMyOwn ? 'You built it without any help. That counts for skipping this part!' : demo ? 'Keep showing the circuit, or watch the lesson together?' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
                 {ideas.length > 0 && ' Volt has some fun experiments for you to try!'}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -3072,10 +3028,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   🔧 Keep exploring
                 </button>
                 <button
-                  onClick={watchLesson}
+                  onClick={onMyOwn ? exitToMenu : watchLesson}
                   className="rounded-full bg-green-500 px-5 py-3 font-extrabold text-white shadow hover:bg-green-400"
                 >
-                  {demo ? '🎓 Watch the lesson' : '🎓 Watch the lesson & continue ➜'}
+                  {onMyOwn ? '⬅ Back to my course' : demo ? '🎓 Watch the lesson' : '🎓 Watch the lesson & continue ➜'}
                 </button>
               </div>
             </div>

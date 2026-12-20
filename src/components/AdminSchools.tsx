@@ -4,7 +4,7 @@ import type { SchoolRow, StaffClass, StaffTeacher, TeachMode } from '../cloud'
 import { Card, LogoPicker, Message, PassOn, Seats, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
 import type { PassOnNote } from '../staffText'
 import { shrinkLogo } from '../logo'
-import { askSeats, when } from '../staffText'
+import { askBuilds, askSeats, when } from '../staffText'
 
 // ======================================================================
 // Owner only (inside /admin): make one account per school, and look after every teacher.
@@ -24,6 +24,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [teachers, setTeachers] = useState<StaffTeacher[]>([])
   const [classes, setClasses] = useState<StaffClass[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [maxBuilds, setMaxBuilds] = useState<number | null>(null) // 🎨 saved Free Builds per student, for everybody
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
   const [mode, setMode] = useState<TeachMode>('own')
@@ -39,10 +40,13 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
     setSchools(s.data.schools)
     setTeachers(t.data.teachers)
     setClasses(t.data.classes)
+    const b = await OwnerSchools.builds(adminKey)
+    if (b.ok) setMaxBuilds(b.data.max)
   }, [adminKey])
 
   useEffect(() => {
     let alive = true
+    void OwnerSchools.builds(adminKey).then((b) => alive && b.ok && setMaxBuilds(b.data.max))
     void Promise.all([OwnerSchools.list(adminKey), OwnerSchools.teachers(adminKey)]).then(([s, t]) => {
       if (!alive) return
       if (s.ok) setSchools(s.data.schools)
@@ -135,6 +139,20 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           </label>
         </form>
 
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
+          <span>🎨 Each student can save <b>{maxBuilds ?? '…'}</b> Free Builds.</span>
+          <button
+            onClick={() => {
+              const n = askBuilds(null, maxBuilds, null)
+              if (n !== null) void act(OwnerSchools.setBuilds(adminKey, n))
+            }}
+            className={btnSoft}
+          >
+            ✏️ Change
+          </button>
+          <span className="text-slate-500">A school can have its own number (🎨 Builds). Builds saved before stay, also when the number gets smaller.</span>
+        </p>
+
         <div className="space-y-2">
           {schools.map((s) => (
             <div key={s.id} className={`flex flex-wrap items-center gap-2 rounded-xl p-3 ring-1 ${s.status === 'off' ? 'bg-slate-50 opacity-70 ring-slate-200' : 'ring-slate-200'}`}>
@@ -168,6 +186,16 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 className={btnSoft}
               >
                 🎟️ Logins
+              </button>
+              <button
+                onClick={() => {
+                  const n = askBuilds(s.name, s.builds_max, maxBuilds)
+                  if (n !== null) void act(OwnerSchools.setBuilds(adminKey, n, s.id))
+                }}
+                className={btnSoft}
+                title="How many Free Builds each student of this school can save"
+              >
+                🎨 Builds: {s.builds_max ?? maxBuilds ?? '…'}
               </button>
               <button
                 onClick={() =>

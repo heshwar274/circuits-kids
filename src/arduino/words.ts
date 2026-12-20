@@ -45,6 +45,7 @@ export const WORDS: Word[] = [
   { word: 'long', group: 'Boxes', meaning: 'A box for a really big whole number (like millis()).', example: 'long big = 100000;', complete: 'long ' },
   { word: 'bool', group: 'Boxes', meaning: 'A box for true or false.', example: 'bool isOn = true;', complete: 'bool ' },
   { word: 'const', group: 'Boxes', meaning: 'A box whose value can never change.', example: 'const int ledPin = 13;', complete: 'const int ' },
+  { word: '[ ]', group: 'Boxes', meaning: 'A list (array): one name for many boxes in a row. The number in [ ] says which box; the first one is 0.', example: 'int lamps[] = {13, 12, 11};\ndigitalWrite(lamps[0], HIGH); // pin 13', complete: 'int list[] = {1, 2, 3};' },
   { word: '=', group: 'Boxes', meaning: 'Puts a value into a box. It does NOT ask "are they equal?" (that is ==).', example: 'speed = 200;' },
   { word: '++', group: 'Boxes', meaning: 'Adds 1 to a box.', example: 'count++;' },
   { word: '+=', group: 'Boxes', meaning: 'Adds a number to a box.', example: 'brightness += 5;' },

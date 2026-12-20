@@ -1,5 +1,6 @@
 import { makeProgram } from './program'
 import { BOOK_MISSIONS } from './book'
+import { COURSE_MISSIONS } from './course'
 import type { Cond, Program } from './program'
 
 // ======================================================================
@@ -192,5 +193,5 @@ export const SOLUTIONS: Record<string, Program> = {
   ),
 
   // ---------- My school book ----------
-  ...Object.fromEntries(BOOK_MISSIONS.flatMap((b) => (b.program ? [[b.mission.id, b.program]] : []))),
+  ...Object.fromEntries([...BOOK_MISSIONS, ...COURSE_MISSIONS].flatMap((b) => (b.program ? [[b.mission.id, b.program]] : []))),
 }

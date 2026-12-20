@@ -1,13 +1,14 @@
-import { CHAPTERS, PATH } from './path'
+import { CHAPTERS, CHAPTER_STEPS, PATH } from './path'
 
 // ======================================================================
-// 🏅 One badge for every chapter, earned when all its lessons and missions have a star.
+// 🏅 One badge for every chapter (not for the Quick start, which many students skip), earned when all its lessons and missions have a star.
 // Worked out from the stars, so it is saved with the player's progress automatically.
 // ======================================================================
 
 export type Badge = { chapter: number; emoji: string; name: string; ring: string; fill: string }
 
 const FIRST_CLASS_CHAPTER = CHAPTERS.findIndex((c) => c.grade)
+const FIRST_COURSE_CHAPTER = CHAPTERS.findIndex((c) => c.course)
 // same order as CHAPTERS
 export const BADGES: Badge[] = [
   { chapter: 0, emoji: '⚡', name: 'Spark Starter', ring: '#f59e0b', fill: '#fef3c7' },
@@ -26,13 +27,21 @@ export const BADGES: Badge[] = [
     { emoji: '🧭', name: 'Class 9 Engineer', ring: '#2563eb', fill: '#dbeafe' },
     { emoji: '🧬', name: 'Class 10 Expert', ring: '#db2777', fill: '#fce7f3' },
   ].map((b, i) => ({ ...b, chapter: FIRST_CLASS_CHAPTER + i })),
+  // My Arduino course: one badge for a full year, in the same order as the course chapters
+  ...[
+    { emoji: '🎈', name: 'Class 6 Arduino Player', ring: '#ea580c', fill: '#ffedd5' },
+    { emoji: '⌨️', name: 'Class 7 Arduino Coder', ring: '#4f46e5', fill: '#e0e7ff' },
+    { emoji: '📏', name: 'Class 8 Arduino Measurer', ring: '#059669', fill: '#d1fae5' },
+    { emoji: '🛠️', name: 'Class 9 Arduino Designer', ring: '#7c3aed', fill: '#ede9fe' },
+    { emoji: '💡', name: 'Class 10 Arduino Inventor', ring: '#ca8a04', fill: '#fef9c3' },
+  ].map((b, i) => ({ ...b, chapter: FIRST_COURSE_CHAPTER + i })),
 ]
 
 // the lessons and missions of one chapter
 export function chapterItems(chapter: number) {
   const from = PATH.findIndex((p) => p.id === CHAPTERS[chapter].from)
   const next = CHAPTERS[chapter + 1]
-  const to = next ? PATH.findIndex((p) => p.id === next.from) : PATH.length
+  const to = next ? PATH.findIndex((p) => p.id === next.from) : CHAPTER_STEPS
   return PATH.slice(from, to)
 }
 

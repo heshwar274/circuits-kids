@@ -1,6 +1,8 @@
 import { TERMINALS } from './store'
 import type { HistoryItem, Part, PartType, TerminalRef, Wire } from './store'
 import type { Program } from './program'
+import { joinDraft, splitDraft } from './buildRules'
+import type { BuildLink } from './buildRules'
 
 // ======================================================================
 // 💾 A mission's board as a short text, so the circuit is still there when the player comes back.
@@ -36,6 +38,10 @@ export function packBoard(s: Board): string {
   }
   return JSON.stringify(packed)
 }
+
+// the Free Build board also remembers which saved build it is
+export const packDraft = (s: Board & { build: BuildLink | null }) => joinDraft(packBoard(s), s.build)
+export const unpackDraft = (text: string | undefined) => ({ ...unpackBoard(text), build: splitDraft(text).link })
 
 // null = nothing saved, or saved by a version we can't read any more: start fresh
 export function unpackBoard(text: string | undefined) {

@@ -3,6 +3,8 @@ import Menu from './components/Menu'
 import Home from './components/Home'
 import SchoolBook from './components/SchoolBook'
 import type { BookPlace } from './components/SchoolBook'
+import CoursePage from './components/CoursePage'
+import type { CoursePlace } from './components/CoursePage'
 import ClassQuestion from './components/ClassQuestion'
 import Lesson from './components/Lesson'
 import Playground from './Playground'
@@ -10,7 +12,7 @@ import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
 import { refreshAccount, useAuth } from './auth'
-import { bookShown } from './cloud'
+import { bookShown, courseShown } from './cloud'
 import { nextOpenStep, useOpenSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
@@ -29,13 +31,16 @@ function App() {
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
   const showBook = useAuth((s) => bookShown(s.account))
+  const showCourse = useAuth((s) => courseShown(s.account))
 
-  // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Classes
-  const [book, setBook] = useState(false)
+  // which page the student came from: leaving a mission or lesson goes back there
+  const [from, setFrom] = useState<'classes' | 'book' | 'course'>('classes')
   const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
-  const openFrom = (fromBook: boolean) => () => {
-    setBook(fromBook)
+  const [coursePlace, setCoursePlace] = useState<CoursePlace | null>(null)
+  const openFrom = (page: typeof from) => () => {
+    setFrom(page)
     setBookPlace(null)
+    setCoursePlace(null)
     openClasses()
   }
 
@@ -56,7 +61,7 @@ function App() {
   if (screen === 'home')
     return (
       <>
-        <Home completed={completed} player={player} onClasses={openFrom(false)} onSchoolBook={openFrom(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        <Home completed={completed} player={player} onClasses={openFrom('classes')} onSchoolBook={openFrom('book')} onCourse={openFrom('course')} onFreeBuild={() => startStep(-1)} onLogout={logout} />
         <ClassQuestion key={`class-${player?.id ?? 'guest'}`} />
         {party}
       </>
@@ -64,13 +69,15 @@ function App() {
 
   return (
     <>
-      {book && showBook ? (
+      {from === 'course' && showCourse ? (
+        <CoursePage completed={completed} place={coursePlace} onPlace={setCoursePlace} onPick={startStep} onHome={goHome} />
+      ) : from === 'book' && showBook ? (
         <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
       ) : (
         <Menu completed={completed} onPick={startStep} onHome={goHome} />
       )}
 
-      {/* a reading lesson opens on top of the menu (or the school book) */}
+      {/* a reading lesson opens on top of the menu (or the school book, or the course) */}
       {screen === 'lesson' && item?.kind === 'lesson' && (
         <Lesson
           key={item.id}

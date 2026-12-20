@@ -14,7 +14,7 @@ import type { WorldKind } from '../worlds'
 // ======================================================================
 
 // what the test does after Start, one thing after the other (secs: how long it then waits, 1.5 if not given)
-export type Act = { room?: Partial<Room>; light?: number; press?: string | null; knob?: number; knob2?: number; switches?: number; ohms?: number[]; lab?: LabState; secs?: number }
+export type Act = { room?: Partial<Room>; light?: number; press?: string | null; knob?: number; knob2?: number; switches?: number; ohms?: number[]; lab?: LabState; phone?: { switches?: Record<string, boolean>; holds?: Record<string, boolean>; sliders?: Record<string, number> }; secs?: number }
 
 export type BookMission = {
   grade: number
@@ -173,7 +173,8 @@ export const lightSensor = (pin = 'A0'): Piece => ({
   ok: (s) => now(s, 'ldrToAnalog'),
 })
 // a battery motor, switched (and slowed down) by a pin through a transistor
-export const motor = (pin: string, what: string): Piece => ({
+// `more`: motors wired in an earlier piece (the check counts them all)
+export const motor = (pin: string, what: string, more = 0): Piece => ({
   parts: ['battery', 'motor', 'transistor', 'resistor'],
   plan: plan(bat, {
     roles: { m: { type: 'motor' }, tr: { type: 'transistor' }, rb: { type: 'resistor', ohms: 1000 } },
@@ -181,7 +182,7 @@ export const motor = (pin: string, what: string): Piece => ({
   }),
   label: `Wire the motor (${what}) with a transistor on ${pinName(pin)}`,
   hint: `Battery + → motor → C of the transistor. E → battery − and also to GND. ${pinName(pin)} → 1kΩ resistor → B.`,
-  ok: (s) => now(s, 'motorWired'),
+  ok: (s) => now(s, 'motorWired') && (!more || now(s, `motorsWired:${more + 1}`)),
 })
 const viaRelay = (pin: string, parts: PartType[], load: Plan, label: string, hint: string, ok: string): Piece => ({
   parts: ['relay', 'battery', ...parts],
@@ -237,8 +238,16 @@ export type Spec = Pick<Mission, 'words' | 'materials' | 'heater' | 'lamp' | 'ca
   play: Act[]
 }
 
-export function book(grade: number, x: Spec): BookMission {
-  const board = x.board === undefined ? 'arduino' : x.board
+// the same pieces on an ESP32: power is 3V3, and the two I²C wires are pins 21 and 22
+const onEsp = (p: Piece): Piece => {
+  const text = (t: string) => t.replace(/\b5V\b/g, '3V3').replace(/\bA4\b/g, 'pin 21').replace(/\bA5\b/g, 'pin 22')
+  const leg = (l: string) => (l === 'B.A4' ? 'B.D21' : l === 'B.A5' ? 'B.D22' : l)
+  return { ...p, label: text(p.label), hint: text(p.hint), plan: { ...p.plan, nets: p.plan.nets.map((n) => n.map(leg)) } }
+}
+
+export function book(grade: number, given: Spec): BookMission {
+  const board = given.board === undefined ? 'arduino' : given.board
+  const x = board === 'esp32' ? { ...given, pieces: given.pieces.map(onEsp) } : given
   const parts = [...new Set<PartType>([...(board ? [board] : []), ...x.pieces.flatMap((p) => p.parts)])]
   const program = x.loop ? makeProgram(x.setup ?? [], x.loop) : undefined
   const steps: Mission['steps'] = x.pieces.map((p, i) => ({ label: p.label, hint: board && i === 0 ? `Put the ${board === 'esp32' ? 'ESP32' : 'Arduino'} on the board first. ${p.hint}` : p.hint, check: p.ok }))

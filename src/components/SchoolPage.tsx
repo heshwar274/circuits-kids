@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { SchoolApi, schoolManage } from '../cloud'
+import { SchoolApi, schoolBuilds, schoolManage } from '../cloud'
 import type { SchoolHome, Student } from '../cloud'
 import { openSteps } from '../openSteps'
-import { PATH } from '../path'
+import { LESSON_PATH } from '../path'
 import { StudentProgress } from './StudentProgress'
 import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Message, Seats, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
 
@@ -92,7 +92,7 @@ export default function SchoolPage() {
           {error}
         </Message>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} onClose={() => setStudent(null)} />}
     </>
   )
 
@@ -123,7 +123,7 @@ export default function SchoolPage() {
                     {c.name} {!c.active && <span className="text-sm text-slate-500">(closed)</span>}
                   </p>
                   <p className="text-sm font-semibold text-slate-500">
-                    👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? PATH.length} of {PATH.length} lessons open
+                    👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? LESSON_PATH.length} of {LESSON_PATH.length} lessons open · 🤖 {c.course_week ? `course week ${c.course_week}` : 'course hidden'}
                   </p>
                 </div>
               )

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { StaffClass } from '../cloud'
 import { chapterItems } from '../badges'
 import { isOpen, openSteps } from '../openSteps'
-import { CHAPTERS, PATH } from '../path'
+import { CHAPTERS, LESSON_PATH } from '../path'
 import { Message, Popup, btnMain, btnSoft } from './staff'
 
 // ======================================================================
@@ -12,7 +12,7 @@ import { Message, Popup, btnMain, btnSoft } from './staff'
 export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (visible: string[] | null) => Promise<string | null>; onClose: () => void }) {
   const [on, setOn] = useState(() => {
     const open = openSteps(cls.visible)
-    return new Set(PATH.filter((p) => isOpen(open, p.id)).map((p) => p.id))
+    return new Set(LESSON_PATH.filter((p) => isOpen(open, p.id)).map((p) => p.id))
   })
   const [unfolded, setUnfolded] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -28,8 +28,8 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
 
   const submit = async () => {
     setBusy(true)
-    const list = PATH.filter((p) => on.has(p.id)).map((p) => p.id)
-    const err = await save(list.length === PATH.length ? null : list)
+    const list = LESSON_PATH.filter((p) => on.has(p.id)).map((p) => p.id)
+    const err = await save(list.length === LESSON_PATH.length ? null : list)
     setBusy(false)
     if (err) setError(err)
     else onClose()
@@ -38,13 +38,13 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
   return (
     <Popup title={`👁️ Lessons for ${cls.name}`} onClose={onClose}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
-        Students of this class see only what you switch on, and the school book of the class they study in (that one is always open). Stars they already have are kept.
+        Students of this class see only what you switch on, and the school book of the class they study in (that one is always open). The weeks of 🤖 My Arduino course have their own switch on the class card. Stars they already have are kept.
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-auto font-extrabold text-slate-700">
-          {on.size} of {PATH.length} on
+          {on.size} of {LESSON_PATH.length} on
         </span>
-        <button onClick={() => set(PATH.map((p) => p.id), true)} className={btnSoft}>
+        <button onClick={() => set(LESSON_PATH.map((p) => p.id), true)} className={btnSoft}>
           All on
         </button>
         <button onClick={() => setOn(new Set())} className={btnSoft}>
@@ -54,6 +54,7 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
 
       <div className="space-y-2">
         {CHAPTERS.map((ch, ci) => {
+          if (ch.course || ch.quick) return null // (the weeks of 🤖 My Arduino course have their own switch)
           const items = chapterItems(ci)
           const count = items.filter((p) => on.has(p.id)).length
           const open = unfolded === ci

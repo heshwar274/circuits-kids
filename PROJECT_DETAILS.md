@@ -89,7 +89,7 @@ Circuit Kids is a website where children (about 8 to 16 years old) learn electri
 - **🔳 Breadboard** that works like a real one (rows of 5, power rails).
 - **Wire colours**: red = +, black = − / GND, green = others. ✨ Clean wire (square corners).
 - **💾 Saved boards**: every mission's circuit, blocks and code come back.
-- **Free Build**: every part unlocked.
+- **Free Build**: every part unlocked. The board saves itself; 💾 Save keeps a named build in 📂 My builds. Teachers see builds (and the unfinished board), give 1 to 3 stars and a comment. The owner sets how many builds a student can save.
 
 ### Coding
 - **🧩 Blocks** (`src/program.ts`), shown as real code too.
@@ -1105,6 +1105,23 @@ async function newSession(env: Env, playerId: string): Promise<string> {
 
 ---
 
+### 🤖 Arduino courses (320 missions, 160 teacher sessions; not live yet on 19 December 2026)
+
+One course per class (6 to 10), 32 weeks, 2 missions a week, in `src/course/class6a.ts` … `class10b.ts`; `kit.ts` turns the short specs into missions, programs and wiring plans. Mission ids: `a7-12b` = Class 7, week 12, second mission. A class sees the weeks its teacher opened (`classes.course_week`, 0 = hidden); a student without a class opens the next week by finishing this one.
+
+#### 🎪 Lively lessons for Class 6 (not live yet)
+
+- **🎪 Class 6 teacher sessions are lively lessons (built 19 December 2026, NOT live):** all 32 weeks: 🎁 mystery part (3 clues) and 🔍 meet the part (11 parts, with moving pictures), 🙋 be the Arduino (role play), 🤔 vote: what will happen?, 🧪 on the table (with a kit or without), 🏆 team challenge with 3 levels. A 👩‍🏫 line on every page tells the teacher what to do. 39 to 49 minutes; the typed code is now an extra at the end.
+- 🎒 Month 1 to 8 above the Class 6 sessions: a page to print with everything to bring.
+- Files: `src/teach/lively6.ts`, `src/teach/partCards.ts`, `PartPicture`, `PrepareMonth`. Other classes can get the same slides: give them a list like `LIVELY_6`.
+
+#### 🚀 Quick start and skip tests (21 missions, 8 tests, 7 teacher sessions; not live yet)
+
+- **🚀 Quick start (built 19 December 2026, NOT live):** short weeks before week 1 for students who did not do the class before. 7 weeks, 21 missions: Class 7 gets 2 weeks, Class 8 gets 3, Class 9 gets 4, Class 10 gets 5, Class 6 none.
+- **🎯 Skip tests (8: the basics + each Quick start week):** 5 questions from a set of 12 (4 must be right) + one build without help. Not passed: finish one more mission, then try again. This replaces "I know this".
+- Without a class, the basics and the Quick start come before week 1 (who has already begun the course goes on). In a class the teacher decides: class card → "🚀 Quick start: On/Off" (starts off), "🎯 Results" (who passed, hard questions, "Let skip"). 7 teacher sessions; teaching one switches it on.
+- Files: `src/course/quickContent.ts`, `src/course/quick.ts`, `QuickUnit`, `QuickTest`, `ClassQuick`; `classes.quick_start` in the database; `marks` in the saved progress.
+
 ## 11. Parts, sensors, worlds, libraries
 
 **Parts** (`PartType` in `src/store.ts`): battery, LED (red, green, yellow, blue, white), resistor, switch, potentiometer, LDR, push button, buzzer, motor, transistor, Arduino Uno, ESP32, breadboard, temperature sensor, distance sensor, motion (PIR), sound sensor, soil moisture, servo, RGB LED, 16×2 LCD screen (I2C), relay, water pump, electromagnet, robot car, 🔬 experiment parts, and the "Sensors in real life" modules.
@@ -1141,10 +1158,11 @@ Clear local login limits: `npx wrangler d1 execute circuits-kids-db --local --co
 |---|---|
 | `npm run build` | TypeScript types + production build |
 | `npm run lint` | Code style and React rules |
-| `npm run test:missions` | Plays every school-book mission with its finished circuit, as blocks and typed code (164 pass) |
-| `npm run test:teach` | Every teaching session: all missions and lessons covered once, every program runs |
+| `npm run test:missions` | Plays every school-book and course mission with its finished circuit, as blocks and typed code (513 pass). In parts side by side: `… test-missions.js "" 1/3` |
+| `npm run test:teach` | Every teaching session: all missions and lessons covered once, every program runs. In parts side by side: `… test-teach.js 1/3` |
 | `npm run test:how` | How-written record and Volt's questions for every mission with an answer |
 | `npm run test:real` | ⬆ Upload with a pretend Uno (`scripts/pretendUno.ts`) |
+| `npm run test:builds` | Saved Free Builds: save, open, the owner's number, unfinished boards, stars and comments, who may see what (needs the local server) |
 | `npm run test:schools` | End to end: owner → school → teachers → classes → students, one device, how-written, school book switch (needs the local server and `ADMIN_PASSWORD`) |
 | `npm run make:finished` | Re-draws finished circuits (`src/finishedCircuits.ts`) after a wiring plan changes |
 | `npm run lab:sheet` | Picture sheet of the experiments for checking by eye |

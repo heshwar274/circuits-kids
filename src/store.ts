@@ -11,7 +11,8 @@ import type { Finished } from './finished'
 
 import { EMPTY_SKETCH } from './arduino/empty'
 import { savedBoard, savedCode } from './progress'
-import { unpackBoard } from './savedBoard'
+import { unpackBoard, unpackDraft } from './savedBoard'
+import type { BuildLink } from './buildRules'
 import { LIBRARIES } from './libraries'
 import { DEFAULT_SENSOR_ROOM, NEW_SENSORS, SENSOR_INFO } from './sensors'
 import type { NewSensor, SensorRoom } from './sensors'
@@ -335,6 +336,8 @@ type CircuitState = {
   code: string // the typed Arduino code for the board on this mission
   lang: 'blocks' | 'code' // which one the board runs
 
+  build: BuildLink | null // 🎨 Free Build: the saved build on the board (builds.ts), null = not saved yet
+
   addPart: (type: PartType) => void
   movePart: (id: number, x: number, y: number) => void
   updatePart: (id: number, patch: Partial<Part>) => void
@@ -351,6 +354,8 @@ type CircuitState = {
   demo: null | 'build' | 'finished'
   demoRound: number // a new number for every start of a demo
   ownLibraries: string[] // the player's own libraries, put back after the demo
+  openBuild: (board: string, code: string, link: BuildLink | null) => void // 🎨 a saved build on the Free Build board
+  demoBuild: (board: string, code: string) => void // a teacher looks at a student's Free Build: nothing of it is saved
   startDemo: (index: number, finished?: Finished) => void // with `finished`: parts, wires and code are already in place
   endDemo: () => void
   completeStep: (id: string) => void
@@ -438,6 +443,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   program: EMPTY_PROGRAM,
   code: EMPTY_SKETCH,
   lang: 'code',
+  build: null,
 
   addPart: (type) =>
     set((state) => {
@@ -596,12 +602,24 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             flags: [],
             ...buildCircuit(PATH[index]?.kind === 'mission' ? startCircuit(PATH[index].mission) : undefined),
             history: [],
+            build: null,
             // the circuit (and the blocks) the player built here before
+            ...(!fresh && !state.demo && index === -1 ? unpackDraft(savedBoard('free')) : null),
             ...(!fresh && !state.demo && PATH[index]?.kind === 'mission' ? unpackBoard(savedBoard(PATH[index].id)) : null),
             selected: null,
             running: false,
           },
     ),
+
+  openBuild: (board, code, link) => {
+    get().startStep(-1, true)
+    set({ ...unpackBoard(board), code: code || EMPTY_SKETCH, build: link })
+  },
+  demoBuild: (board, code) => {
+    set((state) => ({ demo: 'finished', ownLibraries: state.demo ? state.ownLibraries : state.libraries }))
+    get().startStep(-1, true)
+    set((state) => ({ ...unpackBoard(board), code: code || EMPTY_SKETCH, demoRound: state.demoRound + 1, libraries: LIBRARIES.filter((l) => !l.builtIn).map((l) => l.id) }))
+  },
 
   demo: null,
   demoRound: 0,

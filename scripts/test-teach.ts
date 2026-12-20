@@ -1,5 +1,5 @@
 // Checks every teaching session: all missions and lessons are covered once, and every program really runs.
-// Run: npm run test:teach
+// Run: npm run test:teach. In parts side by side: node …/test-teach.js 1/3 (each part takes every 3rd session and mission; part 1 also does the rest)
 import { compile } from '../src/arduino/lang'
 import { newRunner, runRunner } from '../src/arduino/run'
 import type { Runner } from '../src/arduino/run'
@@ -15,12 +15,15 @@ import { canPlug, plugsOf, snapToHoles } from '../src/breadboard'
 import { stripOf } from '../src/breadboardShape'
 import { DEFAULT_ROOM, TERMINALS, buildCircuit } from '../src/store'
 import type { Part, PartType } from '../src/store'
+import { BASICS, UNITS, isQuickTest, quickUnits, quizMarks, unitState } from '../src/course/quick'
 import { barMagnet, clipsLifted, fieldAt, fieldLines } from '../src/magnets'
 import type { World } from '../src/program'
 import { BOOKS, needsBoard } from '../src/schoolBooks'
-import { SESSIONS, canRun, demoCode, pagesOf } from '../src/teach'
+import { SESSIONS, canRun, demoCode, lessonMinutes, pagesOf, prepareMonth } from '../src/teach'
 
 let failures = 0
+const [PART, PARTS] = (process.argv[2] ?? '1/1').split('/').map(Number)
+const mine = (_: unknown, i: number) => i % PARTS === PART - 1
 const check = (ok: boolean, what: string) => {
   if (!ok) {
     console.log(`✗ ${what}`)
@@ -29,7 +32,7 @@ const check = (ok: boolean, what: string) => {
 }
 
 // run a program for some pretend seconds; `pressed` pins are held down
-function run(code: string, board: 'arduino' | 'esp32', ms: number, opts: { analog?: number; pressed?: string[]; floating?: boolean } = {}) {
+function run(code: string, board: 'arduino' | 'esp32', ms: number, opts: { analog?: number; pressed?: string[]; floating?: boolean; tick?: number } = {}) {
   const c = compile(code)
   if (!c.ok) return { error: `line ${c.error.line}: ${c.error.msg}`, r: null, seen: [] as string[] }
   const r: Runner = newRunner(c.sketch, board, 0)
@@ -48,7 +51,7 @@ function run(code: string, board: 'arduino' | 'esp32', ms: number, opts: { analo
     bus: () => 0,
   }
   const seen: string[] = [] // each new state of the output pins
-  for (let t = 0; t <= ms; t += 10) {
+  for (let t = 0; t <= ms; t += opts.tick ?? 10) {
     runRunner(r, w, t)
     const now = [...r.out.drive].map(([p, d]) => `${p}:${d.mode === 'out' ? d.duty : 'weak'}`).join(' ')
     if (seen[seen.length - 1] !== now) seen.push(now)
@@ -72,7 +75,7 @@ for (const b of BOOKS)
 
 // ---------- every step is in exactly one session, in its own chapter ----------
 const all = SESSIONS.flatMap((s) => s.steps)
-for (const p of PATH) check(all.filter((id) => id === p.id).length === 1, `${p.id} must be in exactly one session (found ${all.filter((id) => id === p.id).length})`)
+for (const p of PATH.filter((x) => !isQuickTest(x.id))) check(all.filter((id) => id === p.id).length === 1, `${p.id} must be in exactly one session (found ${all.filter((id) => id === p.id).length})`)
 for (const s of SESSIONS) {
   const ids = chapterItems(s.chapter).map((p) => p.id)
   for (const id of s.steps) check(ids.includes(id), `${s.title}: "${id}" is not in ${CHAPTERS[s.chapter].title}`)
@@ -80,29 +83,76 @@ for (const s of SESSIONS) {
   check(s.asks.length >= 2 && !!s.high.text, `${s.title}: needs questions and a high-end example`)
 }
 
+// ---------- 🚀 Quick start: the skip tests ----------
+check(Object.keys(UNITS).length === 7 && quickUnits(6).length === 0 && quickUnits(10).length === 5, 'Quick start: 2 weeks for Class 7, 3 for 8, 4 for 9, 5 for 10')
+for (const u of [BASICS, ...Object.values(UNITS)]) {
+  check(u.quiz.length === 12 && new Set(u.quiz.map((q) => q.q + (q.code ?? ''))).size === 12, `${u.id}: needs 12 different questions`)
+  check(PATH.some((p) => p.id === u.test) && u.steps.every((id) => PATH.some((p) => p.id === id)), `${u.id}: a mission is missing`)
+  for (const q of u.quiz) {
+    check(new Set(q.options).size === 3, `${u.id}: "${q.q}" has an answer twice`)
+    check(!!u.steps[q.m - 1], `${u.id}: "${q.q}" belongs to no mission`)
+  }
+  for (let m = 1; m <= 3; m++) check(u.quiz.filter((q) => q.m === m).length >= 3, `${u.id}: too few questions for mission ${m}`)
+  // the way through: a try that fails, one mission, a new try, the build
+  const first = quizMarks(u, [0, 1], [])
+  check(first.includes(`${u.id}-try1`) && !first.includes(`${u.id}-quiz`), `${u.id}: 3 of 5 right is not enough`)
+  check(unitState(u, [], []).canTry && !unitState(u, [], first).canTry && unitState(u, [u.steps[0]], first).canTry, `${u.id}: a new try comes after one mission`)
+  const second = [...first, ...quizMarks(u, [2], first)]
+  check(second.includes(`${u.id}-quiz`) && unitState(u, [], second).way === null, `${u.id}: the quiz alone does not skip`)
+  check(unitState(u, [u.test], []).way === null && unitState(u, [u.test], second).way === 'tested', `${u.id}: quiz and build together skip`)
+  check(unitState(u, u.steps, []).way === 'learned' && unitState(u, [], [`${u.id}-skip`]).way === 'teacher', `${u.id}: missions done, or the teacher`)
+}
+
+// ---------- 🎪 lively lessons ----------
+const lively = SESSIONS.filter((s) => s.lively)
+check(lively.length === 32 && lively.every((s) => s.id.startsWith('a6-')), `all 32 weeks of Class 6 are lively lessons (${lively.length})`)
+const met = new Set<string>()
+for (const s of lively) {
+  const v = s.lively!
+  const pages = pagesOf(s)
+  v.meet?.forEach((p) => {
+    check(!met.has(p), `${s.title}: ${p} was met before`)
+    met.add(p)
+  })
+  for (const item of s.items)
+    if (item.kind === 'mission') for (const p of item.mission.parts) check(met.has(p) || (p === 'resistor' && s.id === 'a6-1a'), // (week 1: the card of the LED tells why it needs a resistor; its own card comes in week 2)
+      `${s.title}: the class uses ${p} and has not met it`)
+  check(new Set(v.vote.options).size === 3 && !!v.vote.options[v.vote.answer], `${s.title}: the vote needs 3 different answers`)
+  check(v.act.steps.length >= 3 && v.table.steps.length >= 3 && !!v.table.safe, `${s.title}: something is missing`)
+  check(!v.table.show || PATH.some((p) => p.id === v.table.show), `${s.title}: the mission to show is missing`)
+  const minutes = lessonMinutes(s)
+  check(minutes >= 35 && minutes <= 50, `${s.title}: ${minutes} minutes do not fit one lesson`)
+  check(pages.every((p) => p.kind === 'lesson' || p.kind === 'mission' || p.kind === 'finish' || p.beats.length > 0), `${s.title}: a page has nothing to say`)
+  check(prepareMonth([s]).weeks.length === 1, `${s.title}: is not on the page to print`)
+}
+const answers = [0, 1, 2].map((n) => lively.filter((s) => s.lively!.vote.answer === n).length)
+check(answers.every((n) => n >= 8), `the right answers are spread over A, B and C (${answers.join(', ')})`)
+
 // ---------- every program runs ----------
 let programs = 0
 const shown: string[] = []
-for (const s of SESSIONS) {
+for (const s of SESSIONS.filter(mine)) {
   for (const d of s.demos) {
     const code = demoCode(d)
+    const board = d.board ?? s.board
     if (!canRun(code)) {
       shown.push(`${s.title}: ${d.title}`)
-      check(s.board === 'esp32', `${s.title}: "${d.title}" does not compile: ${run(code, s.board, 0).error}`)
+      check(board === 'esp32', `${s.title}: "${d.title}" does not compile: ${run(code, board, 0).error}`)
       continue
     }
     programs++
-    const res = run(code, s.board, 12_000)
+    const res = run(code, board, 12_000, { tick: 50 })
     check(!res.error, `${s.title}: "${d.title}": ${res.error}`)
   }
   if (s.bug) {
     programs++
-    check(!run(s.bug.fixed, s.board, 5000).error, `${s.title}: the fixed program must run`)
+    check(!run(s.bug.fixed, s.board, 5000, { tick: 50 }).error, `${s.title}: the fixed program must run`)
     check(s.bug.code !== s.bug.fixed, `${s.title}: bug and fix are the same`)
   }
 }
 
 // ---------- the coding demos and bugs do what the teacher says they do ----------
+if (PART === 1) {
 const coding = SESSIONS.filter((s) => s.chapter === 2 && s.demos.length > 0) // (the breadboard session has no code)
 const serial = (code: string, ms = 5000, opts = {}) => run(code, 'arduino', ms, opts).r?.out.serial ?? []
 const lamp = (code: string, ms: number, opts = {}) => run(code, 'arduino', ms, opts).seen
@@ -150,12 +200,14 @@ for (let i = 0; i < CHAPTERS.length; i++)
 const old = PATH.filter((p) => !['learn-magnets', 'learn-electromagnets', 'learn-generators'].includes(p.id)).map((p) => p.id)
 check(hasBadge(1, old, [BADGES[1].name]) && !hasBadge(1, old), 'a badge earned before the magnet lessons stays')
 
-console.log(`${SESSIONS.length} sessions (${coding.length} for coding), ${programs} programs run.`)
-console.log(`Shown only, not run (they need a phone): ${shown.join('; ') || 'none'}`)
 const minutes = coding.map((s) => `${s.no}. ${s.title}: ${pagesOf(s).reduce((n, p) => n + p.minutes, 0)} min`)
 console.log(minutes.join('\n'))
+}
+
+console.log(`${SESSIONS.length} sessions, ${programs} programs run in this part.`)
+console.log(`Shown only, not run (they need a phone): ${shown.join('; ') || 'none'}`)
 // ✨ the teacher's finished demos: every mission has its circuit (wired like the plan) and its code
-for (const p of PATH) {
+for (const p of PATH.filter(mine)) {
   if (p.kind !== 'mission') continue
   const done = finishedMission(p.mission)
   check(!!done, `${p.id}: no finished circuit (run npm run make:finished)`)

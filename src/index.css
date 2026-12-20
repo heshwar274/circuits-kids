@@ -146,3 +146,14 @@ body {
     display: none;
   }
 }
+/* 🖨️ a page to print: only the sheet, not the app behind it */
+@media print {
+  body:has(.print-sheet) #root,
+  .no-print {
+    display: none;
+  }
+  .print-sheet {
+    position: static;
+    overflow: visible;
+  }
+}

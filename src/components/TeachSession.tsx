@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { canSpeak, narrate, splitSentences } from '../narrator'
 import { CHAPTERS } from '../path'
 import { demoCode, pagesOf } from '../teach'
-import type { Session } from '../teach'
+import type { Page, Session } from '../teach'
+import { PART_CARDS } from '../teach/partCards'
 import Lesson from './Lesson'
 import LiveCode from './LiveCode'
 import Mascot from './Mascot'
 import MissionDemo from './MissionDemo'
 import type { DemoMode } from './MissionDemo'
+import PartPicture from './PartPicture'
 
 // ======================================================================
 // ▶ Teaching one session, full screen for the projector.
@@ -21,6 +24,24 @@ const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'neares
 const round = 'flex h-12 min-w-12 items-center justify-center rounded-full px-4 text-lg font-extrabold transition active:scale-95 disabled:opacity-30'
 const box = 'rounded-3xl bg-white p-6 text-2xl font-bold leading-relaxed text-slate-800 shadow-lg'
 
+// 🎪 lively lessons: one short line on each page that tells the teacher what to do
+const TIP: Partial<Record<Page['kind'], string>> = {
+  start: 'Ask, then wait. Take three answers before you press Next, and do not say yet who is right.',
+  mystery: 'Hold the real part hidden in your hand, if you have one. Read one clue, let the class guess, then press Next.',
+  meet: 'Pass the real part around the class. If there is a yellow button, press it to show what the part does.',
+  act: 'Everybody stands up. Read one step, let the class do it, then press Next.',
+  mission: 'Build it live: ask the class for the next wire or block, and let students come to the front.',
+  vote: 'Read A, B and C. Everybody must vote with a raised hand. Press Next only after the vote.',
+  ideas: 'Short! Say it in your own words, with an example from your town.',
+  experiment: 'Put the things on the tables before the lesson. Short of time? One team does it at the front.',
+  challenge: 'Teams of 3 or 4. Everybody begins with level 1. Say how many minutes are left.',
+  high: 'One minute. Ask: who has seen this before?',
+  asks: 'Ask somebody who has been quiet today.',
+  finish: 'Praise one good mistake of today. Then open the missions for the class.',
+  code: 'Only if there is time, or for students who want to see real code. Class 6 works with blocks.',
+}
+const levelName = ['🟢 Easy', '🟡 Medium', '🔴 Hard']
+
 type Props = { session: Session; className: string; taught: boolean; onTaught: () => Promise<string | null>; onClose: () => void }
 
 export default function TeachSession({ session, className, taught, onTaught, onClose }: Props) {
@@ -30,7 +51,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(() => !canSpeak || localStorage.getItem('lesson-muted') === '1')
   const [lesson, setLesson] = useState(false) // the animated lesson is open on top
-  const [demo, setDemo] = useState<DemoMode | null>(null) // the page's mission is open on top
+  const [demo, setDemo] = useState<{ id: string; mode: DemoMode } | null>(null) // a mission is open on top
   const [spoken, setSpoken] = useState(-1) // the sentence being read aloud
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,8 +83,8 @@ export default function TeachSession({ session, className, taught, onTaught, onC
     if (!playing || lesson || !text) return
     return narrate(splitSentences(text), 0, muted, setSpoken, () => {
       setSpoken(-1)
-      const classAnswers = (page.kind === 'asks' && beat % 2 === 0) || (page.kind === 'bug' && beat === 0) || (page.kind === 'start' && beat === 0)
-      const timeToTry = page.kind === 'experiment' || (beat === lastBeat && (page.kind === 'code' || page.kind === 'bug'))
+      const classAnswers = (page.kind === 'asks' && beat % 2 === 0) || (page.kind === 'bug' && beat === 0) || (page.kind === 'start' && beat === 0) || (page.kind === 'vote' && beat === 0) || (page.kind === 'mystery' && beat < lastBeat)
+      const timeToTry = page.kind === 'experiment' || page.kind === 'act' || page.kind === 'challenge' || (beat === lastBeat && (page.kind === 'code' || page.kind === 'bug'))
       const nothingToRead = beat === lastBeat && !pages[at + 1]?.beats.length
       if (classAnswers || timeToTry || nothingToRead) setPlaying(false)
       if (!classAnswers && !timeToTry) next()
@@ -101,6 +122,14 @@ export default function TeachSession({ session, className, taught, onTaught, onC
         {s}{' '}
       </span>
     ))
+
+  const showIt = (id: string, label: string) => (
+    <p className="text-center">
+      <button onClick={() => setDemo({ id, mode: 'finished' })} className="rounded-full bg-green-700 px-8 py-4 text-2xl font-extrabold text-white shadow-lg hover:bg-green-600">
+        {label}
+      </button>
+    </p>
+  )
 
   const body = () => {
     switch (page.kind) {
@@ -147,11 +176,11 @@ export default function TeachSession({ session, className, taught, onTaught, onC
               ))}
             </ol>
             <div className="grid gap-4 sm:grid-cols-2">
-              <button onClick={() => setDemo('build')} className={`${way} bg-white text-sky-800 ring-4 ring-sky-400 hover:bg-sky-50`}>
+              <button onClick={() => setDemo({ id: page.item.id, mode: 'build' })} className={`${way} bg-white text-sky-800 ring-4 ring-sky-400 hover:bg-sky-50`}>
                 🔨 Build it live
                 <span className="text-lg font-bold">Start like the students and do every step together</span>
               </button>
-              <button onClick={() => setDemo('finished')} className={`${way} bg-green-700 text-white hover:bg-green-600`}>
+              <button onClick={() => setDemo({ id: page.item.id, mode: 'finished' })} className={`${way} bg-green-700 text-white hover:bg-green-600`}>
                 ✨ Show it finished
                 <span className="text-lg font-bold">Everything is in place: press Start and explain</span>
               </button>
@@ -174,12 +203,17 @@ export default function TeachSession({ session, className, taught, onTaught, onC
           </div>
         )
       case 'experiment': {
-        const { need, steps, see, safe } = page.experiment
+        const { need, steps, see, safe, noKit, show } = page.experiment
         return (
           <div className="mx-auto max-w-4xl space-y-4">
             <div className={box}>
               <p className="mb-1 font-extrabold text-sky-700">🎒 You need</p>
               <p>{need.join(' · ')}</p>
+              {noKit && (
+                <p className="mt-3 text-xl text-slate-600">
+                  <b>No kit?</b> {noKit}
+                </p>
+              )}
             </div>
             <p className="rounded-2xl bg-rose-50 px-5 py-3 text-2xl font-bold text-rose-950 ring-2 ring-rose-200">⚠️ {safe}</p>
             {steps.map((s, i) =>
@@ -191,6 +225,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
               ) : null,
             )}
             {beat === lastBeat && <p ref={intoView} className="rounded-2xl bg-emerald-50 px-5 py-3 text-2xl font-bold text-emerald-950 ring-2 ring-emerald-200">👀 {say(see, true)}</p>}
+            {show && showIt(show, '✨ Show it on the screen')}
           </div>
         )
       }
@@ -201,7 +236,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
         return (
           <div className="mx-auto max-w-7xl space-y-4">
             <p className="rounded-2xl bg-white px-5 py-3 text-2xl font-bold text-slate-800 shadow">🗣️ {say(page.beats[beat], true)}</p>
-            <LiveCode key={beat} source={source} full={demoCode(page.demo)} board={session.board} highlight={[total - fresh + 1, total]} />
+            <LiveCode key={beat} source={source} full={demoCode(page.demo)} board={page.demo.board ?? session.board} highlight={[total - fresh + 1, total]} />
             {beat === lastBeat && page.demo.change.length > 0 && (
               <div className="rounded-2xl bg-amber-50 px-5 py-3 text-xl font-bold text-amber-950 ring-2 ring-amber-200">
                 <p className="font-extrabold">🧪 Try with the class</p>
@@ -221,6 +256,123 @@ export default function TeachSession({ session, className, taught, onTaught, onC
             <p className="rounded-2xl bg-rose-50 px-5 py-3 text-2xl font-bold text-rose-950 ring-2 ring-rose-200">🐞 {say(bug.ask, beat === 0)}</p>
             {beat >= 1 && <p className="rounded-2xl bg-emerald-50 px-5 py-3 text-2xl font-bold text-emerald-950 ring-2 ring-emerald-200">✅ {say(bug.why, true)}</p>}
             <LiveCode key={beat} source={source} full={bug.fixed} board={session.board} floating={bug.floating} />
+          </div>
+        )
+      }
+      case 'mystery': {
+        const shown = beat === lastBeat
+        return (
+          <div className="mx-auto grid max-w-5xl items-center gap-6 md:grid-cols-2">
+            <div className="space-y-4">
+              {page.beats.slice(0, lastBeat).map((clue, i) =>
+                i <= beat ? (
+                  <p key={clue} className={`${box} ${i === beat ? 'ring-4 ring-amber-400' : ''}`}>
+                    <span className="mr-2 text-amber-700">Clue {i + 1}.</span>
+                    {say(clue, i === beat)}
+                  </p>
+                ) : null,
+              )}
+            </div>
+            {shown ? (
+              <div className="space-y-3 text-center">
+                <PartPicture key={page.part} id={page.part} />
+                <p className="text-3xl font-extrabold text-sky-800">{say(page.beats[lastBeat], true)}</p>
+              </div>
+            ) : (
+              <p className="text-center text-[10rem] leading-none" aria-label="What is it?">
+                🎁
+              </p>
+            )}
+          </div>
+        )
+      }
+      case 'meet': {
+        const card = PART_CARDS[page.part]
+        const line = (i: number, head: string, text: ReactNode) =>
+          beat >= i && (
+            <div ref={beat === i ? intoView : undefined} className={`rounded-2xl bg-white px-5 py-3 text-xl font-bold text-slate-800 shadow ${beat === i ? 'ring-4 ring-sky-400' : ''}`}>
+              <p className="font-extrabold text-sky-700">{head}</p>
+              {text}
+            </div>
+          )
+        return (
+          <div className="mx-auto grid max-w-6xl items-start gap-5 md:grid-cols-2">
+            <div className="space-y-3 text-center">
+              <PartPicture key={page.part} id={page.part} />
+              <p className="text-3xl font-extrabold text-sky-800">{card.name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase())}</p>
+            </div>
+            <div className="space-y-3">
+              {line(0, 'What it does', say(page.beats[0], beat === 0))}
+              {line(
+                1,
+                'Its legs',
+                <ul>
+                  {card.legs.map(([leg, what]) => (
+                    <li key={leg}>
+                      ▸ <b>{leg}</b>: {what}
+                    </li>
+                  ))}
+                </ul>,
+              )}
+              {line(2, 'Where you find it', card.where.join(' · '))}
+              {line(3, '⚠️ Be kind to it', say(card.care, beat === 3))}
+            </div>
+          </div>
+        )
+      }
+      case 'act':
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            {page.beats.map((s, i) =>
+              i <= beat ? (
+                <p key={s} ref={i === beat ? intoView : undefined} className={`${box} ${i === beat ? 'ring-4 ring-violet-400' : 'opacity-70'}`}>
+                  <span className="mr-2 text-violet-700">{i + 1}.</span>
+                  {say(s, i === beat)}
+                </p>
+              ) : null,
+            )}
+          </div>
+        )
+      case 'vote': {
+        const { q, options, answer, why, test } = session.lively!.vote
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            <p className={box}>{q}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {options.map((o, i) => (
+                <p
+                  key={o}
+                  className={`rounded-3xl p-5 text-2xl font-bold shadow-lg transition ${beat === 0 ? 'bg-white text-slate-800' : i === answer ? 'bg-emerald-100 text-emerald-950 ring-4 ring-emerald-500' : 'bg-white text-slate-500'}`}
+                >
+                  <span className="block text-4xl font-extrabold text-violet-700">{'ABC'[i]}</span>
+                  {o}
+                </p>
+              ))}
+            </div>
+            {beat === 1 && <p className="rounded-2xl bg-emerald-50 px-5 py-3 text-2xl font-bold text-emerald-950 ring-2 ring-emerald-200">✅ {why}</p>}
+            {showIt(session.steps[test === 'a' ? 0 : 1], '▶ Test it on the screen')}
+          </div>
+        )
+      }
+      case 'challenge': {
+        const { task, levels, win } = session.lively!.challenge
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            <p className={`${box} text-center !text-3xl`}>{say(task, beat === 0)}</p>
+            {levels.map((l, i) =>
+              beat > i ? (
+                <p key={l} ref={beat === i + 1 ? intoView : undefined} className={`${box} ${beat === i + 1 ? 'ring-4 ring-amber-400' : ''}`}>
+                  <span className="mr-2 whitespace-nowrap font-extrabold">{levelName[i]}:</span>
+                  {say(l, beat === i + 1)}
+                </p>
+              ) : null,
+            )}
+            {beat === lastBeat && (
+              <p ref={intoView} className="rounded-2xl bg-amber-50 px-5 py-3 text-2xl font-bold text-amber-950 ring-2 ring-amber-200">
+                🏆 {say(win, true)}
+              </p>
+            )}
+            {showIt(session.steps[1], '🔧 Open the mission to change it')}
           </div>
         )
       }
@@ -290,7 +442,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
           ✕ <span className="ml-1 hidden sm:inline">Close</span>
         </button>
         <p className="min-w-0 flex-1 truncate text-lg font-extrabold text-slate-800">
-          {CHAPTERS[session.chapter].emoji} Session {session.no}: {session.title}
+          {CHAPTERS[session.chapter].emoji} {CHAPTERS[session.chapter].course || CHAPTERS[session.chapter].quick ? '' : `Session ${session.no}: `}{session.title}
         </p>
         <button
           onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())}
@@ -304,8 +456,9 @@ export default function TeachSession({ session, className, taught, onTaught, onC
 
       <main key={at} className="flex-1 overflow-y-auto px-4 py-6">
         <h1 className="mb-5 text-center text-3xl font-extrabold text-sky-800 sm:text-4xl">
-          {page.title} <span className="whitespace-nowrap text-lg text-slate-500">about {page.minutes} min</span>
+          {page.title} <span className="whitespace-nowrap text-lg text-slate-500">{page.extra ? 'extra, if there is time' : `about ${page.minutes} min`}</span>
         </h1>
+        {session.lively && TIP[page.kind] && <p className="mx-auto mb-5 max-w-4xl rounded-2xl bg-sky-200/70 px-4 py-2 text-center text-base font-bold text-sky-950">👩‍🏫 {TIP[page.kind]}</p>}
         {body()}
       </main>
 
@@ -340,7 +493,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
         </button>
       </footer>
 
-      {demo && page.kind === 'mission' && <MissionDemo id={page.item.id} mode={demo} exitLabel="← Back to the session" onClose={() => setDemo(null)} />}
+      {demo && <MissionDemo id={demo.id} mode={demo.mode} exitLabel="← Back to the session" onClose={() => setDemo(null)} />}
 
       {lesson && page.kind === 'lesson' && (
         <Lesson

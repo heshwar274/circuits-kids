@@ -1,13 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { TeacherApi } from '../cloud'
+import { TeacherApi, teacherBuilds } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
-import { PATH } from '../path'
+import { coursePlace } from '../course'
+import { LESSON_PATH } from '../path'
+import ClassBuilds from './ClassBuilds'
 import { ClassBooks } from './ClassBooks'
 import { ClassLessons } from './ClassLessons'
 import { StudentProgress } from './StudentProgress'
-import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
+import { Card, ChangePassword, Code, CopyButton, CourseWeeks, LoginBox, Message, Seats, Shell, StudentsTable, btnMain, btnSoft, input } from './staff'
 
 // ======================================================================
 // 👩‍🏫 /teacher: ask for an account (with the school code), log in, and see your students' progress.
@@ -16,6 +18,7 @@ import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell
 // the teaching sessions are a big file: loaded only for schools with "Teach by teacher"
 const Sessions = lazy(() => import('./Sessions'))
 const MissionPicker = lazy(() => import('./MissionPicker'))
+const ClassQuick = lazy(() => import('./ClassQuick'))
 
 function RequestForm({ onBack }: { onBack: () => void }) {
   const [f, setF] = useState({ name: '', email: '', schoolCode: '', phone: '', message: '' })
@@ -72,6 +75,8 @@ export default function TeacherPage() {
   const [error, setError] = useState<string | null>(null)
   const [picking, setPicking] = useState(false) // choosing a mission to show
   const [lessonsFor, setLessonsFor] = useState<StaffClass | null>(null)
+  const [quickFor, setQuickFor] = useState<StaffClass | null>(null) // 🚀 results of the Quick start
+  const [buildsFor, setBuildsFor] = useState<StaffClass | null>(null) // 🎨 Free builds of a class
   const [booksFor, setBooksFor] = useState<StaffClass | null>(null)
   const [student, setStudent] = useState<Student | null>(null)
 
@@ -214,7 +219,8 @@ export default function TeacherPage() {
             <>
               A new class starts with Chapter 1: tap <b>👁️ Lessons</b> to open more.
             </>
-          )}
+          )}{' '}
+          <b>🤖 Arduino course</b>: two new missions a week for the class they study in (6 to 10). Choose how many weeks are open. <b>🚀 Quick start</b>: short weeks before it, for students who did not do the class before.
         </p>
         <p className="mb-3 text-sm font-bold text-slate-600">
           <Seats used={students.length} seats={teacher.seats} />
@@ -230,7 +236,7 @@ export default function TeacherPage() {
                 <Code code={c.code} />
                 <CopyButton text={c.code} />
                 <button onClick={() => setLessonsFor(c)} className={btnSoft} title="Choose the missions and lessons this class sees">
-                  👁️ Lessons: {openSteps(c.visible)?.size ?? PATH.length} / {PATH.length}
+                  👁️ Lessons: {openSteps(c.visible)?.size ?? LESSON_PATH.length} / {LESSON_PATH.length}
                 </button>
                 <button onClick={() => setBooksFor(c)} className={btnSoft} title="Students see the school book of their own class. Open other books here">
                   📚 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}
@@ -247,6 +253,34 @@ export default function TeacherPage() {
                 >
                   📖 School book: {c.show_book ? 'Shown' : 'Hidden'}
                 </button>
+                <button
+                  onClick={async () => {
+                    const res = await TeacherApi.setQuick(c.code, !c.quick_start)
+                    if (!res.ok) return setError(res.error)
+                    void load()
+                  }}
+                  aria-pressed={!!c.quick_start}
+                  className={c.quick_start ? `${btnSoft} !bg-amber-100 !text-amber-900` : btnSoft}
+                  title="🚀 Quick start: short weeks before week 1, for students who did not do the class before. They can skip a week by passing its test"
+                >
+                  🚀 Quick start: {c.quick_start ? 'On' : 'Off'}
+                </button>
+                {!!c.quick_start && (
+                  <button onClick={() => setQuickFor(c)} className={btnSoft} title="Who learned, passed a test or skipped, and which questions were hard">
+                    🎯 Results
+                  </button>
+                )}
+                <button onClick={() => setBuildsFor(c)} className={btnSoft} title="See what this class made in Free Build, give stars and write comments">
+                  🎨 Free builds
+                </button>
+                <CourseWeeks
+                  week={c.course_week}
+                  save={async (week) => {
+                    const res = await TeacherApi.setCourse(c.code, week)
+                    if (!res.ok) return setError(res.error)
+                    void load()
+                  }}
+                />
                 <button
                   onClick={async () => {
                     const res = await TeacherApi.setClassOn(c.code, !c.active)
@@ -290,7 +324,7 @@ export default function TeacherPage() {
             counts={counts}
             now={now}
             open={async (code, s, taught) => {
-              const res = await TeacherApi.session(code, s.id, s.steps, taught)
+              const res = await TeacherApi.session(code, s.id, s.steps, taught, coursePlace(s.id)?.week)
               if (!res.ok) return res.error
               await load()
               return null
@@ -344,7 +378,13 @@ export default function TeacherPage() {
           }}
         />
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} onClose={() => setStudent(null)} />}
+      {buildsFor && <ClassBuilds cls={buildsFor} api={teacherBuilds} onClose={() => setBuildsFor(null)} />}
+      {quickFor && (
+        <Suspense fallback={null}>
+          <ClassQuick cls={quickFor} onClose={() => setQuickFor(null)} />
+        </Suspense>
+      )}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

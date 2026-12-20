@@ -7,7 +7,7 @@ import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
 import { useState } from 'react'
 import { useAuth } from '../auth'
-import { bookShown } from '../cloud'
+import { bookShown, courseShown } from '../cloud'
 
 type HomeProps = {
   completed: string[]
@@ -15,17 +15,21 @@ type HomeProps = {
   onClasses: () => void
   onFreeBuild: () => void
   onSchoolBook: () => void
+  onCourse: () => void
   onLogout: () => void
 }
 
-// the first screen: three big choices
-export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onLogout }: HomeProps) {
+// the first screen: the big choices
+export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onCourse, onLogout }: HomeProps) {
   const open = useTeacherSteps()
   const path = classSteps(open) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
   const showBook = useAuth((s) => bookShown(s.account))
+  const showCourse = useAuth((s) => courseShown(s.account))
+  const news = useAuth((s) => (player && s.account?.buildNews) || 0) // stars or comments on Free Builds
+  const wide = showBook !== showCourse ? 'sm:col-span-2' : '' // only one of the two: it fills the row
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 
   return (
@@ -91,12 +95,24 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">🎨</span>
             <span className="text-3xl font-extrabold text-slate-800">Free Build</span>
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
+            {news > 0 && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-violet-700">💬 News from your teacher</span>}
           </button>
+
+          {showCourse && (
+          <button
+            onClick={onCourse}
+            className={`flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-orange-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-orange-100 active:scale-95 ${wide}`}
+          >
+            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">🤖</span>
+            <span className="text-center text-3xl font-extrabold text-slate-800">My Arduino course</span>
+            <span className="text-center text-base font-bold text-slate-600">Two new missions every week, made for your class</span>
+          </button>
+          )}
 
           {showBook && (
           <button
             onClick={onSchoolBook}
-            className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 sm:col-span-2"
+            className={`flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 ${wide}`}
           >
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">📖</span>
             <span className="text-3xl font-extrabold text-slate-800">My school book</span>
