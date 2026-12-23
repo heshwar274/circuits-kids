@@ -110,6 +110,17 @@ const api = async (method, path, body) => {
   return { status: res.status, data: await res.json().catch(() => null) }
 }
 const loginInPage = (t) => t.run(`const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: '${name}', password: 'secret1' }) }); const d = await r.json(); if (!r.ok) throw new Error(JSON.stringify(d)); localStorage.setItem('ck-cloud-session', JSON.stringify(d.player)); localStorage.setItem('ck-cloud-account', JSON.stringify(d.account))`)
+// opens a lesson on the Lessons page and calls what the lesson itself calls at its end
+const finishLesson = (t, word) => t.run(`
+  const open = [...document.querySelectorAll('button:not(:disabled)')]
+  const lesson = open.find((b) => new RegExp('${word}', 'i').test(b.innerText))
+  if (!lesson) return 'no such lesson in ' + open.map((b) => b.innerText.slice(0, 40)).join(' | ')
+  lesson.click()
+  await new Promise((r) => setTimeout(r, 400))
+  for (const el of document.querySelectorAll('button, div'))
+    for (let f = el[Object.keys(el).find((k) => k.startsWith('__reactFiber'))]; f; f = f.return)
+      if (f.memoizedProps?.lesson && f.memoizedProps?.onFinish) { f.memoizedProps.onFinish(); return 'ok' }
+  return 'the lesson did not open: ' + lesson.innerText`)
 const shots = process.env.SHOTS
 
 try {
@@ -149,18 +160,7 @@ try {
   await t.sees(`Hi ${name}!`)
   await t.click('Lessons')
   check(await t.until(`document.body.innerText.includes('1') && !document.body.innerText.includes('Hi ${name}!')`), 'no internet: Lessons opens')
-  await t.run(`const b = [...document.querySelectorAll('button:not(:disabled)')]; window.names = b.map((x) => x.innerText.slice(0, 40))`)
-  const opened = await t.run(`
-    const fiberOf = (el) => el[Object.keys(el).find((k) => k.startsWith('__reactFiber'))]
-    const finish = () => { for (const el of document.querySelectorAll('button, div')) for (let f = fiberOf(el); f; f = f.return) if (f.memoizedProps?.lesson && f.memoizedProps?.onFinish) return f.memoizedProps.onFinish }
-    const wire = [...document.querySelectorAll('button:not(:disabled)')].find((b) => /wire/i.test(b.innerText))
-    if (!wire) return 'no lesson button in ' + window.names.join(' | ')
-    wire.click()
-    await new Promise((r) => setTimeout(r, 400))
-    const f = finish()
-    if (!f) return 'the lesson did not open: ' + wire.innerText
-    f() // what the lesson itself calls at its end
-    return 'ok'`)
+  const opened = await finishLesson(t, 'wire')
   check(opened === 'ok', 'no internet: a lesson opens and is finished', opened)
   await sleep(2000)
   check((await t.run(`return Object.keys(localStorage).some((k) => k.startsWith('ck-cloud-unsent-') && localStorage[k] === 'true')`)), 'no internet: the star waits on this device')
@@ -169,13 +169,50 @@ try {
   await t.go('/teacher')
   check(await t.until('document.body.innerText.length > 20'), 'no internet: /teacher opens', await t.text())
 
+  await t.go('/')
+  check(await t.sees('1 star is waiting on this device'), 'no internet: Home says 1 star is waiting (also after opening again)', (await t.text()).slice(0, 300))
+  if (shots) await t.shot(join(shots, 'waiting.png'))
+  await t.click('Log out')
+  check(await t.sees('Wait! Not sent yet'), 'log out without internet: a warning first')
+  if (shots) await t.shot(join(shots, 'logout.png'))
+  await t.click('Stay logged in')
+  check((await t.sees(`Hi ${name}!`)) && !(await t.text()).includes('Not sent yet'), 'Stay logged in: still here')
+
   // ---------- back online ----------
   net.on = true
   await t.go('/')
   await t.sees(`Hi ${name}!`)
   check(await t.until(`!Object.keys(localStorage).some((k) => k.startsWith('ck-cloud-unsent-') && localStorage[k] === 'true')`, 15_000), 'back online: the star is sent')
+  check(await t.until(`!document.body.innerText.includes('waiting on this device')`), 'back online: the message is gone')
+
+  // logging out anyway: the work waits here for the same student
+  net.on = false
+  await t.click('Lessons')
+  await sleep(300)
+  const second = await finishLesson(t, process.env.LESSON2 ?? 'plus')
+  check(second === 'ok', 'no internet: a second lesson is finished', second)
+  await sleep(300)
+  await t.go('/')
+  await t.sees(`Hi ${name}!`)
+  await t.click('Log out')
+  await t.sees('Log out anyway')
+  await t.click('Log out anyway')
+  check(await t.sees('Just play as a guest'), 'Log out anyway: logged out')
+  net.on = true
+  await t.click(name)
+  await t.until(`document.querySelector('input[type=password]')`)
+  await t.run(`document.querySelector('input[type=password]').focus()`)
+  await t.cdp('Input.insertText', { text: 'secret1' })
+  await t.run(`document.querySelector('input[type=password]').form.requestSubmit()`)
+  check(await t.sees(`Hi ${name}!`), 'the same student logs in again', (await t.text()).slice(0, 300))
+  await t.until(`!Object.keys(localStorage).some((k) => k.startsWith('ck-cloud-unsent-') && localStorage[k] === 'true')`)
+  await t.click('Log out')
+  check(await t.sees('Just play as a guest'), 'with internet and all sent: log out without a question')
+  await loginInPage(t)
+  await t.go('/')
+  await t.sees(`Hi ${name}!`)
   const other = await api('POST', 'login', { username: name, password: 'secret1' }) // (also: a second device logs in)
-  check(other.data?.progress?.completed?.length === 1, 'the star is on the server', JSON.stringify(other.data).slice(0, 200))
+  check(other.data?.progress?.completed?.length === 2, 'both stars are on the server', JSON.stringify(other.data).slice(0, 200))
   await t.run(`document.dispatchEvent(new Event('visibilitychange'))`)
   check(await t.sees('Just play as a guest', 35_000), 'one device: the second login logs this one out')
 

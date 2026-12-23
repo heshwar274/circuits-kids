@@ -6,6 +6,7 @@ import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
 import InstallButton from './InstallButton'
+import { LogoutButton, UnsentNote } from './Unsent'
 import { useState } from 'react'
 import { useAuth } from '../auth'
 import { bookShown } from '../cloud'
@@ -44,9 +45,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <button onClick={() => setAccount(true)} title="My account" aria-label="My account" className="rounded-full bg-white px-3 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
               ⚙️
             </button>
-            <button onClick={onLogout} className="rounded-full bg-white px-4 py-2 font-extrabold text-slate-600 shadow hover:bg-slate-100">
-              🚪 Log out
-            </button>
+            <LogoutButton onLogout={onLogout} />
           </>
         ) : (
           <>
@@ -72,6 +71,8 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             {player ? `Hi ${player.username}! ` : 'Hi! '}Want to open your Lessons, or invent your own circuit in Free Build?
           </p>
         </div>
+
+        {player && <UnsentNote />}
 
         <div className="mt-8 grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
           <button

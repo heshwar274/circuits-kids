@@ -23,6 +23,7 @@ const SESSION_KEY = 'ck-cloud-session' // the logged-in player (so a page refres
 const ACCOUNT_KEY = 'ck-cloud-account' // their email choice + class (so the school logo shows at once)
 const KNOWN_KEY = 'ck-known-players' // players who logged in on this device ("Tap your picture")
 const cacheKey = (id: string) => `ck-cloud-progress-${id}`
+const sentKey = (id: string) => `ck-cloud-sent-${id}` // finished steps the cloud already has (so unsent stars can be counted after a refresh)
 const dirtyKey = (id: string) => `ck-cloud-unsent-${id}` // progress not sent to the cloud yet
 // before the cloud: accounts and progress kept only in this browser
 const OLD_ACCOUNTS_KEY = 'ck-accounts'
@@ -157,11 +158,13 @@ type AuthState = {
   account: Account | null // email + weekly email choice (null until the cloud answers)
   outWhy: 'other-device' | null // why this device was logged out (shown at the front door)
   syncing: 'saved' | 'saving' | 'waiting' // waiting = no internet: progress is kept on this device for now
+  unsentStars: number // finished without internet, not in the cloud yet
+  sendBeforeLogout: () => Promise<boolean> // true = everything is in the cloud
   register: (username: string, avatar: string, password: string, details: SignUpDetails) => Promise<string | null> // null = it worked
   login: (username: string, password: string) => Promise<string | null>
   resetWithCode: (username: string, code: string, password: string) => Promise<string | null>
   playAsGuest: () => void
-  logout: () => Promise<void>
+  logout: () => void // (sendBeforeLogout first; what is still unsent waits here for the next login)
   setAccount: (a: Account) => void
   accountDeleted: () => void
 }
@@ -189,13 +192,13 @@ export const useAuth = create<AuthState>((set, get) => {
     const unsent = read<boolean>(dirtyKey(s.player.id), false)
     const local = read<Progress | null>(cacheKey(s.player.id), null)
     progress = unsent && local ? joinProgress(s.progress, local) : s.progress
-    sentCompleted = new Set(s.progress.completed)
+    nowSent(s.player.id, s.progress.completed)
     write(SESSION_KEY, s.player)
     write(cacheKey(s.player.id), progress)
     remember(s.player)
     fillBoard(progress, true)
     write(ACCOUNT_KEY, s.account)
-    set({ status: 'in', player: s.player, account: s.account, syncing: 'saved', outWhy: null })
+    set({ status: 'in', player: s.player, account: s.account, syncing: 'saved', outWhy: null, unsentStars: countUnsent() })
     if (unsent) scheduleSave(0)
   }
 
@@ -205,6 +208,7 @@ export const useAuth = create<AuthState>((set, get) => {
     account: restored ? read<Account | null>(ACCOUNT_KEY, null) : null,
     outWhy: null,
     syncing: restored && read<boolean>(dirtyKey(restored.id), false) ? 'waiting' : 'saved',
+    unsentStars: restored ? unsentOf(progress.completed, read<string[]>(sentKey(restored.id), progress.completed)) : 0,
 
     register: async (username, avatar, password, details) => {
       const tidy = (t: string) => t.trim().replace(/\s+/g, ' ').slice(0, 60)
@@ -251,8 +255,14 @@ export const useAuth = create<AuthState>((set, get) => {
       fillBoard(progress, true)
     },
 
-    logout: async () => {
-      await flushSave()
+    sendBeforeLogout: async () => {
+      const id = get().player?.id
+      if (!id) return true
+      await Promise.race([flushSave(), new Promise((done) => setTimeout(done, 6000))]) // (very slow internet: ask instead of waiting on)
+      return !read<boolean>(dirtyKey(id), false)
+    },
+
+    logout: () => {
       void Cloud.logout()
       signOutHere()
     },
@@ -268,6 +278,7 @@ export const useAuth = create<AuthState>((set, get) => {
       if (p) {
         forget(cacheKey(p.id))
         forget(dirtyKey(p.id))
+        forget(sentKey(p.id))
         KnownPlayers.forget(p.id)
       }
       signOutHere()
@@ -282,14 +293,23 @@ function signOutHere(why: AuthState['outWhy'] = null) {
   forget(SESSION_KEY)
   forget(ACCOUNT_KEY)
   progress = empty()
-  useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved', outWhy: why })
+  useAuth.setState({ status: 'out', player: null, account: null, syncing: 'saved', outWhy: why, unsentStars: 0 })
   fillBoard(progress, true)
 }
 
 // ---------- saving to the cloud ----------
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined
-let sentCompleted = new Set<string>(progress.completed) // finished steps the cloud already knows
+let sentCompleted = new Set<string>(restored ? read<string[]>(sentKey(restored.id), progress.completed) : []) // finished steps the cloud already knows
+function nowSent(id: string, completed: string[]) {
+  sentCompleted = new Set(completed)
+  write(sentKey(id), completed)
+}
+function unsentOf(completed: string[], sent: Iterable<string>) {
+  const known = new Set(sent)
+  return completed.filter((id) => !known.has(id)).length
+}
+const countUnsent = () => unsentOf(progress.completed, sentCompleted)
 let saving: Promise<void> | null = null
 
 function scheduleSave(delay = 1500) {
@@ -310,7 +330,7 @@ async function flushSave(): Promise<void> {
     const res = await Cloud.save({ progress: sent, titles, total: totalSteps(useAuth.getState().account?.grade) })
     if (useAuth.getState().player?.id !== player.id) return // logged out meanwhile
     if (res.ok) {
-      sentCompleted = new Set(res.data.progress.completed)
+      nowSent(player.id, res.data.progress.completed)
       // stars finished on another device appear here too
       if (progress === sent) {
         progress = joinProgress(res.data.progress, progress)
@@ -318,12 +338,12 @@ async function flushSave(): Promise<void> {
         forget(dirtyKey(player.id))
         if (progress.completed.length !== useCircuit.getState().completed.length) fillBoard(progress, false)
       }
-      useAuth.setState({ syncing: progress === sent ? 'saved' : 'saving' })
+      useAuth.setState({ syncing: progress === sent ? 'saved' : 'saving', unsentStars: countUnsent() })
     } else if (res.status === 401) {
       // logged out on the server (e.g. password changed elsewhere): keep the copy, ask to log in again
       signOutHere(whyOut(res.code))
     } else {
-      useAuth.setState({ syncing: 'waiting' })
+      useAuth.setState({ syncing: 'waiting', unsentStars: countUnsent() })
       scheduleSave(30_000) // try again in a while
     }
   })()
@@ -390,7 +410,7 @@ if (restored) {
     if (res.ok) {
       const unsent = read<boolean>(dirtyKey(restored.id), false)
       progress = unsent ? joinProgress(res.data.progress, progress) : res.data.progress
-      sentCompleted = new Set(res.data.progress.completed)
+      nowSent(restored.id, res.data.progress.completed)
       write(cacheKey(restored.id), progress)
       remember(res.data.player)
       write(SESSION_KEY, res.data.player)
