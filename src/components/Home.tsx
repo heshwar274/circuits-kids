@@ -5,6 +5,7 @@ import { classSteps, useTeacherSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
+import InstallButton from './InstallButton'
 import { useState } from 'react'
 import { useAuth } from '../auth'
 import { bookShown } from '../cloud'
@@ -106,6 +107,8 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
           </button>
           )}
         </div>
+
+        <InstallButton />
 
         <div className="mt-8 w-full">
           <BadgeShelf completed={completed} />

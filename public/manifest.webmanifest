@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Circuit Kids",
+  "short_name": "Circuit Kids",
+  "description": "Build electric circuits and learn Arduino, step by step.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#e0f2fe",
+  "background_color": "#e0f2fe",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -15,6 +15,7 @@
     "deploy": "npm run build && wrangler deploy",
     "test:schools": "node scripts/test-schools.mjs",
     "test:builds": "node scripts/test-builds.mjs",
+    "test:offline": "node scripts/test-offline.mjs",
     "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js",
     "test:real": "vite build --ssr scripts/test-real.ts --outDir node_modules/.cache/test-real --logLevel error && node node_modules/.cache/test-real/test-real.js",
     "test:how": "vite build --ssr scripts/test-how.ts --outDir node_modules/.cache/test-how --logLevel error && node node_modules/.cache/test-how/test-how.js",

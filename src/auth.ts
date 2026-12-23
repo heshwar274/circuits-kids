@@ -334,6 +334,9 @@ async function flushSave(): Promise<void> {
   }
 }
 
+// ✨ before a new version opens: keep the board and send what is waiting
+export const saveNow = () => flushSave()
+
 const whyOut = (code: string) => (code === 'other-device' ? 'other-device' : null)
 
 // 📱 one device at a time: every 30 seconds (and when the page comes back) ask if this device is still the one.

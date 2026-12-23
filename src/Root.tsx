@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import App from './App'
+import { LoadProblem, NewVersion } from './components/NewVersion'
 
 // extra pages, loaded only when opened: /privacy (parents), /teacher, /school, /admin (owner)
 const Privacy = lazy(() => import('./components/Privacy'))
@@ -12,5 +13,10 @@ const PAGES: Record<string, ReturnType<typeof lazy>> = { '/privacy': Privacy, '/
 export default function Root() {
   const path = window.location.pathname.replace(/\/+$/, '')
   const Page = PAGES[path]
-  return <Suspense fallback={null}>{Page ? <Page /> : <App />}</Suspense>
+  return (
+    <LoadProblem>
+      <Suspense fallback={null}>{Page ? <Page /> : <App />}</Suspense>
+      <NewVersion app={!Page} />
+    </LoadProblem>
+  )
 }
