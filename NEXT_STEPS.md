@@ -142,7 +142,7 @@ Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSW
 ### Next plan (agreed order)
 1. **You:** test the whole flow on the live site (/admin → test school → /teacher request → /school approve → kid signs up with class code → logo on Home → kid shows for teacher), on Android and an iPhone. Ask your friend to log in once so the old account moves to the cloud.
 2. **Stay logged in on iPhones**: Safari wipes site data after 7 days unused → on open, ask the server "still logged in?" and continue automatically. ← **start here next session**
-3. 📲 **Installable app (PWA)**: BUILT 2026-12-23 on branch `installable-app`, waits for the user's check, then push to `master`.
+3. 📲 **Installable app (PWA)**: LIVE since 2026-12-23 (checked by the user).
    - Code: `offline/` (offline files + list made at each build), `src/installApp.ts`, `InstallButton.tsx`, `NewVersion.tsx`. Test: `npm run build`, `npm run dev:server`, then `npm run test:offline`.
    - 🛑 Something wrong with the installed app? Set `OFFLINE_APP_OFF = true` in `offline/plugin.ts` and push. Every device then removes its offline files when online; unsent work stays. Never just delete `sw.js`.
    - After merging `arduino-courses`: measure the download size again (all built files are kept on the device).
