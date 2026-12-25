@@ -9,6 +9,7 @@ import Playground from './Playground'
 import { useCircuit } from './store'
 import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
+import { loadGuestAccess } from './accessGate' // 🔑 (also puts the gate in front of every mission)
 import { refreshAccount, useAuth } from './auth'
 import { bookShown } from './cloud'
 import { nextOpenStep, useOpenSteps } from './openSteps'
@@ -43,8 +44,10 @@ function App() {
   const open = useOpenSteps() // the missions and lessons this student's teacher opened
   const next = nextOpenStep(open, step)
   useEffect(() => {
-    if (screen === 'home' || screen === 'menu') void refreshAccount()
-  }, [screen])
+    if (screen !== 'home' && screen !== 'menu') return
+    if (status === 'guest') void loadGuestAccess()
+    else void refreshAccount()
+  }, [screen, status])
   const finishLesson = useCallback(() => {
     if (item) completeStep(item.id)
   }, [item, completeStep])

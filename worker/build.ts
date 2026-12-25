@@ -6,6 +6,8 @@
 import { allowTry } from './db'
 import { sha256 } from './crypto'
 import type { Env } from './env'
+import { DENIED, UNO, canUse, readAccess } from '../src/access'
+import { mustHave } from './access'
 import { DAY, Problem, cookieToken, json, readBody } from './http'
 
 type Built = { ok: true; hex: string; flash: number; ram: number } | { ok: false; line: number; msg: string; retry?: boolean }
@@ -36,7 +38,16 @@ async function whoAsks(req: Request, env: Env): Promise<string> {
     const row = await env.DB.prepare(`SELECT ${col} AS id FROM ${table} WHERE token_hash = ? AND expires_at > ?`)
       .bind(await sha256(token), Date.now())
       .first<{ id: string }>()
-    if (row) return row.id
+    if (!row) continue
+    // 🔑 the owner decides who may upload to a real Arduino
+    if (col === 'player_id') {
+      const p = await env.DB.prepare('SELECT class_code, access_code FROM players WHERE id = ?').bind(row.id).first<{ class_code: string | null; access_code: string | null }>()
+      if (p) await mustHave(env, p, UNO)
+    } else {
+      const s = await env.DB.prepare('SELECT s.access FROM teachers t JOIN schools s ON s.id = t.school_id WHERE t.id = ?').bind(row.id).first<{ access: string | null }>()
+      if (!canUse(readAccess(s?.access), UNO)) throw new Problem(DENIED, 403, 'denied')
+    }
+    return row.id
   }
   throw new Problem('Please log in first, then press ⬆ Upload again.', 401)
 }

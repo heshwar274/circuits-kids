@@ -92,7 +92,7 @@ export default function SchoolPage() {
           {error}
         </Message>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.school.access} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} onClose={() => setStudent(null)} />}
     </>
   )
 

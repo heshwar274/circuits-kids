@@ -79,6 +79,7 @@ export default function Welcome() {
   const [trainer, setTrainer] = useState('')
   const [classCode, setClassCode] = useState('')
   const [classInfo, setClassInfo] = useState<ClassInfo | null>(null)
+  const [accessName, setAccessName] = useState<string | null>(null) // 🔑 the code is an access code from the owner
   const [classIssue, setClassIssue] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -93,11 +94,14 @@ export default function Welcome() {
     const typed = v.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7)
     setClassCode(typed)
     setClassInfo(null)
+    setAccessName(null)
     setClassIssue(null)
     if (typed.replace(/-/g, '').length !== 6) return
     const res = await Cloud.findClass(typed)
-    if (res.ok) setClassInfo(res.data.class)
-    else setClassIssue(res.error)
+    if (res.ok) {
+      if (res.data.class) setClassInfo(res.data.class)
+      else setAccessName(res.data.access.name)
+    } else setClassIssue(res.error)
   }
 
   // a class code typed in the teacher's or the school's box: move it to the right box (or the teacher would never see this student)
@@ -386,7 +390,7 @@ export default function Welcome() {
               </Field>
 
               <div className="space-y-2 rounded-2xl border-4 border-emerald-300 bg-emerald-50 p-3">
-                <Field label="🏫 Class code from your teacher">
+                <Field label="🔑 Your code (from your teacher or the admin)">
                   <input
                     value={classCode}
                     onChange={(e) => void typeClassCode(e.target.value)}
@@ -400,10 +404,12 @@ export default function Welcome() {
                   <p className="text-sm font-bold text-emerald-900">
                     ✓ You will join {classInfo.name} · {classInfo.teacher} · {classInfo.school}. Your teacher will see your stars and progress (not the email), and chooses your lessons.
                   </p>
+                ) : accessName ? (
+                  <p className="text-sm font-bold text-emerald-900">✓ This code works: {accessName}</p>
                 ) : classIssue ? (
                   <p className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{classIssue}</p>
                 ) : (
-                  <p className="text-sm font-bold text-slate-700">{classCode ? 'A class code has 6 letters or numbers.' : 'No code? Leave it empty: you play on your own, and no teacher sees you.'}</p>
+                  <p className="text-sm font-bold text-slate-700">{classCode ? 'A code has 6 letters or numbers.' : 'No code? Leave it empty: some lessons stay locked, and no teacher sees you.'}</p>
                 )}
               </div>
 
@@ -514,7 +520,7 @@ export default function Welcome() {
           🎒 Just play as a guest
         </button>
         <p className="mt-2 max-w-sm text-center text-xs font-bold text-slate-500">
-          Guests can play everything, but stars and code are not saved. With an account you can log in on any phone or computer.
+          Guests can play what is open for everyone, but stars and code are not saved. With an account you can log in on any phone or computer.
         </p>
         <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 text-xs font-extrabold text-slate-500 underline">
           🛡️ Privacy

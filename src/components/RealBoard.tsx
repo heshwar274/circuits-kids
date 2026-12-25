@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { DENIED, UNO, canUse } from '../access'
 import { useAuth } from '../auth'
+import { useAccess } from '../openSteps'
 import type { BoardType } from '../board'
 import { LIBRARIES } from '../libraries'
 import { AfterStop, BeforeUpload } from './RealBoardPopups'
@@ -45,10 +47,11 @@ export function RealUpload({ board, code, ready, onMistake, onReading }: UploadP
   const uno = useUno()
   const [popup, setPopup] = useState<'upload' | 'stop' | null>(null)
   const guest = useAuth((s) => s.status !== 'in')
+  const mayUpload = canUse(useAccess(), UNO) // 🔑 the owner decides
   // the code was changed: the old message is not about it any more
   useEffect(() => useUno.setState({ note: null }), [code])
   if (uno.can === 'no') return null
-  const blocked = guest ? 'You are playing as a guest. To upload, press 🏠 Exit, go to the home page and tap 💾 Log in to save.' : onlyOnScreen(code, board)
+  const blocked = guest ? 'You are playing as a guest. To upload, press 🏠 Exit, go to the home page and tap 💾 Log in to save.' : !mayUpload ? DENIED : onlyOnScreen(code, board)
   const canPress = !!uno.board && !uno.board.wrong && !blocked && !uno.busy
   const pct = Math.round(uno.done * 100)
   const stopped = !!uno.sent?.stopped

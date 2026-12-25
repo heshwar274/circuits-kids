@@ -10,12 +10,14 @@ import { allowTry, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
 import { buildNews, copyBuild, deleteBuild, myBuild, myBuilds, renameBuild, saveBuild, seenBuilds } from './builds'
+import { FREE } from '../src/access'
+import { ADMIN_ACCESS_ROUTES, accessOf, codeFull, guestAccess, hasSpot, lookUpCode, mustHave, typedCode } from './access'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { buildForUno, canBuild } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
 import { cleanHow, sumHow } from '../src/howText'
-import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFromCode, classFull, findClass, hasRoom, serveLogo } from './teachers'
+import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFull, findClass, hasRoom, serveLogo } from './teachers'
 import type { ClassInfo } from './teachers'
 
 export { Compiler } from './compiler'
@@ -30,14 +32,15 @@ type PlayerRow = {
   password: string
   weekly_email: number
   class_code: string | null
+  access_code: string | null
   grade: string | null
 }
 
 const publicPlayer = (p: PlayerRow) => ({ id: p.id, username: p.username, avatar: p.avatar })
 // what ⚙️ My account shows: the grown-up's email, the weekly email choice, the teacher's class (if any) and the class they study in
-async function accountInfo(env: Env, p: Pick<PlayerRow, 'id' | 'email' | 'weekly_email' | 'class_code' | 'grade'>) {
+async function accountInfo(env: Env, p: Pick<PlayerRow, 'id' | 'email' | 'weekly_email' | 'class_code' | 'access_code' | 'grade'>) {
   const cls: ClassInfo | null = p.class_code ? await findClass(env, p.class_code, true) : null
-  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '', buildNews: await buildNews(env, p.id) }
+  return { email: p.email ?? '', weeklyEmail: !!p.weekly_email, class: cls, grade: p.grade ?? '', buildNews: await buildNews(env, p.id), ...(await accessOf(env, p)) }
 }
 
 // One device at a time: a new login ends the student's other logins (they see why on that device).
@@ -159,10 +162,12 @@ async function register(req: Request, env: Env): Promise<Response> {
   const taken = await env.DB.prepare('SELECT 1 FROM players WHERE username_key = ?').bind(username.toLowerCase()).first()
   if (taken) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
 
-  // optional class code from a teacher: fills in the school and teacher
-  const typedCode = str(d.classCode, 12)
-  const cls = typedCode ? await classFromCode(req, env, typedCode) : null
-  if (typedCode && !cls) throw new Problem("That class code doesn't work. Check it with your teacher, or leave it empty.", 400, 'no-class')
+  // optional code: a class code from a teacher (fills in the school and teacher), or an access code from the owner
+  const typed = str(d.classCode, 12)
+  const found = typed ? await typedCode(req, env, typed) : null
+  if (typed && !found) throw new Problem("That code doesn't work. Check it, or leave it empty.", 400, 'no-class')
+  const cls: ClassInfo | null = found?.cls ?? null
+  const accessCode = found?.access?.code ?? null
 
   // slow down fake accounts: 30 an hour from one internet connection. Students with a class code are counted
   // per class instead, so a whole school on one Wi-Fi can sign up together.
@@ -175,8 +180,8 @@ async function register(req: Request, env: Env): Promise<Response> {
     // with a class code: added only if the class still has a free student login
     const added = await env.DB.prepare(
       `INSERT INTO players (id, username, username_key, avatar, email, age, consent_at, grade, experience, language, country, school, trainer,
-        password, weekly_email, created_at, last_seen_at, moved_from_device, class_code)
-       SELECT ${Array.from({ length: 19 }, (_, i) => `?${i + 1}`).join(', ')} WHERE ?19 IS NULL OR ${hasRoom('?19')}`,
+        password, weekly_email, created_at, last_seen_at, moved_from_device, class_code, access_code)
+       SELECT ${Array.from({ length: 20 }, (_, i) => `?${i + 1}`).join(', ')} WHERE (?19 IS NULL OR ${hasRoom('?19')}) AND (?20 IS NULL OR ${hasSpot('?20')})`,
     )
       .bind(
         id,
@@ -198,9 +203,10 @@ async function register(req: Request, env: Env): Promise<Response> {
         now,
         moved ? 1 : 0,
         cls?.code ?? null,
+        accessCode,
       )
       .run()
-    if (!added.meta.changes) throw classFull()
+    if (!added.meta.changes) throw accessCode ? codeFull() : classFull()
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw new Problem(`Someone is already called ${username}. Try another name!`, 409, 'taken')
     throw e
@@ -210,7 +216,7 @@ async function register(req: Request, env: Env): Promise<Response> {
   const progress = b.progress ? await saveProgress(env, id, cleanProgress(b.progress), b.titles ?? {}, Number(b.total) || 0, 0) : emptyProgress()
   const token = await newSession(env, id)
   const player = { id, username, avatar: AVATARS.includes(b.avatar) ? b.avatar : AVATARS[0] }
-  return json({ player, progress, account: { email, weeklyEmail: !!(moved && email && consent), class: cls, grade: oneOf(d.grade, GRADES) || '' } }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
+  return json({ player, progress, account: await accountInfo(env, { id, email: email || null, weekly_email: moved && email && consent ? 1 : 0, class_code: cls?.code ?? null, access_code: accessCode, grade: oneOf(d.grade, GRADES) || null }) }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, token) })
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
@@ -301,7 +307,7 @@ async function setEmail(req: Request, env: Env): Promise<Response> {
   }
   const weekly = b.weeklyEmail === undefined ? !!p.weekly_email : b.weeklyEmail === true
   await env.DB.prepare('UPDATE players SET email = ?, weekly_email = ? WHERE id = ?').bind(email || null, weekly && email ? 1 : 0, p.id).run()
-  return json({ account: await accountInfo(env, { id: p.id, email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code, grade: p.grade }) })
+  return json({ account: await accountInfo(env, { id: p.id, email, weekly_email: weekly && email ? 1 : 0, class_code: p.class_code, access_code: p.access_code, grade: p.grade }) })
 }
 
 // the class they study in ("Class 7"): My school book opens there
@@ -322,14 +328,22 @@ async function setClass(req: Request, env: Env): Promise<Response> {
   const p = await currentPlayer(req, env)
   const typed = str((await readBody<{ code: string }>(req)).code, 12)
   if (p.class_code) throw new Problem('You are already in a class. Ask your teacher to take you out of it first.', 409, 'in-class')
-  if (!typed) throw new Problem('Type the class code from your teacher.')
-  const cls = await classFromCode(req, env, typed)
-  if (!cls) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
-  const joined = await env.DB.prepare(`UPDATE players SET class_code = ?1, school = ?2, trainer = ?3 WHERE id = ?4 AND class_code IS NULL AND ${hasRoom('?1')}`)
+  if (!typed) throw new Problem('Type your code first.')
+  const found = await typedCode(req, env, typed)
+  if (!found) throw new Problem("That code doesn't work. Check it with the person who gave it to you.", 404, 'no-class')
+  if (found.access) {
+    // 🔑 an access code from the owner (a new one takes the place of the old one)
+    const { code } = found.access
+    const added = await env.DB.prepare(`UPDATE players SET access_code = ?1 WHERE id = ?2 AND class_code IS NULL AND (access_code = ?1 OR ${hasSpot('?1')})`).bind(code, p.id).run()
+    if (!added.meta.changes) throw codeFull()
+    return json({ account: await accountInfo(env, { ...p, access_code: code }) })
+  }
+  const cls = found.cls
+  const joined = await env.DB.prepare(`UPDATE players SET class_code = ?1, access_code = NULL, school = ?2, trainer = ?3 WHERE id = ?4 AND class_code IS NULL AND ${hasRoom('?1')}`)
     .bind(cls.code, cls.school, cls.teacher, p.id)
     .run()
   if (!joined.meta.changes) throw classFull()
-  return json({ account: await accountInfo(env, { ...p, class_code: cls.code }) })
+  return json({ account: await accountInfo(env, { ...p, class_code: cls.code, access_code: null }) })
 }
 
 async function deleteAccount(req: Request, env: Env): Promise<Response> {
@@ -426,7 +440,7 @@ async function adminPlayers(env: Env): Promise<Response> {
   const weekAgo = Date.now() - 7 * DAY
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.username, p.avatar, p.email, p.age, p.grade, p.experience, p.language, p.country, p.school, p.trainer,
-       p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at, p.class_code,
+       p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at, p.class_code, p.access_code,
        COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
        (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?) AS done_this_week
      FROM players p LEFT JOIN progress g ON g.player_id = p.id ORDER BY p.created_at DESC`,
@@ -462,6 +476,13 @@ async function adminSendWeekly(env: Env): Promise<Response> {
 
 // ---------- the front door ----------
 
+// the student, when the owner opened 🎨 Free Build for them
+async function freeBuilder(req: Request, env: Env): Promise<string> {
+  const p = await currentPlayer(req, env)
+  await mustHave(env, p, FREE)
+  return p.id
+}
+
 type Route = (req: Request, env: Env) => Promise<Response>
 const ROUTES: Record<string, Route> = {
   'POST /api/register': register,
@@ -476,9 +497,9 @@ const ROUTES: Record<string, Route> = {
   // 🎨 saved Free Builds
   'GET /api/builds': async (req, env) => json(await myBuilds(env, (await currentPlayer(req, env)).id)),
   'POST /api/builds/open': async (req, env) => json(await myBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
-  'POST /api/builds/save': async (req, env) => json(await saveBuild(env, (await currentPlayer(req, env)).id, await readBody(req))),
+  'POST /api/builds/save': async (req, env) => json(await saveBuild(env, await freeBuilder(req, env), await readBody(req))),
   'POST /api/builds/rename': async (req, env) => json(await renameBuild(env, (await currentPlayer(req, env)).id, await readBody(req))),
-  'POST /api/builds/copy': async (req, env) => json(await copyBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
+  'POST /api/builds/copy': async (req, env) => json(await copyBuild(env, await freeBuilder(req, env), (await readBody<{ id: string }>(req)).id)),
   'POST /api/builds/delete': async (req, env) => json(await deleteBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
   'POST /api/builds/seen': async (req, env) => json(await seenBuilds(env, (await currentPlayer(req, env)).id)),
   'POST /api/account/password': changePassword,
@@ -487,6 +508,9 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/class': setClass,
   'POST /api/account/grade': setGrade,
   'POST /api/build': buildForUno,
+  // 🔑 what is open without a code (guests); is this code right?
+  'GET /api/access': (_req, env) => guestAccess(env),
+  'GET /api/class': lookUpCode,
   'POST /api/forgot': forgot,
   'POST /api/reset': resetWithCode,
   'GET /api/unsubscribe': unsubscribe,
@@ -497,7 +521,7 @@ const ROUTES: Record<string, Route> = {
   'POST /api/admin/delete': async (req, env) => (await requireAdmin(req, env), adminDelete(req, env)),
   'POST /api/admin/send-weekly': async (req, env) => (await requireAdmin(req, env), adminSendWeekly(env)),
   ...TEACHER_ROUTES,
-  ...Object.fromEntries(Object.entries(ADMIN_TEACHER_ROUTES).map(([k, fn]) => [k, async (req: Request, env: Env) => (await requireAdmin(req, env), fn(req, env))])),
+  ...Object.fromEntries(Object.entries({ ...ADMIN_TEACHER_ROUTES, ...ADMIN_ACCESS_ROUTES }).map(([k, fn]) => [k, async (req: Request, env: Env) => (await requireAdmin(req, env), fn(req, env))])),
 }
 
 export default {

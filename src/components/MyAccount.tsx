@@ -95,12 +95,18 @@ function ClassSection() {
     if (!res.ok) return setNote({ ok: false, text: res.error })
     setAccount(res.data.account)
     setCode('')
-    setNote({ ok: true, text: `You joined ${res.data.account.class?.name ?? 'the class'} ✓` })
+    setNote({ ok: true, text: res.data.account.class ? `You joined ${res.data.account.class.name} ✓` : 'Your code works ✓ Look at the Home page.' })
   }
 
   const cls = account.class
   return (
     <>
+      {!cls && account.code && (
+        <p className="mb-3 font-bold text-slate-700">
+          🔑 {account.code.name} · <span className="font-mono">{account.code.code}</span>
+          <span className="block text-sm text-slate-500">{account.code.works ? 'Did you get a new code? Type it here.' : 'This code does not work any more. Please contact the admin.'}</span>
+        </p>
+      )}
       {cls ? (
         <p className="font-bold text-slate-700">
           🏫 {cls.name} · {cls.teacher} · {cls.school}
@@ -117,12 +123,13 @@ function ClassSection() {
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 7))}
-            placeholder="class code, e.g. ABC-123"
+            aria-label="Your code"
+            placeholder="e.g. ABC-123"
             autoCapitalize="characters"
             className={`${inputClass} font-mono tracking-wider`}
           />
           <button disabled={busy || code.replace(/-/g, '').length !== 6} className={`${button} shrink-0 bg-sky-500 text-white hover:bg-sky-400`}>
-            Join
+            {account.code ? 'Change' : 'Use code'}
           </button>
         </form>
       )}
@@ -233,10 +240,10 @@ export default function MyAccount({ onClose }: { onClose: () => void }) {
         <Section title="🎒 The class I study in">
           <ClassPicker />
         </Section>
-        <Section title="🏫 My teacher's class">
+        <Section title="🔑 My code">
           <ClassSection />
         </Section>
-        <Section title="🔑 Change password">
+        <Section title="🔒 Change password">
           <PasswordSection />
         </Section>
         <Section title="🛡️ Privacy">

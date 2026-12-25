@@ -1,0 +1,43 @@
+// ======================================================================
+// 🔑 What a person may open: chosen only by the owner (/admin → 🔑 Access). Shared by the app and the server.
+// null = everything, also what is made later. Otherwise a list with:
+//   a step id of the Classes page ('glow')    'book:7:3'   = Class 7 book, chapter 3, with its game
+//   'course:7:12' = Class 7 Arduino course up to week 12    'free' = 🎨 Free Build    'uno' = ⬆ upload to a real Arduino
+// ======================================================================
+
+export type Access = string[] | null
+
+export const DENIED = 'Access denied. Please contact the admin.'
+export const FREE = 'free'
+export const UNO = 'uno'
+export const bookKey = (grade: number, chapter: number) => `book:${grade}:${chapter}`
+export const courseKey = (grade: number, week: number) => `course:${grade}:${week}`
+
+export const canUse = (access: Access, key: string) => access === null || access.includes(key)
+
+// up to which week the course of a class is open
+export function courseCap(access: Access, grade: number): number {
+  if (access === null) return Infinity
+  const start = `course:${grade}:`
+  return Math.max(0, ...access.filter((k) => k.startsWith(start)).map((k) => Number(k.slice(start.length)) || 0))
+}
+
+// the classes (6, 7 …) with something open in 📖 the school books or 🤖 the Arduino courses
+export const gradesIn = (access: Access, kind: 'book' | 'course'): number[] =>
+  access === null ? [] : [...new Set(access.filter((k) => k.startsWith(`${kind}:`)).map((k) => Number(k.split(':')[1])))]
+
+const MAX_KEYS = 2000
+// what was sent or saved → a clean list. Anything that is not a list opens nothing.
+export function cleanAccess(v: unknown): Access {
+  if (v === null) return null
+  if (!Array.isArray(v)) return []
+  return [...new Set(v.filter((k): k is string => typeof k === 'string' && /^[\w:-]{1,80}$/.test(k)))].slice(0, MAX_KEYS)
+}
+export function readAccess(raw: string | null | undefined): Access {
+  if (raw === null || raw === undefined) return null
+  try {
+    return cleanAccess(JSON.parse(raw))
+  } catch {
+    return []
+  }
+}

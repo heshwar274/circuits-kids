@@ -14,6 +14,8 @@ import { checkPassword, hashPassword, randomId, randomToken, sha256 } from './cr
 import { allowTry, clearTries, triesUsedUp } from './db'
 import type { Env } from './env'
 import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, today, ip, json, readBody, sessionCookie, str } from './http'
+import { readAccess } from '../src/access'
+import { accessFrom } from './access'
 import { CHAPTER_1, emailProblem, gradeProblem } from '../src/rules'
 
 const TEACHER_COOKIE = 'ck_teacher'
@@ -24,7 +26,7 @@ type Route = (req: Request, env: Env) => Promise<Response>
 
 // 6 letters/numbers without look-alikes (no 0 O 1 I L), shown as ABC-123: hard to guess, easy to type
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-function newCode(): string {
+export function newCode(): string {
   const r = crypto.getRandomValues(new Uint8Array(6))
   const c = [...r].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
   return `${c.slice(0, 3)}-${c.slice(3)}`
@@ -161,14 +163,6 @@ export async function serveLogo(env: Env, schoolId: string): Promise<Response> {
   return new Response(bytes, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=31536000, immutable' } })
 }
 
-// for a student's screen: is the code right? (wrong codes are counted, so codes cannot be guessed one by one)
-async function lookUpClass(req: Request, env: Env): Promise<Response> {
-  const info = await classFromCode(req, env, new URL(req.url).searchParams.get('code') ?? '')
-  if (!info) throw new Problem("That class code doesn't work. Check it with your teacher.", 404, 'no-class')
-  if (!(await env.DB.prepare(`SELECT 1 WHERE ${hasRoom('?1')}`).bind(info.code).first())) throw classFull()
-  return json({ class: info })
-}
-
 // ---------- logins (teacher and school work the same way) ----------
 
 type Kind = 'teacher' | 'school'
@@ -178,7 +172,7 @@ const T = {
 } as const
 
 type TeacherRow = { id: string; school_id: string; name: string; email: string; school: string; status: string; password: string | null; weekly_email: number; seats: number | null }
-type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string; seats: number | null; teach_mode: string }
+type SchoolRow = { id: string; name: string; contact_name: string; email: string; join_code: string; status: string; password: string; seats: number | null; teach_mode: string; access: string | null }
 
 // how a school's students learn: 'teacher' = "Teach by teacher", 'own' = "Own teach"
 const teachModeFrom = (v: unknown) => (v === 'teacher' ? 'teacher' : 'own')
@@ -306,7 +300,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
        WHERE c.teacher_id = ?2 ORDER BY p.username COLLATE NOCASE`,
     ).bind(Date.now() - 7 * DAY, t.id),
   ])
-  const school = await env.DB.prepare('SELECT teach_mode FROM schools WHERE id = ?').bind(t.school_id).first<{ teach_mode: string }>()
+  const school = await env.DB.prepare('SELECT teach_mode, access FROM schools WHERE id = ?').bind(t.school_id).first<{ teach_mode: string; access: string | null }>()
   const teachMode = teachModeFrom(school?.teach_mode)
   // how many students of each class finished each step (shown next to the sessions)
   const counts =
@@ -321,7 +315,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
         ).results
       : []
   return json({
-    teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email, seats: t.seats, teachMode },
+    teacher: { name: t.name, email: t.email, school: t.school, weeklyEmail: !!t.weekly_email, seats: t.seats, teachMode, access: readAccess(school?.access) },
     classes: withLists(classes),
     students,
     counts,
@@ -631,7 +625,7 @@ async function schoolDashboard(req: Request, env: Env): Promise<Response> {
     .all()
   const logo = await env.DB.prepare('SELECT logo_version, logo IS NOT NULL AS has_logo FROM schools WHERE id = ?').bind(s.id).first<{ logo_version: number; has_logo: number }>()
   return json({
-    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, seats: s.seats, teachMode: teachModeFrom(s.teach_mode), logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
+    school: { name: s.name, contactName: s.contact_name, email: s.email, joinCode: s.join_code, seats: s.seats, teachMode: teachModeFrom(s.teach_mode), access: readAccess(s.access), logo: logo?.has_logo ? logoUrl(s.id, logo.logo_version) : null },
     ...lists,
     students,
     now: Date.now(),
@@ -671,19 +665,20 @@ async function ownerSchoolTeachMode(req: Request, env: Env): Promise<Response> {
 // owner only: make, list and look after school accounts
 async function ownerSchools(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.builds_max, s.teach_mode, s.logo_version, s.logo IS NOT NULL AS has_logo,
+    `SELECT s.id, s.name, s.contact_name, s.email, s.join_code, s.status, s.created_at, s.last_seen_at, s.seats, s.builds_max, s.teach_mode, s.access, s.logo_version, s.logo IS NOT NULL AS has_logo,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'active') AS teachers,
        (SELECT COUNT(*) FROM teachers t WHERE t.school_id = s.id AND t.status = 'pending') AS waiting,
        (SELECT COUNT(*) FROM players p JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = s.id) AS students
      FROM schools s ORDER BY s.created_at DESC`,
-  ).all<Record<string, unknown> & { id: string; logo_version: number; has_logo: number }>()
-  return json({ schools: results.map(({ has_logo, logo_version, ...s }) => ({ ...s, logo: has_logo ? logoUrl(s.id, logo_version) : null })) })
+  ).all<Record<string, unknown> & { id: string; logo_version: number; has_logo: number; access: string | null }>()
+  return json({ schools: results.map(({ has_logo, logo_version, ...s }) => ({ ...s, access: readAccess(s.access), logo: has_logo ? logoUrl(s.id, logo_version) : null })) })
 }
 
 async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
-  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string; seats?: unknown; teachMode?: string }>(req)
+  const b = await readBody<{ name: string; contactName: string; email: string; logo?: string; seats?: unknown; teachMode?: string; access?: unknown }>(req)
   const seats = seatsFrom(b.seats)
   const logo = b.logo ? cleanLogo(b.logo) : null
+  const access = accessFrom(b.access ?? null) // 🔑 not chosen = everything
   const name = str(b.name, 80)
   const contact = str(b.contactName, 60)
   const email = str(b.email, 80).toLowerCase()
@@ -693,10 +688,10 @@ async function ownerAddSchool(req: Request, env: Env): Promise<Response> {
   for (let i = 0; i < 5; i++) {
     const joinCode = newCode()
     const res = await env.DB.prepare(
-      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version, seats, teach_mode)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?, ?)`,
+      `INSERT OR IGNORE INTO schools (id, name, contact_name, email, email_key, join_code, password, status, created_at, logo, logo_version, seats, teach_mode, access)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?, ?, ?)`,
     )
-      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo, seats, teachModeFrom(b.teachMode))
+      .bind(randomId(), name, contact, email, email, joinCode, await hashPassword(password), Date.now(), logo, seats, teachModeFrom(b.teachMode), access)
       .run()
     if (res.meta.changes) return json({ email, password, joinCode })
   }
@@ -748,7 +743,6 @@ async function ownerDeleteSchool(req: Request, env: Env): Promise<Response> {
 const schoolScope = async (req: Request, env: Env): Promise<Scope> => ({ schoolId: (await current<SchoolRow>(req, env, 'school')).id })
 
 export const TEACHER_ROUTES: Record<string, Route> = {
-  'GET /api/class': lookUpClass,
   // teachers
   'POST /api/teacher/request': teacherRequest,
   'POST /api/teacher/login': loginRoute('teacher'),

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import App from './App'
+import AccessDenied from './components/AccessDenied'
 import { LoadProblem, NewVersion } from './components/NewVersion'
 
 // extra pages, loaded only when opened: /privacy (parents), /teacher, /school, /admin (owner)
@@ -16,6 +17,7 @@ export default function Root() {
   return (
     <LoadProblem>
       <Suspense fallback={null}>{Page ? <Page /> : <App />}</Suspense>
+      {!Page && <AccessDenied />}
       <NewVersion app={!Page} />
     </LoadProblem>
   )

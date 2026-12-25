@@ -20,6 +20,7 @@ const SCHEMA = [
     moved_from_device INTEGER NOT NULL DEFAULT 0,
     last_report_at INTEGER,
     class_code TEXT,
+    access_code TEXT,
     switches INTEGER NOT NULL DEFAULT 0,
     switch_day INTEGER
   )`,
@@ -71,7 +72,17 @@ const SCHEMA = [
     seen INTEGER NOT NULL DEFAULT 1
   )`,
   `CREATE INDEX IF NOT EXISTS free_builds_player ON free_builds(player_id)`,
-  // choices of the owner for the whole site ('builds' = saved Free Builds per student)
+  // 🔑 access codes, made only by the owner (access.ts). access: what is open, a JSON list, NULL = everything (src/access.ts)
+  `CREATE TABLE IF NOT EXISTS access_codes (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    access TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    max_students INTEGER,
+    ends_on TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  // choices of the owner for the whole site ('builds' = saved Free Builds per student, 'nocode' = what is open without a code)
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -114,7 +125,8 @@ const SCHEMA = [
     logo_version INTEGER NOT NULL DEFAULT 0,
     seats INTEGER,
     builds_max INTEGER,
-    teach_mode TEXT NOT NULL DEFAULT 'own'
+    teach_mode TEXT NOT NULL DEFAULT 'own',
+    access TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS school_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -162,6 +174,7 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS sessions_player ON sessions(player_id)`,
   `CREATE INDEX IF NOT EXISTS players_class ON players(class_code)`,
+  `CREATE INDEX IF NOT EXISTS players_access ON players(access_code)`,
   `CREATE INDEX IF NOT EXISTS classes_teacher ON classes(teacher_id)`,
   `CREATE INDEX IF NOT EXISTS teachers_school ON teachers(school_id)`,
   `CREATE INDEX IF NOT EXISTS finished_at ON finished(at)`,
@@ -187,6 +200,9 @@ const LATER_COLUMNS = [
   // how often this student's login moved to another device on day switch_day (a shared password?)
   'ALTER TABLE players ADD COLUMN switches INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE players ADD COLUMN switch_day INTEGER',
+  // 🔑 the owner's access code of a student; and what the owner opened for a school, NULL = everything
+  'ALTER TABLE players ADD COLUMN access_code TEXT',
+  'ALTER TABLE schools ADD COLUMN access TEXT',
 ]
 
 let ready: Promise<void> | null = null

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Access } from './access'
 import { useCircuit } from './store'
 import { PATH, gradeOfStep } from './path'
 import { bookGradeOf } from './schoolBooks'
@@ -20,6 +21,7 @@ export * from './rules'
 export type { Account } from './cloud'
 
 const SESSION_KEY = 'ck-cloud-session' // the logged-in player (so a page refresh keeps them in)
+const GUEST_KEY = 'ck-guest-access' // 🔑 what is open without a code
 const ACCOUNT_KEY = 'ck-cloud-account' // their email choice + class (so the school logo shows at once)
 const KNOWN_KEY = 'ck-known-players' // players who logged in on this device ("Tap your picture")
 const cacheKey = (id: string) => `ck-cloud-progress-${id}`
@@ -165,6 +167,8 @@ type AuthState = {
   resetWithCode: (username: string, code: string, password: string) => Promise<string | null>
   playAsGuest: () => void
   logout: () => void // (sendBeforeLogout first; what is still unsent waits here for the next login)
+  guestAccess: Access | undefined // 🔑 what the owner opened for people without a code; undefined = not known yet
+  setGuestAccess: (a: Access) => void
   setAccount: (a: Account) => void
   accountDeleted: () => void
 }
@@ -265,6 +269,12 @@ export const useAuth = create<AuthState>((set, get) => {
     logout: () => {
       void Cloud.logout()
       signOutHere()
+    },
+
+    guestAccess: read<Access | undefined>(GUEST_KEY, undefined),
+    setGuestAccess: (guestAccess) => {
+      write(GUEST_KEY, guestAccess)
+      set({ guestAccess })
     },
 
     setAccount: (account) => {
@@ -425,11 +435,11 @@ if (restored) {
   })
 }
 
-// the teacher may open more lessons while a student is playing: look again when they come to Home or Lessons
+// the owner or the teacher may open more lessons while a student is playing: look again when they come to Home or Lessons
 let accountAt = 0
 export async function refreshAccount() {
   const player = useAuth.getState().player
-  if (!player || !useAuth.getState().account?.class || Date.now() - accountAt < 20_000) return
+  if (!player || Date.now() - accountAt < 20_000) return
   accountAt = Date.now()
   const res = await Cloud.me()
   if (res.ok && useAuth.getState().player?.id === player.id) useAuth.getState().setAccount(res.data.account)

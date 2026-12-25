@@ -18,6 +18,12 @@ import { DEFAULT_SENSOR_ROOM, NEW_SENSORS, SENSOR_INFO } from './sensors'
 import type { NewSensor, SensorRoom } from './sensors'
 export { EMPTY_SKETCH }
 
+// may this step be started? (-1 = Free Build). accessGate.ts gives the answer, and shows "Access denied"
+let startGate: (index: number) => boolean = () => true
+export const setStartGate = (gate: typeof startGate) => {
+  startGate = gate
+}
+
 export type PartType =
   | 'battery'
   | 'led'
@@ -575,7 +581,8 @@ export const useCircuit = create<CircuitState>((set, get) => ({
 
   // open a path item: a lesson to read, or a mission with the circuit and code from last time (or Free Build with -1)
   round: 0,
-  startStep: (index, fresh = false) =>
+  startStep: (index, fresh = false) => {
+    if (!get().demo && !startGate(index)) return // 🔑 not opened by the owner
     set((state) =>
       PATH[index]?.kind === 'lesson'
         ? { screen: 'lesson', step: index, showLesson: false, running: false, selected: null }
@@ -609,9 +616,11 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             selected: null,
             running: false,
           },
-    ),
+    )
+  },
 
   openBuild: (board, code, link) => {
+    if (!get().demo && !startGate(-1)) return
     get().startStep(-1, true)
     set({ ...unpackBoard(board), code: code || EMPTY_SKETCH, build: link })
   },

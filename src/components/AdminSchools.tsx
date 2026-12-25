@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Access } from '../access'
+import { accessText } from '../accessText'
+import { AccessFields, AccessPopup } from './AccessPicker'
 import { OwnerSchools, adminManage } from '../cloud'
 import type { SchoolRow, StaffClass, StaffTeacher, TeachMode } from '../cloud'
 import { Card, LogoPicker, Message, PassOn, Seats, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
@@ -28,6 +31,8 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
   const [mode, setMode] = useState<TeachMode>('own')
+  const [access, setAccess] = useState<Access>(null) // 🔑 what the new school may open
+  const [accessFor, setAccessFor] = useState<SchoolRow | null>(null)
   const [newLogo, setNewLogo] = useState<string | null>(null)
   const [modeNote, setModeNote] = useState<{ id: string; ok: boolean; text: string } | null>(null) // shown in the school's own row
   const [savingMode, setSavingMode] = useState(false)
@@ -92,10 +97,11 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            void act(OwnerSchools.add(adminKey, { ...form, teachMode: mode, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
+            void act(OwnerSchools.add(adminKey, { ...form, teachMode: mode, access, logo: newLogo ?? undefined }), (a: { email: string; password: string; joinCode: string }) => {
               setPassOn({ text: schoolWelcome({ ...a, name: form.name }), to: a.email, subject: `Your Circuit Kids school account: ${form.name}` })
               setForm({ name: '', contactName: '', email: '', seats: '' })
               setMode('own')
+              setAccess(null)
               setNewLogo(null)
             })
           }}
@@ -118,6 +124,10 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 </span>
               </label>
             ))}
+          </fieldset>
+          <fieldset className="sm:col-span-5">
+            <legend className="mb-1 text-sm font-bold text-slate-600">🔑 What can this school open?</legend>
+            <AccessFields value={access} onChange={setAccess} name="school-access" />
           </fieldset>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-600 sm:col-span-5">
             {newLogo ? <img src={newLogo} alt="" className="h-10 w-10 rounded-lg bg-white object-contain ring-1 ring-slate-200" /> : '🖼️'}
@@ -177,7 +187,11 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
                 <p className="text-sm font-semibold text-slate-500">
                   <Seats used={s.students} seats={s.seats} />
                 </p>
+                <p className="text-sm font-semibold text-slate-600">{accessText(s.access)}</p>
               </div>
+              <button onClick={() => setAccessFor(s)} className={btnSoft} title="What the students of this school can open">
+                🔑 Access
+              </button>
               <button
                 onClick={() => {
                   const n = askSeats(s.name, s.seats)
@@ -267,6 +281,21 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
           {!schools.length && <p className="text-sm font-semibold text-slate-500">No schools yet. Make the first one above.</p>}
         </div>
       </Card>
+
+      {accessFor && (
+        <AccessPopup
+          title={`🔑 Access for ${accessFor.name}`}
+          about="Students of this school can open only this. Their teacher chooses lessons inside it. It changes the next time they come to the Home page."
+          access={accessFor.access}
+          save={async (a) => {
+            const res = await OwnerSchools.setAccess(adminKey, accessFor.id, a)
+            if (!res.ok) return res.error
+            void load()
+            return null
+          }}
+          onClose={() => setAccessFor(null)}
+        />
+      )}
 
       <TeacherManager api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} />
     </div>

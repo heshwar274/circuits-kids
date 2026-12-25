@@ -330,6 +330,7 @@ export default function TeacherPage() {
       {lessonsFor && (
         <ClassLessons
           cls={lessonsFor}
+          access={data.teacher.access}
           onClose={() => setLessonsFor(null)}
           save={async (visible) => {
             const res = await TeacherApi.setVisible(lessonsFor.code, visible)
@@ -354,7 +355,7 @@ export default function TeacherPage() {
         />
       )}
       {buildsFor && <ClassBuilds cls={buildsFor} api={teacherBuilds} onClose={() => setBuildsFor(null)} />}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

@@ -3,6 +3,7 @@
 // { ok: true, data } or { ok: false, error, code } with a message kind enough to show a child.
 // ======================================================================
 
+import type { Access } from './access'
 import type { How, HowSum } from './howText'
 import type { Player, Progress, SignUpDetails } from './rules'
 
@@ -11,7 +12,7 @@ export type ClassInfo = { code: string; name: string; school: string; teacher: s
 export const SCHOOL_BOOK_ON: boolean = false
 // 📖 My school book: always for a student without a class; in a class only when the teacher shows it
 export const bookShown = (a: Account | null | undefined) => SCHOOL_BOOK_ON && (!a?.class || !!a.class.book)
-export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number } // grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
+export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number; access?: Access; code?: { code: string; name: string; works: boolean } | null } // access: what the owner opened (access.ts); code: the owner's access code; grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
 
@@ -84,7 +85,8 @@ export const Cloud = {
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),
   setClass: (code: string) => call<{ account: Account }>('POST', 'account/class', { code }),
   setGrade: (grade: string) => call<{ account: Account }>('POST', 'account/grade', { grade }),
-  findClass: (code: string) => call<{ class: ClassInfo }>('GET', `class?code=${encodeURIComponent(code)}`),
+  findClass: (code: string) => call<{ class: ClassInfo; access?: undefined } | { class?: undefined; access: { code: string; name: string } }>('GET', `class?code=${encodeURIComponent(code)}`), // a class code, or the owner's access code
+  guestAccess: () => call<{ access: Access }>('GET', 'access'), // what is open without a code
   // what the server can do: uno = prepare code for a real Arduino
   health: () => call<{ uno?: boolean }>('GET', 'health'),
   // ⬆ Upload to a real Uno: the code as numbers the chip understands, or the line with a mistake
@@ -113,6 +115,7 @@ export type AdminPlayer = {
   moved_from_device: number
   consent_at: number | null
   class_code: string | null
+  access_code: string | null
   done: number
   total: number
   done_this_week: number
@@ -178,9 +181,9 @@ export type StaffTeacher = {
   last_seen_at: number | null
   seats: number | null // student logins this teacher may use, null = no number set
 }
-export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null; teachMode: TeachMode }; counts: StepCount[]; classes: StaffClass[]; students: Student[]; now: number }
+export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null; teachMode: TeachMode; access: Access }; counts: StepCount[]; classes: StaffClass[]; students: Student[]; now: number }
 export type SchoolHome = {
-  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null; teachMode: TeachMode }
+  school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null; teachMode: TeachMode; access: Access }
   teachers: StaffTeacher[]
   classes: StaffClass[]
   students: Student[]
@@ -202,6 +205,7 @@ export type SchoolRow = {
   seats: number | null
   builds_max: number | null // saved Free Builds per student, null = the number for everybody
   teach_mode: TeachMode
+  access: Access // what the owner opened for this school
 }
 export type Approved = { email: string; password: string; code: string }
 
@@ -277,11 +281,23 @@ function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>)
 export const schoolManage = manageApi((path, body) => call('POST', `school/${path}`, body))
 export const adminManage = (key: string) => manageApi((path, body) => adminCall(key, 'POST', path, body))
 
+// 🔑 access codes: only the owner
+export type AccessCode = { code: string; name: string; access: Access; active: number; works: boolean; max_students: number | null; ends_on: string | null; students: number }
+export const OwnerAccess = {
+  list: (key: string) => adminCall<{ noCode: Access; codes: AccessCode[] }>(key, 'GET', 'access'),
+  save: (key: string, b: { code?: string; name: string; access: Access; max: string; endsOn: string }) => adminCall<{ code: string }>(key, 'POST', 'access-code', b),
+  setNoCode: (key: string, access: Access) => adminCall<{ ok: true }>(key, 'POST', 'access-nocode', { access }),
+  setOn: (key: string, code: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'access-on', { code, on }),
+  remove: (key: string, code: string) => adminCall<{ ok: true }>(key, 'POST', 'access-delete', { code }),
+  takeOut: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'access-out', { id }),
+}
+
 export const OwnerSchools = {
+  setAccess: (key: string, id: string, access: Access) => adminCall<{ ok: true }>(key, 'POST', 'school-access', { id, access }),
   list: (key: string) => adminCall<{ schools: SchoolRow[] }>(key, 'GET', 'schools'),
   teachers: (key: string) => adminCall<{ teachers: StaffTeacher[]; classes: StaffClass[] }>(key, 'GET', 'teachers'),
   setLogo: (key: string, id: string, logo: string | null) => adminCall<{ logo: string | null }>(key, 'POST', 'school-logo', { id, logo }),
-  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string; seats?: string; teachMode?: TeachMode }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
+  add: (key: string, b: { name: string; contactName: string; email: string; logo?: string; seats?: string; teachMode?: TeachMode; access?: Access }) => adminCall<{ email: string; password: string; joinCode: string }>(key, 'POST', 'school', b),
   newPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'school-password', { id }),
   newCode: (key: string, id: string) => adminCall<{ joinCode: string }>(key, 'POST', 'school-code', { id }),
   setSeats: (key: string, id: string, seats: string) => adminCall<{ ok: true }>(key, 'POST', 'school-seats', { id, seats }), // '' = no limit

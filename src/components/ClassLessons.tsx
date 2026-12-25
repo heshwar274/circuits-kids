@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import type { Access } from '../access'
 import type { StaffClass } from '../cloud'
 import { chapterItems } from '../badges'
-import { isOpen, openSteps } from '../openSteps'
+import { accessSteps, isOpen, openSteps } from '../openSteps'
 import { CHAPTERS, PATH } from '../path'
 import { Message, Popup, btnMain, btnSoft } from './staff'
 
@@ -9,10 +10,12 @@ import { Message, Popup, btnMain, btnSoft } from './staff'
 // 👁️ The teacher picks which missions and lessons one class sees: a switch per chapter and per step.
 // ======================================================================
 
-export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (visible: string[] | null) => Promise<string | null>; onClose: () => void }) {
+export function ClassLessons({ cls, access, save, onClose }: { cls: StaffClass; access: Access; save: (visible: string[] | null) => Promise<string | null>; onClose: () => void }) {
+  const allowed = accessSteps(access) // 🔑 what the owner opened for this school: the rest stays locked
+  const may = (id: string) => isOpen(allowed, id)
   const [on, setOn] = useState(() => {
     const open = openSteps(cls.visible)
-    return new Set(PATH.filter((p) => isOpen(open, p.id)).map((p) => p.id))
+    return new Set(PATH.filter((p) => isOpen(open, p.id) && may(p.id)).map((p) => p.id))
   })
   const [unfolded, setUnfolded] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -21,7 +24,7 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
   const set = (ids: string[], open: boolean) =>
     setOn((old) => {
       const next = new Set(old)
-      for (const id of ids) if (open) next.add(id)
+      for (const id of ids) if (open && may(id)) next.add(id)
       else next.delete(id)
       return next
     })
@@ -39,6 +42,7 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
     <Popup title={`👁️ Lessons for ${cls.name}`} onClose={onClose}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
         Students of this class see only what you switch on. Stars they already have are kept.
+        {access !== null && ' 🔒 Not opened for your school: please contact the admin.'}
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-auto font-extrabold text-slate-700">
@@ -55,6 +59,7 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
       <div className="space-y-2">
         {CHAPTERS.map((ch, ci) => {
           const items = chapterItems(ci)
+          const free = items.filter((p) => may(p.id)).length // how many the teacher may switch
           const count = items.filter((p) => on.has(p.id)).length
           const open = unfolded === ci
           return (
@@ -63,16 +68,17 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
                 <input
                   type="checkbox"
                   aria-label={ch.title}
-                  checked={count === items.length}
+                  checked={free > 0 && count === free}
+                  disabled={!free}
                   ref={(el) => {
-                    if (el) el.indeterminate = count > 0 && count < items.length
+                    if (el) el.indeterminate = count > 0 && count < free
                   }}
-                  onChange={() => set(items.map((p) => p.id), count < items.length)}
+                  onChange={() => set(items.map((p) => p.id), count < free)}
                   className="h-5 w-5 shrink-0 accent-sky-600"
                 />
                 <button onClick={() => setUnfolded(open ? null : ci)} aria-expanded={open} className="flex flex-1 items-center gap-2 text-left">
                   <span className="mr-auto font-extrabold text-slate-800">
-                    {ch.emoji} {ch.title}
+                    {ch.emoji} {ch.title} {!free && '🔒'}
                   </span>
                   <span className="whitespace-nowrap text-sm font-bold text-slate-500">
                     {count} / {items.length} {open ? '▲' : '▼'}
@@ -83,8 +89,8 @@ export function ClassLessons({ cls, save, onClose }: { cls: StaffClass; save: (v
                 <div className="grid gap-x-4 border-t border-slate-100 px-3 py-2 sm:grid-cols-2">
                   {items.map((p) => (
                     <label key={p.id} className="flex cursor-pointer items-center gap-2 py-1 text-sm font-semibold text-slate-700">
-                      <input type="checkbox" checked={on.has(p.id)} onChange={(e) => set([p.id], e.target.checked)} className="h-4 w-4 shrink-0 accent-sky-600" />
-                      {p.kind === 'lesson' ? '📘' : '🔧'} {p.title}
+                      <input type="checkbox" disabled={!may(p.id)} checked={on.has(p.id)} onChange={(e) => set([p.id], e.target.checked)} className="h-4 w-4 shrink-0 accent-sky-600" />
+                      {!may(p.id) ? '🔒' : p.kind === 'lesson' ? '📘' : '🔧'} {p.title}
                     </label>
                   ))}
                 </div>

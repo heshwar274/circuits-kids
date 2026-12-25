@@ -3,6 +3,7 @@ import type { Answer, BuildsApi, StaffClass, Student, StudentWork } from '../clo
 import { LEVELS, howLevel } from '../howText'
 import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
+import type { Access } from '../access'
 import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { when } from '../staffText'
@@ -17,6 +18,7 @@ import { Message, Popup } from './staff'
 export function StudentProgress({
   student,
   cls,
+  access,
   now,
   load,
   loadCode,
@@ -25,6 +27,7 @@ export function StudentProgress({
 }: {
   student: Student
   cls: StaffClass | undefined
+  access: Access // what the owner opened for the school
   now: number
   load: (id: string) => Promise<Answer<StudentWork>>
   loadCode: (id: string, step: string) => Promise<Answer<{ how: How }>>
@@ -36,7 +39,7 @@ export function StudentProgress({
   const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showBuilds, setShowBuilds] = useState(false) // 🎨 loaded when opened
-  const open = studentSteps(cls?.visible, student.grade)
+  const open = studentSteps(cls?.visible, student.grade, access)
 
   useEffect(() => {
     let alive = true

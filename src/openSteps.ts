@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
+import { bookKey } from './access'
+import type { Access } from './access'
 import { useAuth } from './auth'
 import { chapterItems } from './badges'
+import { SCHOOL_BOOK_ON } from './cloud'
 import { MAIN_STEPS, PATH, WIRE_LESSONS, gradeOfStep } from './path'
 import { CHAPTER_1 } from './rules'
 import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
@@ -20,10 +23,43 @@ export function openSteps(visible: string[] | null | undefined): OpenSteps {
 
 // the missions and lessons of a student's own school book ('Class 8' → the Class 8 book)
 const ownBook = (grade: string | null | undefined): string[] => BOOKS.filter((b) => b.grade === bookGradeOf(grade)).flatMap(bookSteps)
-// what one student can open: what the teacher opened, their own school book, and how to connect wires
-export function studentSteps(visible: string[] | null | undefined, grade: string | null | undefined): OpenSteps {
+// ---------- 🔑 what the owner opened (access.ts): nothing goes over this, whatever a teacher chooses ----------
+
+let last: { access: Access; steps: OpenSteps } = { access: null, steps: null }
+// all steps of an access list, null = everything
+export function accessSteps(access: Access): OpenSteps {
+  if (access === last.access) return last.steps
+  const steps = access && new Set(access)
+  if (access && steps)
+    for (const b of BOOKS)
+      for (const c of b.chapters)
+        if (steps.has(bookKey(b.grade, c.no))) for (const id of [...WIRE_LESSONS, ...c.items.flatMap((i) => ('id' in i ? [i.id] : []))]) steps.add(id)
+  last = { access, steps }
+  return steps
+}
+// every key there is: where the owner starts when choosing one by one
+export const allAccess = (): string[] => [
+  'free',
+  'uno',
+  ...PATH.slice(0, MAIN_STEPS).map((p) => p.id),
+  ...(SCHOOL_BOOK_ON ? BOOKS.flatMap((b) => b.chapters.map((c) => bookKey(b.grade, c.no))) : []),
+]
+
+const NOTHING: string[] = [] // (one list, so that nothing is drawn again and again)
+// the player's own list. Not known yet = nothing is open
+export const useAccess = (): Access =>
+  useAuth((s) => {
+    const access = s.status === 'in' ? s.account?.access : s.guestAccess
+    return access === undefined ? NOTHING : access
+  })
+
+const both = (a: OpenSteps, b: OpenSteps): OpenSteps => (!a ? b : !b ? a : new Set([...a].filter((id) => b.has(id))))
+
+// what one student can open: what the teacher opened, their own school book and how to connect wires, but only inside
+// what the owner opened (access)
+export function studentSteps(visible: string[] | null | undefined, grade: string | null | undefined, access: Access = null): OpenSteps {
   const open = openSteps(visible)
-  return open && new Set([...WIRE_LESSONS, ...open, ...ownBook(grade)])
+  return both(open && new Set([...WIRE_LESSONS, ...open, ...ownBook(grade)]), accessSteps(access))
 }
 
 export const isOpen = (open: OpenSteps, id: string) => !open || open.has(id)
@@ -32,12 +68,25 @@ export const isOpen = (open: OpenSteps, id: string) => !open || open.has(id)
 export function useOpenSteps(): OpenSteps {
   const visible = useAuth((s) => s.account?.class?.visible)
   const grade = useAuth((s) => s.account?.grade)
-  return useMemo(() => studentSteps(visible, grade), [visible, grade])
+  const access = useAccess()
+  return useMemo(() => studentSteps(visible, grade, access), [visible, grade, access])
 }
-// only what the teacher opened: for the Lessons page and its badges
+// what the teacher opened, and the owner too: for the Lessons page and its badges
 export function useTeacherSteps(): OpenSteps {
   const visible = useAuth((s) => s.account?.class?.visible)
-  return useMemo(() => openSteps(visible), [visible])
+  const access = useAccess()
+  return useMemo(() => both(openSteps(visible), accessSteps(access)), [visible, access])
+}
+// the Classes page shows these: the open ones, and the names of what the owner keeps locked 🔒
+// (what only the teacher has not opened yet stays hidden, as before)
+export function useShownSteps(): OpenSteps {
+  const visible = useAuth((s) => s.account?.class?.visible)
+  const access = useAccess()
+  return useMemo(() => {
+    const teacher = openSteps(visible)
+    const owner = accessSteps(access)
+    return teacher && owner ? new Set([...teacher, ...PATH.filter((p) => !owner.has(p.id)).map((p) => p.id)]) : teacher
+  }, [visible, access])
 }
 
 // the next open step after this one (its place in PATH), or -1

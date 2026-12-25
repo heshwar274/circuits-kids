@@ -1,7 +1,8 @@
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { classSteps, useTeacherSteps } from '../openSteps'
+import { FREE, canUse } from '../access'
+import { classSteps, useAccess, useTeacherSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
@@ -23,6 +24,7 @@ type HomeProps = {
 // the first screen: three big choices
 export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onLogout }: HomeProps) {
   const open = useTeacherSteps()
+  const freeOpen = canUse(useAccess(), FREE) // 🔑 locked: the tap shows "Access denied"
   const path = classSteps(open) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
@@ -89,9 +91,9 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
 
           <button
             onClick={onFreeBuild}
-            className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-violet-300 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-violet-200 active:scale-95"
+            className={`flex flex-col items-center gap-3 rounded-3xl border-4 border-white p-8 shadow-lg transition active:scale-95 ${freeOpen ? 'bg-violet-300 hover:-translate-y-1 hover:bg-violet-200' : 'bg-slate-200'}`}
           >
-            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">🎨</span>
+            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">{freeOpen ? '🎨' : '🔒'}</span>
             <span className="text-3xl font-extrabold text-slate-800">Free Build</span>
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
             {news > 0 && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-violet-700">💬 News from your teacher</span>}
