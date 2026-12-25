@@ -180,6 +180,7 @@ export function StudentsTable({
   classes,
   now,
   showTeacher,
+  showBook,
   onOpen,
   onGrade,
   onRemove,
@@ -189,6 +190,7 @@ export function StudentsTable({
   classes: StaffClass[]
   now: number
   showTeacher?: boolean
+  showBook?: boolean // the owner opened 📖 My school book for this school
   onOpen?: (s: Student) => void // show what this student finished
   onGrade?: (s: Student, grade: string) => void // change the class this student studies in
   onRemove?: (s: Student) => void
@@ -225,7 +227,7 @@ export function StudentsTable({
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500">
             <tr>
-              {['Student', 'Class', ...(showTeacher ? ['Teacher'] : []), 'Studies in', 'Age', 'Progress', 'This week', 'Last played', ''].map((h) => (
+              {['Student', 'Class', ...(showTeacher ? ['Teacher'] : []), 'Studies in', 'Age', 'Progress', ...(showBook ? ['Book'] : []), 'This week', 'Last played', ''].map((h) => (
                 <th key={h} className="whitespace-nowrap px-2 py-2">
                   {h}
                 </th>
@@ -286,6 +288,7 @@ export function StudentsTable({
                       </span>
                     </div>
                   </td>
+                  {showBook && <td className="whitespace-nowrap px-2 py-2 font-bold" title="Stars in My school book">{s.game_stars ? `📖 ${s.game_stars}` : '—'}</td>}
                   <td className="px-2 py-2 font-bold">{s.done_this_week ? `⭐ ${s.done_this_week}` : '—'}</td>
                   <td className="whitespace-nowrap px-2 py-2">{when(s.last_seen_at, now)}</td>
                   <td className="whitespace-nowrap px-2 py-2">

@@ -7,7 +7,7 @@ const speech = typeof window !== 'undefined' && 'speechSynthesis' in window ? wi
 speech?.getVoices() // some browsers load the voices late: ask early
 
 function pickVoice(): SpeechSynthesisVoice | null {
-  const voices = speech?.getVoices() ?? []
+  const voices = (speech?.getVoices() ?? []).filter((v) => navigator.onLine || v.localService) // (some voices need the internet)
   return PREFERRED.map((name) => voices.find((v) => v.name.includes(name))).find(Boolean) ?? voices.find((v) => v.lang.startsWith('en')) ?? null
 }
 

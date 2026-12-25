@@ -1,15 +1,16 @@
 // ======================================================================
 // 🎮 Chapter games of My school book: what each student has done, so it is there on every device.
-// A student sends only their own work, and only for chapters the owner opened for them.
+// Their teacher and school can see it. A student sends only their own work, and only for chapters the owner opened for them.
 // ======================================================================
 
 import { cleanWork, isGameId, joinWork, sumStars } from '../src/modules/work'
-import type { ModuleWork } from '../src/modules/work'
+import type { GameRow, ModuleWork } from '../src/modules/work'
 import { chapterKey } from '../src/access'
 import { mustHave } from './access'
 import type { Env } from './env'
 import { Problem } from './http'
 
+type Who = { where: 't.id' | 't.school_id'; id: string } // the teacher, or the school, that is looking
 type Row = { module_id: string; data: string; updated_at: number }
 
 const MAX_WORK = 60_000 // letters for one chapter
@@ -38,6 +39,27 @@ export async function saveGame(env: Env, p: Player, b: { id: unknown; work: unkn
     .bind(playerId, b.id, data, all.mission?.length ?? 0, sumStars(all.stars), all.at ?? Date.now())
     .run()
   return { work: all }
+}
+
+// ---------- the teacher and the school: only students in their own classes ----------
+
+// one student (all chapters, with the reasons), or a class: one chapter with the reasons, or all chapters of a book in short
+export async function gamesFor(env: Env, who: Who, b: { student?: string; code?: string; id?: unknown; grade?: unknown }): Promise<{ games: GameRow[] }> {
+  if (b.id !== undefined && !isGameId(b.id)) throw new Problem('No such chapter.', 404)
+  const chapter = b.id ? String(b.id) : b.grade ? `c${Number(b.grade)}-ch%` : '%'
+  const { results } = await env.DB.prepare(
+    `SELECT w.player_id, w.module_id, w.data, w.updated_at FROM game_work w JOIN players p ON p.id = w.player_id
+     JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id
+     WHERE ${who.where} = ?1 AND ${b.student ? 'p.id' : 'p.class_code'} = ?2 AND w.module_id LIKE ?3`,
+  )
+    .bind(who.id, String(b.student ?? b.code ?? ''), chapter)
+    .all<Row & { player_id: string }>()
+  return {
+    games: results.map((r) => {
+      const w = JSON.parse(r.data) as ModuleWork
+      return { player_id: r.player_id, id: r.module_id, stars: w.stars ?? {}, best: w.best ?? null, weak: w.weak ?? {}, at: r.updated_at, ...(b.student || b.id ? { why: w.why ?? {} } : {}) }
+    }),
+  }
 }
 
 // ---------- 💬 opinions: one for each student and chapter, a new one takes the place of the old one ----------

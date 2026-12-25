@@ -223,8 +223,43 @@ try {
   const kept = await t.run(`const all = []; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) all.push(new URL(r.url).pathname); return all`)
   check(kept.length > 10 && !kept.some((p) => p.startsWith('/api')), `nothing from /api/ is kept (${kept.length} files)`)
 
-  // ---------- a new version ----------
+  // ---------- 📖 My school book: only on devices of students who have it ----------
+  check(!kept.some((p) => p.startsWith('/book/')), 'without a code: nothing of the school book is kept')
+  const admin = async (path, body) => (await fetch(new URL(`/api/admin/${path}`, TARGET), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': process.env.ADMIN_PASSWORD ?? 'test-admin' }, body: JSON.stringify(body) })).json()
+  const { code } = await admin('access-code', { name: 'Offline test', access: ['free', 'uno', 'book:9:6'] })
   await loginInPage(t)
+  await t.run(`await fetch('/api/account/class', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: '${code}' }) })`)
+  await t.go('/')
+  check(await t.sees('My school book'), 'with the code: My school book is there')
+  const bookFiles = `(await Promise.all((await caches.keys()).map(async (n) => (await (await caches.open(n)).keys()).filter((r) => new URL(r.url).pathname.startsWith('/book/')).length))).reduce((a, b) => a + b, 0)`
+  const all = JSON.parse(/const BOOK = (\[.*?\])/.exec(await (await fetch(SITE + '/sw.js')).text())[1]).length
+  check(all > 50 && (await t.until(`${bookFiles} === ${all}`)), `the whole book is kept on the device (${all} files)`, String(await t.run(`return ${bookFiles}`)))
+  net.on = false
+  await t.cdp('Network.setCacheDisabled', { cacheDisabled: true }) // (only the kept files count, not the browser's own memory)
+  await t.go('/')
+  check(await t.sees('My school book'), 'no internet: the app still shows My school book')
+  await t.click('My school book')
+  check(await t.sees('works without internet'), 'no internet: the book opens and says so')
+  if (shots) await t.shot(join(shots, 'book.png'))
+  await t.click('How Forces Affect')
+  check(await t.sees('Start the story'), 'no internet: a chapter opens')
+  await t.click('Start the story')
+  check(await t.sees('brakes hard', 1) || await t.sees('Kabir'), 'no internet: the story plays')
+  if (shots) await t.shot(join(shots, 'chapter.png'))
+  // a level done without internet, the app closed and opened again: it is sent from Home, the book stays closed
+  await t.run(`const id = JSON.parse(localStorage.getItem('ck-cloud-session')).id; localStorage.setItem('module2:c9-ch6:' + id, JSON.stringify({ guesses: {}, goals: {}, rules: {}, checks: {}, mission: [0], stars: { 0: 3 }, at: Date.now() })); localStorage.setItem('module2-unsent:' + id, '["c9-ch6"]')`)
+  await t.go('/')
+  await t.sees(`Hi ${name}!`)
+  await t.click('Log out')
+  check(await t.sees('Wait! Not sent yet'), 'log out with book results waiting: a warning first')
+  await t.click('Stay logged in')
+  net.on = true
+  await t.go('/')
+  await t.sees(`Hi ${name}!`)
+  check(await t.until(`(await (await fetch('/api/games')).json()).games?.[0]?.work.stars[0] === 3`), 'back online: the book result is sent without opening the book')
+  await t.cdp('Network.setCacheDisabled', { cacheDisabled: false })
+
+  // ---------- a new version ----------
   await t.go('/')
   await t.sees(`Hi ${name}!`)
   await t.click('Free Build')
@@ -245,6 +280,9 @@ try {
   await sleep(500)
   check(!(await t.text()).includes('New version'), 'the button is gone')
   check((await t.run('return (await caches.keys()).join()')) === 'circuit-kids-test2', 'the old files are removed')
+
+  check(await t.until(`${bookFiles} === ${all}`), 'the new version kept the school book too')
+  await admin('access-delete', { code })
 
   // ---------- 🛑 the emergency off switch ----------
   net.off = true

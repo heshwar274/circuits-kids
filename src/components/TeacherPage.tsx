@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { hasBook } from '../access'
-import { TeacherApi, teacherBuilds } from '../cloud'
+import { TeacherApi, teacherBuilds, teacherGames } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
@@ -17,6 +17,7 @@ import { Card, ChangePassword, Code, CopyButton, LoginBox, Message, Seats, Shell
 
 // the teaching sessions are a big file: loaded only for schools with "Teach by teacher"
 const Sessions = lazy(() => import('./Sessions'))
+const ClassGames = lazy(() => import('./ClassGames'))
 const MissionPicker = lazy(() => import('./MissionPicker'))
 
 function RequestForm({ onBack }: { onBack: () => void }) {
@@ -72,6 +73,7 @@ export default function TeacherPage() {
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [gamesFor, setGamesFor] = useState<StaffClass | null>(null) // 📖 book results of a class
   const [picking, setPicking] = useState(false) // choosing a mission to show
   const [lessonsFor, setLessonsFor] = useState<StaffClass | null>(null)
   const [buildsFor, setBuildsFor] = useState<StaffClass | null>(null) // 🎨 Free builds of a class
@@ -252,6 +254,9 @@ export default function TeacherPage() {
                 >
                   📖 School book: {c.show_book ? 'Shown' : 'Hidden'}
                 </button>
+                <button onClick={() => setGamesFor(c)} className={btnSoft} title="Who played which chapter, the stars, the tests, and what was hard">
+                  📊 Book results
+                </button>
                 </>
                 )}
                 <button onClick={() => setBuildsFor(c)} className={btnSoft} title="See what this class made in Free Build, give stars and write comments">
@@ -310,6 +315,7 @@ export default function TeacherPage() {
       )}
 
       <StudentsTable
+        showBook={hasBook(data.teacher.access)}
         students={students}
         classes={classes}
         now={now}
@@ -356,7 +362,12 @@ export default function TeacherPage() {
         />
       )}
       {buildsFor && <ClassBuilds cls={buildsFor} api={teacherBuilds} onClose={() => setBuildsFor(null)} />}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} onClose={() => setStudent(null)} />}
+      {gamesFor && (
+        <Suspense fallback={null}>
+          <ClassGames cls={gamesFor} students={students.filter((s) => s.class_code === gamesFor.code)} api={teacherGames} now={now} onOpen={setStudent} onClose={() => setGamesFor(null)} />
+        </Suspense>
+      )}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} games={teacherGames} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

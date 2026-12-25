@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { SchoolApi, schoolBuilds, schoolManage } from '../cloud'
-import type { SchoolHome, Student } from '../cloud'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { hasBook } from '../access'
+import { SchoolApi, schoolBuilds, schoolGames, schoolManage } from '../cloud'
+import type { SchoolHome, StaffClass, Student } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
 import { StudentProgress } from './StudentProgress'
@@ -11,11 +12,14 @@ import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Message, 
 // Approves its teachers, gives them passwords, adds classes, and sees the whole school's progress.
 // ======================================================================
 
+const ClassGames = lazy(() => import('./ClassGames'))
+
 export default function SchoolPage() {
   const [data, setData] = useState<SchoolHome | null>(null)
   const [state, setState] = useState<'loading' | 'out' | 'in'>('loading')
   const [teacherId, setTeacherId] = useState<string | null>(null) // looking at one teacher
   const [student, setStudent] = useState<Student | null>(null)
+  const [gamesFor, setGamesFor] = useState<StaffClass | null>(null) // 📖 book results of a class
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
 
@@ -92,7 +96,12 @@ export default function SchoolPage() {
           {error}
         </Message>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.school.access} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} onClose={() => setStudent(null)} />}
+      {gamesFor && (
+        <Suspense fallback={null}>
+          <ClassGames cls={gamesFor} students={students.filter((s) => s.class_code === gamesFor.code)} api={schoolGames} now={now} onOpen={setStudent} onClose={() => setGamesFor(null)} />
+        </Suspense>
+      )}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.school.access} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} games={schoolGames} onClose={() => setStudent(null)} />}
     </>
   )
 
@@ -125,12 +134,17 @@ export default function SchoolPage() {
                   <p className="text-sm font-semibold text-slate-500">
                     👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? PATH.length} of {PATH.length} lessons open
                   </p>
+                  {hasBook(school.access) && (
+                    <button onClick={() => setGamesFor(c)} className={`mt-2 ${btnSoft}`} title="Who played which chapter, the stars, the tests, and what was hard">
+                      📊 Book results
+                    </button>
+                  )}
                 </div>
               )
             })}
           </div>
         </Card>
-        <StudentsTable key={teacher.id} students={theirStudents} classes={theirs} now={now} onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
+        <StudentsTable showBook={hasBook(school.access)} key={teacher.id} students={theirStudents} classes={theirs} now={now} onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
       </Shell>
     )
   }
@@ -204,7 +218,7 @@ export default function SchoolPage() {
 
       <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} onOpen={(t) => setTeacherId(t.id)} />
 
-      <StudentsTable students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
+      <StudentsTable showBook={hasBook(school.access)} students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
     </Shell>
   )
 }

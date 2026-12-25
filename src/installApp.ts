@@ -8,10 +8,11 @@ import { saveNow } from './auth'
 
 type InstallEvent = Event & { prompt: () => Promise<unknown>; userChoice: Promise<{ outcome: string }> }
 
-export const useInstall = create<{ ask: InstallEvent | null; installed: boolean; newVersion: ServiceWorker | null }>(() => ({
+export const useInstall = create<{ ask: InstallEvent | null; installed: boolean; newVersion: ServiceWorker | null; bookKept: boolean }>(() => ({
   ask: null, // the browser can install it (Android, Chrome, Edge)
   installed: window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
   newVersion: null, // downloaded and waiting for the tap on Update
+  bookKept: false, // 📖 My school book is on this device: it opens without internet
 }))
 
 // iPhones and iPads can't be asked: the student does it from the Share menu (an iPad may call itself a Mac)
@@ -55,6 +56,15 @@ export function startOfflineApp() {
   const go = () => void start().catch(() => {}) // not allowed here (e.g. a private window): the website works as always
   if (document.readyState === 'complete') go()
   else window.addEventListener('load', go)
+}
+
+// 📖 for students who may open My school book: keep its files on this device too (about 3 MB, once)
+export async function keepBook() {
+  if (!import.meta.env.VITE_OFFLINE_APP || !('serviceWorker' in navigator)) return
+  const reg = await navigator.serviceWorker.ready
+  const answer = new MessageChannel()
+  answer.port1.onmessage = (e) => useInstall.setState({ bookKept: e.data === 'ready' })
+  reg.active?.postMessage('book', [answer.port2])
 }
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))

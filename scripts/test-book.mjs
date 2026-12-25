@@ -53,6 +53,39 @@ await admin('POST', 'access-on', { code, on: false })
 check((await tester.p('GET', 'me')).data.account.access === null && (await tester.p('PUT', 'games', { id: 'c9-ch6', work: WORK })).status === 403, 'code switched off: the book is gone')
 check((await tester.p('POST', 'account/delete', { password: 'secret1' })).status === 200, 'the tester deletes the account')
 check(!(await admin('GET', 'opinions')).data.opinions.some((o) => o.username === `tester${stamp}`), 'and the opinion is gone too')
+// ---------- teachers and schools ----------
+async function makeSchool(tag, access) {
+  const email = `b${tag}${stamp}@example.com`
+  const made = await admin('POST', 'school', { name: `${tag} Book ${stamp}`, contactName: 'Head', email, access })
+  const school = person()
+  await school('POST', 'school/login', { email, password: made.data.password })
+  const t = await school('POST', 'school/add-teacher', { name: `Ms ${tag}`, email: `t${email}`, className: 'Class 9' })
+  const teacher = person()
+  await teacher('POST', 'teacher/login', { email: `t${email}`, password: t.data.password })
+  const kid = await signUp(`${tag}kid`, t.data.code)
+  return { school, teacher, kid: kid.p, code: t.data.code, id: (await teacher('GET', 'teacher/me')).data.students[0].id }
+}
+const a = await makeSchool('sun', ['free', 'glow', 'book:9:6', 'book:10:1'])
+const b = await makeSchool('moon', null)
+const why = { 0: [{ kind: 'miss', text: 'The rope moved.' }] }
+check((await b.kid('PUT', 'games', { id: 'c9-ch6', work: WORK })).status === 403, 'a school with "Everything" has no school book')
+check((await a.kid('PUT', 'games', { id: 'c9-ch6', work: { ...WORK, stars: { 0: 2 }, why, best: 9, weak: { 2: 3 } } })).status === 200, 'a student of a school with the book can save')
+await a.kid('PUT', 'games', { id: 'c10-ch1', work: WORK })
+const list = async (who, side, body) => (await who('POST', `${side}/games`, body)).data?.games ?? []
+const whole = await list(a.teacher, 'teacher', { code: a.code, grade: 9 })
+check(whole.length === 1 && whole[0].stars[0] === 2 && !('why' in whole[0]), 'the teacher sees the whole book of the class in short')
+const one = await list(a.teacher, 'teacher', { code: a.code, id: 'c9-ch6' })
+check(one[0]?.why[0][0].text === 'The rope moved.' && one[0].best === 9, 'one chapter comes with the reasons and the test')
+check((await list(a.teacher, 'teacher', { student: a.id })).length === 2 && (await list(a.school, 'school', { student: a.id })).length === 2 && (await list(a.school, 'school', { code: a.code, grade: 9 })).length === 1, 'the school sees the same')
+check((await list(a.teacher, 'teacher', { code: a.code, grade: 1 })).length === 0, 'Class 10 does not mix with another class')
+const strangers = await Promise.all([list(b.teacher, 'teacher', { student: a.id }), list(b.teacher, 'teacher', { code: a.code, grade: 9 }), list(b.school, 'school', { student: a.id }), list(b.school, 'school', { code: a.code, id: 'c9-ch6' })])
+check(strangers.every((g) => g.length === 0), 'another school and its teacher see nothing')
+check((await a.kid('POST', 'teacher/games', { student: a.id })).status === 401 && (await a.teacher('POST', 'school/games', { student: a.id })).status === 401 && (await person()('POST', 'teacher/games', { student: a.id })).status === 401, 'students, guests and the wrong login are refused')
+check((await a.teacher('GET', 'teacher/me')).data.students[0].game_stars === 5 && (await a.school('GET', 'school/me')).data.students[0].game_stars === 5, 'the list of students shows the stars of the book')
+await a.teacher('POST', 'teacher/remove-student', { id: a.id })
+check((await list(a.teacher, 'teacher', { student: a.id })).length === 0, 'a student who left the class is not shown any more')
+
+
 await plain.p('POST', 'account/delete', { password: 'secret1' })
 await admin('POST', 'access-delete', { code })
 await admin('POST', 'access-nocode', { access: kept })

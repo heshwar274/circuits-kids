@@ -6,7 +6,7 @@
 import { hasBook } from './access'
 import type { Access } from './access'
 import type { How, HowSum } from './howText'
-import type { ModuleWork } from './modules/work'
+import type { GameRow, ModuleWork } from './modules/work'
 import type { Player, Progress, SignUpDetails } from './rules'
 
 export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
@@ -169,6 +169,7 @@ export type Student = {
   done_this_week: number
   switches_today: number // how often the login moved to another device today
   teacher?: string
+  game_stars: number // ⭐ of all chapters of My school book together
 }
 export type HowRow = { id: string; sum: HowSum } // how the code of this mission was written, in short
 export type StudentWork = { steps: FinishedStep[]; how: HowRow[] }
@@ -317,3 +318,8 @@ export const OwnerSchools = {
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),
 }
+
+// 🎮 chapter results: of one student or one chapter of a class (with the reasons for the stars), or a whole book of a class in short
+export type GamesApi = (of: { student: string } | { code: string; id: string } | { code: string; grade: number }) => Promise<Answer<{ games: GameRow[] }>>
+export const teacherGames: GamesApi = (of) => call('POST', 'teacher/games', of)
+export const schoolGames: GamesApi = (of) => call('POST', 'school/games', of)

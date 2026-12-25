@@ -11,7 +11,7 @@ export default defineConfig({
   // the chunks of 📖 My school book get their own folder, so the installed app does not store them for everybody
   build: {
     rolldownOptions: {
-      output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
+      output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook|ClassGames/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
     },
   },
   server: {

@@ -13,6 +13,7 @@ import { moduleFor } from '../modules'
 import { bookInfo, SUBJECTS } from '../modules/subjects'
 import type { Module } from '../modules/types'
 import '../gameSync' // 🎮 chapter games: sent to the server and brought back
+import { useInstall } from '../installApp'
 import Opinion from './Opinion'
 
 const ModulePage = lazy(() => import('../modules/ModulePage'))
@@ -34,6 +35,7 @@ const chapterId = (no: number) => `book-chapter-${no}`
 // 📖 My school book: the missions and lessons that belong to each chapter of the school book
 export default function SchoolBook({ completed, place, onPlace, onPick, onHome }: SchoolBookProps) {
   const open = useOpenSteps() // their own book, and what their teacher opened
+  const bookKept = useInstall((s) => s.bookKept)
   const dark = useScreenTheme((s) => s.dark)
   // a student sees only the book of their own class, and the books their teacher opened. Guests can look at all of them.
   const guest = useAuth((s) => s.status === 'guest')
@@ -132,6 +134,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
           <ThemeButton />
         </div>
         <h1 className="mt-2 text-center text-4xl font-extrabold text-sky-700">📖 My school book</h1>
+        {bookKept && <p className="mt-1 text-center text-sm font-bold text-emerald-700">✓ On this device: works without internet</p>}
 
         {!guest && !myClass && (
           <div className="mt-6 w-full max-w-sm rounded-3xl bg-white p-5 shadow-lg">

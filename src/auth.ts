@@ -266,7 +266,7 @@ export const useAuth = create<AuthState>((set, get) => {
       const id = get().player?.id
       if (!id) return true
       await Promise.race([Promise.all([flushSave(), ...beforeLogout.map((send) => send())]), new Promise((done) => setTimeout(done, 6000))]) // (very slow internet: ask instead of waiting on)
-      return !read<boolean>(dirtyKey(id), false)
+      return !read<boolean>(dirtyKey(id), false) && !read<string[]>(`module2-unsent:${id}`, []).length // (📖 chapter results: gameSync.ts)
     },
 
     logout: () => {
@@ -292,6 +292,7 @@ export const useAuth = create<AuthState>((set, get) => {
         forget(cacheKey(p.id))
         forget(dirtyKey(p.id))
         forget(sentKey(p.id))
+        Object.keys(localStorage).filter((k) => k.startsWith('module2') && k.endsWith(`:${p.id}`)).forEach(forget) // 📖 chapter results
         KnownPlayers.forget(p.id)
       }
       signOutHere()

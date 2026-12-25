@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import type { Answer, BuildsApi, StaffClass, Student, StudentWork } from '../cloud'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import type { Answer, BuildsApi, GamesApi, StaffClass, Student, StudentWork } from '../cloud'
 import { LEVELS, howLevel } from '../howText'
 import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
+import { hasBook } from '../access'
 import type { Access } from '../access'
 import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS } from '../path'
@@ -15,6 +16,8 @@ import { Message, Popup } from './staff'
 // One student's progress, chapter by chapter (for their teacher and their school).
 // ======================================================================
 
+const StudentGames = lazy(() => import('./ClassGames').then((m) => ({ default: m.StudentGames }))) // (brings all chapters along)
+
 export function StudentProgress({
   student,
   cls,
@@ -23,6 +26,7 @@ export function StudentProgress({
   load,
   loadCode,
   builds,
+  games,
   onClose,
 }: {
   student: Student
@@ -32,6 +36,7 @@ export function StudentProgress({
   load: (id: string) => Promise<Answer<StudentWork>>
   loadCode: (id: string, step: string) => Promise<Answer<{ how: How }>>
   builds: BuildsApi
+  games: GamesApi
   onClose: () => void
 }) {
   const [done, setDone] = useState<Map<string, number> | null>(null)
@@ -39,6 +44,7 @@ export function StudentProgress({
   const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showBuilds, setShowBuilds] = useState(false) // 🎨 loaded when opened
+  const [showGames, setShowGames] = useState(false) // 📖 loaded when opened
   const open = studentSteps(cls?.visible, student.grade, access)
 
   useEffect(() => {
@@ -73,6 +79,18 @@ export function StudentProgress({
           </div>
         )}
       </details>
+      {hasBook(access) && (
+        <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showGames} onToggle={(e) => setShowGames(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-extrabold text-slate-800">📖 My school book <span className="text-sm text-amber-700">⭐ {student.game_stars}</span></summary>
+          {showGames && (
+            <div className="mt-2">
+              <Suspense fallback={<p className="font-semibold text-slate-500">Loading…</p>}>
+                <StudentGames student={student} api={games} now={now} />
+              </Suspense>
+            </div>
+          )}
+        </details>
+      )}
       {done && levels.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
           ✍️ Code written:
@@ -89,6 +107,7 @@ export function StudentProgress({
           {CHAPTERS.map((ch, ci) => {
             const items = chapterItems(ci)
             const count = items.filter((p) => done.has(p.id)).length
+            if (ch.grade && !count && !hasBook(access)) return null // 📖 this school does not have My school book
             return (
               <details key={ch.from} open={(count > 0 && count < items.length) || items.some((p) => how.has(p.id))} className="rounded-xl p-3 ring-1 ring-slate-200">
                 <summary className="cursor-pointer font-extrabold text-slate-800">

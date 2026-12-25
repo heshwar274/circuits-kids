@@ -26,7 +26,7 @@ export function offlineApp(): Plugin {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
         .map((f) => join(f.parentPath, f.name).slice(out.length).replaceAll('\\', '/'))
-        .filter((f) => f !== '/sw.js' && !f.endsWith('.map') && !f.startsWith('/_') && !f.startsWith('/.') && !f.startsWith('/book/')) // (/book: 📖 My school book, loaded only by those who open it)
+        .filter((f) => f !== '/sw.js' && !f.endsWith('.map') && !f.startsWith('/_') && !f.startsWith('/.'))
         .sort()
       const template = source('sw.js')
       const hash = createHash('sha256').update(template)
@@ -35,12 +35,14 @@ export function offlineApp(): Plugin {
       if (!entry) throw new Error('offline-app: no main code file in index.html')
 
       // the server sends /index.html on to /, and such an answer can't open a page: keep it as /
-      const list = files.map((f) => (f === '/index.html' ? '/' : f))
+      const all = files.map((f) => (f === '/index.html' ? '/' : f))
+      const inBook = (f: string) => f.startsWith('/book/') // 📖 kept only on devices of people who have My school book
       writeFileSync(
         join(out, 'sw.js'),
         template
           .replace("'__VERSION__'", () => JSON.stringify(hash.digest('hex').slice(0, 12)))
-          .replace('__FILES__', () => JSON.stringify(list))
+          .replace('__FILES__', () => JSON.stringify(all.filter((f) => !inBook(f))))
+          .replace('__BOOK__', () => JSON.stringify(all.filter(inBook)))
           .replace("'__ENTRY__'", () => JSON.stringify(entry)),
       )
     },

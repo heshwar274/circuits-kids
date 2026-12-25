@@ -11,6 +11,7 @@ import Welcome from './components/Welcome'
 import { loadGuestAccess } from './accessGate' // 🔑 (also puts the gate in front of every mission)
 import { refreshAccount, useAuth } from './auth'
 import { bookShown } from './cloud'
+import { keepBook } from './installApp'
 import { nextOpenStep, useOpenSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
@@ -32,6 +33,18 @@ function App() {
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
   const showBook = useAuth((s) => bookShown(s.account, s.guestAccess))
+
+  // 📖 keep the book on this device for days without internet, and send results that are still waiting here
+  useEffect(() => {
+    if (!showBook) return
+    const go = () => {
+      void keepBook().catch(() => {})
+      void import('./gameSync').catch(() => {})
+    }
+    go()
+    window.addEventListener('online', go)
+    return () => window.removeEventListener('online', go)
+  }, [showBook])
 
   // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Lessons
   const [book, setBook] = useState(false)

@@ -16,6 +16,7 @@ import type { Env } from './env'
 import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, today, ip, json, readBody, sessionCookie, str } from './http'
 import { readAccess } from '../src/access'
 import { accessFrom } from './access'
+import { gamesFor } from './games'
 import { CHAPTER_1, emailProblem, gradeProblem } from '../src/rules'
 
 const TEACHER_COOKIE = 'ck_teacher'
@@ -247,6 +248,7 @@ function passwordRoute(kind: Kind): Route {
 const studentColumns = () => `p.id, p.username, p.avatar, p.age, p.grade, p.class_code, p.created_at, p.last_seen_at,
   COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
   (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?1) AS done_this_week,
+  (SELECT COALESCE(SUM(w.stars), 0) FROM game_work w WHERE w.player_id = p.id) AS game_stars,
   CASE WHEN p.switch_day = ${today()} THEN p.switches ELSE 0 END AS switches_today`
 
 // ======================================================================
@@ -771,6 +773,8 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.id', t.id))
   },
   // 🎨 the Free Builds of one student or a class; open one; ⭐ stars and a comment (teachers only)
+  // 🎮 chapter results of one student, or of a class
+  'POST /api/teacher/games': async (req, env) => json(await gamesFor(env, { where: 't.id', id: (await current<TeacherRow>(req, env, 'teacher')).id }, await readBody(req))),
   'POST /api/teacher/builds': async (req, env) => json(await buildsFor(env, { where: 't.id', id: (await current<TeacherRow>(req, env, 'teacher')).id }, await readBody(req))),
   'POST /api/teacher/build': async (req, env) => json(await openBuildFor(env, { where: 't.id', id: (await current<TeacherRow>(req, env, 'teacher')).id }, await readBody(req))),
   'POST /api/teacher/build-feedback': async (req, env) => json(await giveFeedback(env, await current<TeacherRow>(req, env, 'teacher'), await readBody(req))),
@@ -793,6 +797,7 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     const s = await current<SchoolRow>(req, env, 'school')
     return json(await codeBy(env, await readBody<{ id: string; step: string }>(req), 't.school_id', s.id))
   },
+  'POST /api/school/games': async (req, env) => json(await gamesFor(env, { where: 't.school_id', id: (await current<SchoolRow>(req, env, 'school')).id }, await readBody(req))),
   'POST /api/school/builds': async (req, env) => json(await buildsFor(env, { where: 't.school_id', id: (await current<SchoolRow>(req, env, 'school')).id }, await readBody(req))),
   'POST /api/school/build': async (req, env) => json(await openBuildFor(env, { where: 't.school_id', id: (await current<SchoolRow>(req, env, 'school')).id }, await readBody(req))),
   'POST /api/school/student-password': async (req, env) => {
