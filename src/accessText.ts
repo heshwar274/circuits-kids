@@ -5,7 +5,7 @@ import { CHAPTERS } from './path'
 
 // in a few words, for the lists
 export function accessText(access: Access): string {
-  if (access === null) return '✅ Everything'
+  if (access === null) return '✅ Everything (without 📖 My school book)'
   if (!access.length) return '🔒 Nothing'
   const main = CHAPTERS.flatMap((ch, i) => (ch.grade ? [] : chapterItems(i))).filter((p) => access.includes(p.id)).length
   const chapters = access.filter((k) => k.startsWith('book:')).length

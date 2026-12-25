@@ -72,6 +72,26 @@ const SCHEMA = [
     seen INTEGER NOT NULL DEFAULT 1
   )`,
   `CREATE INDEX IF NOT EXISTS free_builds_player ON free_builds(player_id)`,
+  // 🎮 chapter games of My school book (games.ts): one row for each student and chapter. data: src/modules/work.ts
+  `CREATE TABLE IF NOT EXISTS game_work (
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    module_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    levels INTEGER NOT NULL DEFAULT 0,
+    stars INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (player_id, module_id)
+  )`,
+  // 💬 what a student thinks of a chapter (games.ts)
+  `CREATE TABLE IF NOT EXISTS opinions (
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    module_id TEXT NOT NULL,
+    face INTEGER NOT NULL,
+    level INTEGER,
+    text TEXT NOT NULL DEFAULT '',
+    at INTEGER NOT NULL,
+    PRIMARY KEY (player_id, module_id)
+  )`,
   // 🔑 access codes, made only by the owner (access.ts). access: what is open, a JSON list, NULL = everything (src/access.ts)
   `CREATE TABLE IF NOT EXISTS access_codes (
     code TEXT PRIMARY KEY,

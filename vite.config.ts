@@ -8,6 +8,12 @@ const SERVER = 'http://127.0.0.1:8787'
 // While testing on this computer, /api/... goes to the local server (`npm run dev` starts both).
 export default defineConfig({
   plugins: [react(), tailwindcss(), offlineApp()],
+  // the chunks of 📖 My school book get their own folder, so the installed app does not store them for everybody
+  build: {
+    rolldownOptions: {
+      output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
+    },
+  },
   server: {
     proxy: {
       '/api': {

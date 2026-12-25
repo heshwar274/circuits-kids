@@ -1,69 +1,86 @@
-// Volt's voice: reads lesson text aloud with the browser's built-in speech,
-// one sentence at a time (so subtitles can follow along, and pausing is easy).
-// With sound off, or no speech support, it just times each sentence instead.
+// Volt's voice: plays the recordings of Kore, one sentence at a time (so subtitles can follow along, and
+// pausing is easy). With sound off, or no recording, it just times each sentence instead.
+import { speakAloud } from './phoneVoice'
+import { recordingName } from './voiceLines'
 
-export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
+export { splitSentences } from './voiceLines'
 
-// nicer-sounding voices first; otherwise any English voice
-const PREFERRED = [
-  'Microsoft Aria',
-  'Microsoft Jenny',
-  'Google UK English Female',
-  'Google US English',
-  'Samantha',
-  'Microsoft Zira',
-  'Karen',
-  'Daniel',
-]
+// the recordings of 📖 My school book are not on the website yet: until then the phone's own voice reads
+const RECORDED: boolean = false
 
-function pickVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices()
-  for (const name of PREFERRED) {
-    const v = voices.find((x) => x.name.includes(name))
-    if (v) return v
+export const canSpeak = typeof window !== 'undefined' && 'Audio' in window
+
+const FOLDER = '/voice/kore/'
+const BREATH = 250 // ms between two sentences
+const SLOW = 4000 // ms: a recording that has not come by then is left out (slow internet must never stop a game)
+let patience = SLOW // shorter after one was too slow, until one comes again
+const GAP = 1000 // ms after the last one, before anything new begins
+
+// one player for everything: phones only let a player speak by itself after a tap has started it once
+const player = canSpeak ? new Audio() : null
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='
+if (player) {
+  const unlock = () => {
+    window.removeEventListener('click', unlock, true)
+    if (!player.paused) return
+    player.src = SILENCE
+    player.play().catch(() => {})
   }
-  return voices.find((v) => v.lang.startsWith('en')) ?? null
+  window.addEventListener('click', unlock, true)
 }
 
-// some browsers load voices late: ask early so they are ready
-if (canSpeak) window.speechSynthesis.getVoices()
-
-// "330 Ω + 330 Ω = 660 Ω" → "330 ohms plus 330 ohms equals 660 ohms"
-export function speakable(text: string) {
-  return text
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/\s*\((A|V|mA|Ω)\)/g, '')
-    .replace(/(\d)\s*kΩ/g, '$1 kilo-ohms')
-    .replace(/(\d)\s*Ω/g, '$1 ohms')
-    .replace(/kΩ/g, 'kilo-ohms')
-    .replace(/Ω/g, 'ohms')
-    .replace(/(\d)\s*mA\b/g, '$1 milliamps')
-    .replace(/(\d)\s*V\b/g, '$1 volts')
-    .replace(/(\d)\s*A\b/g, '$1 amps')
-    .replace(/\bLEDs\b/g, 'L-E-Ds')
-    .replace(/\bLED\b/g, 'L-E-D')
-    .replace(/\s*\+\s*/g, ' plus ')
-    .replace(/\s*[−-]\s+/g, ' minus ')
-    .replace(/\s*=\s*/g, ' equals ')
-    .replace(/\s*×\s*/g, ' times ')
-    .replace(/\s*÷\s*/g, ' divided by ')
-    .replace(/\s*→\s*/g, ', ')
-}
-
-// split into sentences (a full stop followed by a space, so "6.24" stays whole)
-export function splitSentences(text: string) {
-  return text.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0)
+// recordings already fetched; null = there is none
+const KEEP = 40
+const loaded = new Map<string, Promise<string | null>>()
+function load(sentence: string): Promise<string | null> {
+  if (!RECORDED) return Promise.resolve(null)
+  const name = recordingName(sentence)
+  const known = loaded.get(name)
+  if (known) return known
+  const url = fetch(`${FOLDER}${name}.mp3`, { signal: AbortSignal.timeout?.(patience) })
+    .then((r) => {
+      patience = SLOW
+      return r
+    })
+    // a missing file is answered with the home page
+    .then(async (r) => (r.ok && r.headers.get('content-type')?.startsWith('audio') ? URL.createObjectURL(await r.blob()) : null))
+    .catch(() => {
+      patience = 700
+      loaded.delete(name) // no internet, or too slow: try again next time
+      return null
+    })
+  loaded.set(name, url)
+  if (loaded.size > KEEP) {
+    const [oldest, old] = loaded.entries().next().value!
+    loaded.delete(oldest)
+    void old.then((u) => u && URL.revokeObjectURL(u))
+  }
+  return url
 }
 
 // how long to show a sentence when we are not speaking it
 const readTime = (sentence: string) => Math.max(1600, sentence.split(/\s+/).length * 380)
 
-// keep utterances referenced, or some browsers drop them before they finish
-const alive = new Set<SpeechSynthesisUtterance>()
+// Only one narration speaks. A new one takes over from the old one, which goes on silently.
+// Two that begin together (a task and the clip below it) wait for each other: the task first.
+type Turn = { born: number; go: () => void; lose: () => void }
+let turns: Turn[] = []
+function enter(turn: Turn) {
+  const old = turns.filter((t) => turn.born - t.born > 40)
+  turns = [turn, ...turns.filter((t) => !old.includes(t))]
+  old.forEach((t) => t.lose())
+}
+function leave(turn: Turn) {
+  const first = turns[0] === turn
+  turns = turns.filter((t) => t !== turn)
+  if (first) turns[0]?.go()
+}
 
 /**
  * Read the sentences out loud, starting at `from`.
  * onSentence(i) fires as each sentence starts; onEnd() after the last one.
+ * A sentence without a recording is shown for as long as reading takes, or skipped (when nobody sees subtitles).
+ * onLength(i, seconds) fires when sentence i really begins to sound, with how long it takes (pictures follow it).
  * Returns a function that stops everything.
  */
 export function narrate(
@@ -71,67 +88,112 @@ export function narrate(
   from: number,
   muted: boolean,
   onSentence: (i: number) => void,
-  onEnd: () => void
+  onEnd: () => void,
+  missing: 'show' | 'skip' = 'show',
+  onLength: (i: number, seconds: number) => void = () => {}
 ) {
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  const useVoice = canSpeak && !muted
+  let voice = !!player && !muted
+  let begun = false
+  let at = from
+  let playing = 0 // counts the sentences, so a late answer of an old one is ignored
+
+  let quiet: (() => void) | null = null // stops the phone's voice
+  const hush = () => {
+    playing++
+    quiet?.()
+    quiet = null
+    if (!player) return
+    player.onended = player.onerror = null
+    player.pause()
+  }
 
   const playAt = (i: number) => {
     if (stopped) return
+    at = i
     if (i >= sentences.length) {
+      if (voice) leave(turn)
+      stopped = true
       onEnd()
       return
     }
     onSentence(i)
     const sentence = sentences[i]
+    const silent = () => {
+      onLength(i, readTime(sentence) / 1000)
+      timer = setTimeout(() => playAt(i + 1), missing === 'skip' && voice ? 0 : readTime(sentence))
+    }
+    if (!voice || !player) return silent()
 
-    if (!useVoice) {
-      timer = setTimeout(() => playAt(i + 1), readTime(sentence))
-      return
-    }
-
-    let finished = false
-    const next = () => {
-      if (finished || stopped) return
-      finished = true
-      clearTimeout(timer)
-      alive.delete(u)
-      playAt(i + 1)
-    }
-
-    const u = new SpeechSynthesisUtterance(speakable(sentence))
-    const voice = pickVoice()
-    if (voice) {
-      u.voice = voice
-      u.lang = voice.lang
-    }
-    u.rate = 0.82 // a little slow, so every word is clear
-    u.pitch = 1.1
-    u.onend = () => {
-      // a short breath between sentences
-      clearTimeout(timer)
-      timer = setTimeout(next, 350)
-    }
-    // speech blocked or failed: still give them time to read the subtitle
-    u.onerror = () => {
-      if (stopped || finished) return
-      clearTimeout(timer)
-      timer = setTimeout(next, readTime(sentence))
-    }
-    alive.add(u)
-    // safety net in case the browser never says it finished
-    timer = setTimeout(next, readTime(sentence) * 2.5 + 3000)
-    window.speechSynthesis.speak(u)
+    const me = ++playing
+    const mine = () => !stopped && voice && me === playing
+    void load(sentence).then((url) => {
+      if (!mine()) return
+      if (!url) {
+        // no recording: the phone's own voice
+        quiet = speakAloud(sentence, (seconds) => mine() && onLength(i, seconds), (spoken) => {
+          if (!mine()) return
+          quiet = null
+          if (spoken) timer = setTimeout(() => playAt(i + 1), i === sentences.length - 1 && turns.length < 2 ? GAP : BREATH)
+          else silent()
+        })
+        return
+      }
+      let over = false
+      const next = (wait: number) => {
+        if (over || !mine()) return
+        over = true
+        clearTimeout(timer)
+        timer = setTimeout(() => playAt(i + 1), wait)
+      }
+      player.onended = () => next(i === sentences.length - 1 && turns.length < 2 ? GAP : BREATH)
+      // blocked or broken: still give them time to read the subtitle
+      const failed = () => {
+        if (over || !mine()) return
+        onLength(i, readTime(sentence) / 1000)
+        next(missing === 'skip' ? 0 : readTime(sentence))
+      }
+      player.onerror = failed
+      player.src = url
+      player.play().then(() => {
+        if (!over && mine()) onLength(i, Number.isFinite(player.duration) ? player.duration : readTime(sentence) / 1000)
+      }, failed)
+      // safety net in case the player never says it finished
+      timer = setTimeout(() => next(0), readTime(sentence) * 2.5 + 5000)
+    })
+    if (sentences[i + 1]) void load(sentences[i + 1]) // have the next one ready
   }
 
-  if (useVoice) window.speechSynthesis.cancel()
-  // a short gap after cancel() helps Chrome start speaking reliably
-  timer = setTimeout(() => playAt(from), 60)
+  const turn: Turn = {
+    born: performance.now(),
+    go: () => {
+      if (stopped || begun) return
+      begun = true
+      playAt(from)
+    },
+    lose: () => {
+      if (stopped) return
+      clearTimeout(timer)
+      if (begun) hush()
+      voice = false
+      begun = true
+      timer = setTimeout(() => playAt(at + (at < sentences.length ? 1 : 0)), readTime(sentences[at] ?? ''))
+    },
+  }
+
+  if (voice) {
+    enter(turn)
+    // wait a moment: something else on the same screen may want to speak first
+    timer = setTimeout(() => turns[0] === turn && turn.go(), 60)
+  } else timer = setTimeout(() => playAt(from), 60)
 
   return () => {
+    if (stopped) return
     stopped = true
     clearTimeout(timer)
-    if (canSpeak) window.speechSynthesis.cancel()
+    if (!voice) return
+    if (begun) hush()
+    leave(turn)
   }
 }

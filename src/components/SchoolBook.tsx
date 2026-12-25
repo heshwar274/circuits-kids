@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
 import { useAuth } from '../auth'
@@ -6,7 +6,17 @@ import ClassPicker from './ClassPicker'
 import { PATH, WIRE_LESSONS } from '../path'
 import { BOOKS, bookGradeOf, isExtra, needsBoard } from '../schoolBooks'
 import type { BookChapter, BookItem } from '../schoolBooks'
-import { isOpen, useOpenSteps } from '../openSteps'
+import { bookKey, canUse, gradesIn } from '../access'
+import { guard } from '../accessGate'
+import { accessSteps, isOpen, useAccess, useOpenSteps } from '../openSteps'
+import { moduleFor } from '../modules'
+import { bookInfo, SUBJECTS } from '../modules/subjects'
+import type { Module } from '../modules/types'
+import '../gameSync' // 🎮 chapter games: sent to the server and brought back
+import Opinion from './Opinion'
+
+const ModulePage = lazy(() => import('../modules/ModulePage'))
+const GameWorld = lazy(() => import('../modules/GameWorld'))
 
 // where the student is in the book, so leaving a mission comes back to the same chapter
 export type BookPlace = { grade: number; no?: number }
@@ -28,9 +38,17 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
   // a student sees only the book of their own class, and the books their teacher opened. Guests can look at all of them.
   const guest = useAuth((s) => s.status === 'guest')
   const account = useAuth((s) => s.account)
+  const player = useAuth((s) => s.player?.id ?? 'guest')
+  const [chapterModule, setChapterModule] = useState<Module | null>(null) // 📖 a whole chapter, open now
   const myClass = account?.grade
   const mine = bookGradeOf(myClass)
-  const books = BOOKS.filter((b) => guest || (myClass && (b.grade === mine || account?.class?.books?.includes(b.grade))))
+  // 🔑 what the owner opened: other chapters keep their name, and a tap shows "Access denied"
+  const access = useAccess()
+  const mayOpen = accessSteps(access)
+  const chapterOpen = (no: number) => !!book && canUse(access, bookKey(book.grade, no))
+  const openModule = (m: Module) => guard(chapterOpen(m.no), () => setChapterModule(m))
+  const ticked = gradesIn(access, 'book')
+  const books = BOOKS.filter((b) => ticked.includes(b.grade) && (!account?.class || b.grade === mine || account.class.books?.includes(b.grade)))
   const book = books.find((b) => b.grade === place?.grade) ?? books.find((b) => b.grade === mine) ?? books[0]
 
   // back from a mission: show its chapter again (only when the page opens)
@@ -53,10 +71,11 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
     const step = PATH[index]
     const isLesson = step.kind === 'lesson'
     const canOpen = isOpen(open, item.id)
+    const denied = !isOpen(mayOpen, item.id) // (the tap goes to the gate, which says so)
     return (
       <button
         key={item.id}
-        disabled={!canOpen}
+        disabled={!canOpen && !denied}
         onClick={() => {
           if (book) onPlace({ grade: book.grade, no: chapter.no })
           onPick(index)
@@ -68,12 +87,40 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
         <span className="flex-1">
           <span className="block text-sm font-extrabold uppercase text-slate-500">{isLesson ? '📘 Lesson' : `${needsBoard(item.id) ? '🤖 With Arduino' : '🔋 Without Arduino'}${isExtra(chapter, item.id) ? ' · ⭐ Extra' : ''}`}</span>
           <span className="block text-lg font-extrabold text-slate-800">{step.title}</span>
-          <span className="block text-base font-bold text-slate-600">{canOpen ? item.why : 'Your teacher has not opened this yet.'}</span>
+          <span className="block text-base font-bold text-slate-600">{canOpen || denied ? item.why : 'Your teacher has not opened this yet.'}</span>
         </span>
         <span className="text-3xl">{!canOpen ? '🔒' : completed.includes(item.id) ? '⭐' : '▶️'}</span>
       </button>
     )
   }
+
+  if (chapterModule)
+    return (
+      <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening the chapter…</p>}>
+        <ModulePage
+          module={chapterModule}
+          player={String(player)}
+          opinion={guest ? undefined : <Opinion key={chapterModule.id} id={chapterModule.id} />}
+          onExit={() => {
+            setChapterModule(null)
+            setTimeout(() => document.getElementById(chapterId(chapterModule.no))?.scrollIntoView({ block: 'start' }))
+          }}
+        />
+      </Suspense>
+    )
+
+  const moduleCard = (m: Module | undefined) =>
+    m && (
+      <button onClick={() => openModule(m)} className={`mt-3 flex w-full items-center gap-4 rounded-3xl p-5 text-left shadow-lg transition active:scale-[0.99] ${chapterOpen(m.no) ? 'bg-sky-600 text-white hover:bg-sky-700' : 'bg-slate-200 text-slate-700'}`}>
+        <span className="text-4xl">{m.mission?.emoji ?? m.emoji}</span>
+        <span className="flex-1">
+          <span className="block text-xl font-extrabold">Learn the whole chapter</span>
+          {bookInfo(m.id) && <span className="block text-base font-bold">{SUBJECTS[bookInfo(m.id)!.subject].emoji} {SUBJECTS[bookInfo(m.id)!.subject].name}: {bookInfo(m.id)!.topics.join(' · ')}</span>}
+          <span className="block text-base font-bold">{m.mission ? `Story: ${m.mission.title}. ${m.mission.levels} levels, a finale and a chapter test` : `${m.topics.length} labs, questions and a chapter test`}</span>
+        </span>
+        <span className="text-3xl">{chapterOpen(m.no) ? '▶️' : '🔒'}</span>
+      </button>
+    )
 
   return (
     <div className={`h-dvh overflow-y-auto bg-sky-100 px-4 py-6 sm:px-6 sm:py-8 ${dark ? 'screen-dark' : ''}`}>
@@ -92,7 +139,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
             <ClassPicker />
           </div>
         )}
-        {myClass && !mine && (
+        {myClass && !mine && !book && (
           <p className="mt-5 text-center text-lg font-bold text-slate-600">We have school books for Class 6 to Class 10 now. The book for your class is not here yet.</p>
         )}
 
@@ -117,6 +164,11 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
             {book.board} · Class {book.grade} Science · {book.book}
           </p>
         )}
+        {book && (
+          <Suspense fallback={null}>
+            <GameWorld grade={book.grade} chapters={book.chapters} player={String(player)} onOpen={openModule} isLocked={(no) => !chapterOpen(no)} />
+          </Suspense>
+        )}
         {/* 👆 first time with wires? the two wiring lessons come before every chapter */}
         {book && (
           <section className="mb-8 w-full rounded-3xl bg-amber-100 p-4 shadow-lg" aria-label="How to connect wires">
@@ -127,7 +179,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
                 return (
                   <button key={id} onClick={() => onPick(index)} className="flex items-center gap-3 rounded-2xl bg-white p-3 text-left shadow transition hover:-translate-y-0.5 active:scale-95">
                     <span className="flex-1 text-lg font-extrabold text-slate-800">{PATH[index].title}</span>
-                    <span className="text-2xl">{completed.includes(id) ? '⭐' : '▶️'}</span>
+                    <span className="text-2xl">{!isOpen(mayOpen, id) ? '🔒' : completed.includes(id) ? '⭐' : '▶️'}</span>
                   </button>
                 )
               })}
@@ -139,6 +191,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
             <h2 className="text-2xl font-extrabold text-sky-800">
               {c.emoji} Chapter {c.no}: {c.title}
             </h2>
+            {moduleCard(moduleFor(book.grade, c.no))}
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{c.items.map((item) => row(item, c))}</div>
           </section>
         ))}

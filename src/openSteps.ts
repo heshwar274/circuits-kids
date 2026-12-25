@@ -3,7 +3,6 @@ import { bookKey } from './access'
 import type { Access } from './access'
 import { useAuth } from './auth'
 import { chapterItems } from './badges'
-import { SCHOOL_BOOK_ON } from './cloud'
 import { MAIN_STEPS, PATH, WIRE_LESSONS, gradeOfStep } from './path'
 import { CHAPTER_1 } from './rules'
 import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
@@ -37,12 +36,11 @@ export function accessSteps(access: Access): OpenSteps {
   last = { access, steps }
   return steps
 }
-// every key there is: where the owner starts when choosing one by one
+// where the owner starts when choosing one by one: everything but the school book (that is ticked by hand)
 export const allAccess = (): string[] => [
   'free',
   'uno',
   ...PATH.slice(0, MAIN_STEPS).map((p) => p.id),
-  ...(SCHOOL_BOOK_ON ? BOOKS.flatMap((b) => b.chapters.map((c) => bookKey(b.grade, c.no))) : []),
 ]
 
 const NOTHING: string[] = [] // (one list, so that nothing is drawn again and again)
@@ -61,6 +59,8 @@ export function studentSteps(visible: string[] | null | undefined, grade: string
   const open = openSteps(visible)
   return both(open && new Set([...WIRE_LESSONS, ...open, ...ownBook(grade)]), accessSteps(access))
 }
+
+export const allBook = (): string[] => BOOKS.flatMap((b) => b.chapters.map((c) => bookKey(b.grade, c.no)))
 
 export const isOpen = (open: OpenSteps, id: string) => !open || open.has(id)
 

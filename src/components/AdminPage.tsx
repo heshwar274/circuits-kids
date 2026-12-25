@@ -4,6 +4,7 @@ import { Admin } from '../cloud'
 import type { AdminPlayer } from '../cloud'
 import { ageLabel } from '../rules'
 import AdminAccess from './AdminAccess'
+import AdminOpinions from './AdminOpinions'
 import AdminSchools from './AdminSchools'
 
 // ======================================================================
@@ -38,7 +39,7 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [tab, setTab] = useState<'players' | 'schools' | 'access'>('players')
+  const [tab, setTab] = useState<'players' | 'schools' | 'access' | 'opinions'>('players')
   const [busy, setBusy] = useState(false)
 
   const load = async (k: string) => {
@@ -156,6 +157,7 @@ export default function AdminPage() {
               ['players', '👧 Players'],
               ['schools', '🏫 Schools & teachers'],
               ['access', '🔑 Access'],
+              ['opinions', '💬 Opinions'],
             ] as const
           ).map(([t, label]) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-5 py-2 font-extrabold shadow ${tab === t ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
@@ -168,6 +170,8 @@ export default function AdminPage() {
           <AdminSchools adminKey={key} />
         ) : tab === 'access' ? (
           <AdminAccess adminKey={key} players={players} onPlayers={() => void load(key)} />
+        ) : tab === 'opinions' ? (
+          <AdminOpinions adminKey={key} />
         ) : (
         <>
         {note && <p className="rounded-2xl bg-amber-50 px-4 py-3 font-bold text-amber-900">{note}</p>}

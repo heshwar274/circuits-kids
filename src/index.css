@@ -175,3 +175,56 @@ body {
     display: none;
   }
 }
+/* the lab of a school-book module */
+.dark-lab svg [tabindex]:focus { outline: none; }
+.dark-lab svg [tabindex]:focus-visible { outline: 2px dashed #0284c7; }
+.screen-dark .dark-lab { background-color: #0c4a6e; }
+.screen-dark .border-slate-300 { border-color: #475569; }
+/* 📖 chapter games: the pale cards and their dark words, in the dark */
+.screen-dark.chapter-page .bg-amber-50 { background-color: #451a03; }
+.screen-dark.chapter-page .bg-emerald-50 { background-color: #022c22; }
+.screen-dark.chapter-page .bg-emerald-100 { background-color: #064e3b; }
+.screen-dark.chapter-page .bg-fuchsia-50 { background-color: #4a044e; }
+.screen-dark.chapter-page .bg-fuchsia-100 { background-color: #701a75; }
+.screen-dark.chapter-page .bg-lime-100 { background-color: #365314; }
+.screen-dark.chapter-page .bg-rose-50 { background-color: #4c0519; }
+.screen-dark.chapter-page .bg-violet-50 { background-color: #2e1065; }
+.screen-dark.chapter-page .bg-violet-100 { background-color: #4c1d95; }
+.screen-dark.chapter-page .bg-amber-300 { background-color: #92400e; }
+.screen-dark.chapter-page .from-fuchsia-50 { --tw-gradient-from: #4a044e; }
+.screen-dark.chapter-page .to-white { --tw-gradient-to: #1e293b; }
+.screen-dark.chapter-page .text-emerald-700 { color: #6ee7b7; }
+.screen-dark.chapter-page .text-rose-600 { color: #fda4af; }
+.screen-dark.chapter-page .crew-name { filter: brightness(1.7); }
+.screen-dark.chapter-page .text-emerald-800 { color: #6ee7b7; }
+.screen-dark.chapter-page .text-violet-600 { color: #c4b5fd; }
+.screen-dark.chapter-page .text-violet-700 { color: #c4b5fd; }
+.screen-dark.chapter-page .text-violet-800 { color: #ddd6fe; }
+.screen-dark.chapter-page .text-violet-900 { color: #ede9fe; }
+.screen-dark.chapter-page .text-fuchsia-700 { color: #f0abfc; }
+.screen-dark.chapter-page .text-fuchsia-800 { color: #f5d0fe; }
+.screen-dark.chapter-page .text-fuchsia-900 { color: #f5d0fe; }
+.screen-dark.chapter-page .text-sky-900 { color: #bae6fd; }
+.screen-dark.chapter-page .text-lime-800 { color: #d9f99d; }
+.screen-dark.chapter-page .text-rose-800 { color: #fecdd3; }
+.screen-dark.chapter-page .text-amber-900 { color: #fde68a; }
+.screen-dark.chapter-page .bg-amber-400.text-slate-800 { color: #1e293b; }
+/* 🖨️ a page to print: only the sheet, not the app behind it */
+@media print {
+  body:has(.print-sheet) #root,
+  .no-print {
+    display: none;
+  }
+  .print-sheet {
+    position: static;
+    overflow: visible;
+  }
+}
+/* 🃏 a new concept card pops in */
+@keyframes pop-in {
+  0% { transform: scale(0.6) rotate(-4deg); opacity: 0; }
+  70% { transform: scale(1.05) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+.pop-in { animation: pop-in 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }

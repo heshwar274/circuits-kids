@@ -11,6 +11,7 @@ import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, s
 import type { Env } from './env'
 import { buildNews, copyBuild, deleteBuild, myBuild, myBuilds, renameBuild, saveBuild, seenBuilds } from './builds'
 import { FREE } from '../src/access'
+import { allOpinions, myGames, myOpinions, saveGame, saveOpinion } from './games'
 import { ADMIN_ACCESS_ROUTES, accessOf, codeFull, guestAccess, hasSpot, lookUpCode, mustHave, typedCode } from './access'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
 import { buildForUno, canBuild } from './build'
@@ -356,7 +357,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
 
 async function removePlayer(env: Env, id: string) {
   await env.DB.batch(
-    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'game_work', 'opinions', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
   )
 }
 
@@ -495,6 +496,12 @@ const ROUTES: Record<string, Route> = {
   'GET /api/how': getHow,
   'PUT /api/how': putHow,
   // 🎨 saved Free Builds
+  // 🎮 chapter games of My school book, and 💬 opinions about them
+  'GET /api/games': async (req, env) => json(await myGames(env, (await currentPlayer(req, env)).id)),
+  'PUT /api/games': async (req, env) => json(await saveGame(env, await currentPlayer(req, env), await readBody(req))),
+  'GET /api/opinion': async (req, env) => json(await myOpinions(env, (await currentPlayer(req, env)).id)),
+  'POST /api/opinion': async (req, env) => json(await saveOpinion(env, await currentPlayer(req, env), await readBody(req))),
+  'GET /api/admin/opinions': async (req, env) => (await requireAdmin(req, env), json(await allOpinions(env))),
   'GET /api/builds': async (req, env) => json(await myBuilds(env, (await currentPlayer(req, env)).id)),
   'POST /api/builds/open': async (req, env) => json(await myBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
   'POST /api/builds/save': async (req, env) => json(await saveBuild(env, await freeBuilder(req, env), await readBody(req))),

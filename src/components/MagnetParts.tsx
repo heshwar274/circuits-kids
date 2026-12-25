@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { fieldLines, needleAngle } from '../magnets'
 import type { Point, Pole } from '../magnets'
 import { INK } from './sceneGeometry'
@@ -111,20 +112,32 @@ export function Slider({ label, value, min, max, step = 1, glow = false, onChang
 
 export const Row = ({ children }: { children: ReactNode }) => <div className="mt-2 flex flex-wrap items-center justify-center gap-2">{children}</div>
 
+// One loop for all moving pictures of the page. All steps of a frame are drawn together, and at once (flushSync): the next
+// frame must never count on with old values, or a slow computer could jump over a round of a game.
+const movers = new Set<(dt: number) => void>()
+let lastFrame = 0
+function frame(t: number) {
+  if (!movers.size) return void (lastFrame = 0)
+  const dt = Math.max(0, Math.min(0.05, (t - lastFrame) / 1000))
+  lastFrame = t
+  requestAnimationFrame(frame)
+  flushSync(() => { for (const step of [...movers]) step(dt) })
+}
+
 // runs `step` on every picture frame; dt = seconds since the last one
 // eslint-disable-next-line react-refresh/only-export-components
 export function useFrames(step: (dt: number) => void) {
   const latest = useRef(step)
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = step
   })
   useEffect(() => {
-    let last = performance.now()
-    let id = requestAnimationFrame(function go(t) {
-      latest.current(Math.max(0, Math.min(0.05, (t - last) / 1000)))
-      last = t
-      id = requestAnimationFrame(go)
-    })
-    return () => cancelAnimationFrame(id)
+    const mover = (dt: number) => latest.current(dt)
+    movers.add(mover)
+    if (!lastFrame) {
+      lastFrame = performance.now()
+      requestAnimationFrame(frame)
+    }
+    return () => void movers.delete(mover)
   }, [])
 }

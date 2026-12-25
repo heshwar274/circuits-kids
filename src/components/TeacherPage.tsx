@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { SCHOOL_BOOK_ON, TeacherApi, teacherBuilds } from '../cloud'
+import { hasBook } from '../access'
+import { TeacherApi, teacherBuilds } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
 import { PATH } from '../path'
@@ -234,7 +235,7 @@ export default function TeacherPage() {
                 <button onClick={() => setLessonsFor(c)} className={btnSoft} title="Choose the missions and lessons this class sees">
                   👁️ Lessons: {openSteps(c.visible)?.size ?? PATH.length} / {PATH.length}
                 </button>
-                {SCHOOL_BOOK_ON && (
+                {hasBook(data.teacher.access) && (
                 <>
                 <button onClick={() => setBooksFor(c)} className={btnSoft} title="Students see the school book of their own class. Open other books here">
                   📚 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}

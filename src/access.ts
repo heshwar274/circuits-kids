@@ -1,6 +1,6 @@
 // ======================================================================
 // 🔑 What a person may open: chosen only by the owner (/admin → 🔑 Access). Shared by the app and the server.
-// null = everything, also what is made later. Otherwise a list with:
+// null = everything, also what is made later, but never 📖 My school book: that opens only where it is ticked. Otherwise a list with:
 //   a step id of the Classes page ('glow')    'book:7:3'   = Class 7 book, chapter 3, with its game
 //   'course:7:12' = Class 7 Arduino course up to week 12    'free' = 🎨 Free Build    'uno' = ⬆ upload to a real Arduino
 // ======================================================================
@@ -13,7 +13,11 @@ export const UNO = 'uno'
 export const bookKey = (grade: number, chapter: number) => `book:${grade}:${chapter}`
 export const courseKey = (grade: number, week: number) => `course:${grade}:${week}`
 
-export const canUse = (access: Access, key: string) => access === null || access.includes(key)
+export const canUse = (access: Access, key: string) => (access === null ? !key.startsWith('book:') : access.includes(key))
+// 📖 is at least one chapter of the school book open?
+export const hasBook = (access: Access | undefined) => !!access?.some((k) => k.startsWith('book:'))
+// 'c7-ch3' → 'book:7:3'
+export const chapterKey = (moduleId: string) => moduleId.replace(/^c(\d+)-ch(\d+)$/, 'book:$1:$2')
 
 // up to which week the course of a class is open
 export function courseCap(access: Access, grade: number): number {

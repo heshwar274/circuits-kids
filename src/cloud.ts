@@ -3,16 +3,19 @@
 // { ok: true, data } or { ok: false, error, code } with a message kind enough to show a child.
 // ======================================================================
 
+import { hasBook } from './access'
 import type { Access } from './access'
 import type { How, HowSum } from './howText'
+import type { ModuleWork } from './modules/work'
 import type { Player, Progress, SignUpDetails } from './rules'
 
 export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
-// 📖 My school book is being rebuilt: hidden for everyone until this is true again (the teachers' choices are kept)
-export const SCHOOL_BOOK_ON: boolean = false
-// 📖 My school book: always for a student without a class; in a class only when the teacher shows it
-export const bookShown = (a: Account | null | undefined) => SCHOOL_BOOK_ON && (!a?.class || !!a.class.book)
+// 📖 My school book: only where the owner ticked it (/admin → 🔑 Access), and in a class only when the teacher shows it too
+export const bookShown = (a: Account | null | undefined, guest?: Access) => hasBook(a ? a.access : guest) && (!a?.class || !!a.class.book)
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number; access?: Access; code?: { code: string; name: string; works: boolean } | null } // access: what the owner opened (access.ts); code: the owner's access code; grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
+// face: 3 = 👍, 2 = 😐, 1 = 👎. level: 1 = too easy, 2 = good, 3 = too hard
+export type Opinion = { id: string; face: number; level: number | null; text: string }
+export type OpinionRow = Opinion & { username: string; avatar: string; grade: string | null; code: string | null; at: number; levels: number }
 export type Session = { player: Player; progress: Progress; account: Account }
 export type Answer<T> = { ok: true; data: T } | { ok: false; error: string; code: string; status: number }
 
@@ -86,6 +89,12 @@ export const Cloud = {
   setClass: (code: string) => call<{ account: Account }>('POST', 'account/class', { code }),
   setGrade: (grade: string) => call<{ account: Account }>('POST', 'account/grade', { grade }),
   findClass: (code: string) => call<{ class: ClassInfo; access?: undefined } | { class?: undefined; access: { code: string; name: string } }>('GET', `class?code=${encodeURIComponent(code)}`), // a class code, or the owner's access code
+  // 🎮 chapter games of My school book
+  games: () => call<{ games: { id: string; work: ModuleWork }[] }>('GET', 'games'),
+  saveGame: (id: string, work: ModuleWork) => call<{ work: ModuleWork }>('PUT', 'games', { id, work }, true),
+  // 💬 what a student thinks of a chapter
+  opinions: () => call<{ opinions: Opinion[] }>('GET', 'opinion'),
+  sendOpinion: (o: Opinion) => call<{ ok: true }>('POST', 'opinion', o),
   guestAccess: () => call<{ access: Access }>('GET', 'access'), // what is open without a code
   // what the server can do: uno = prepare code for a real Arduino
   health: () => call<{ uno?: boolean }>('GET', 'health'),
@@ -283,6 +292,7 @@ export const adminManage = (key: string) => manageApi((path, body) => adminCall(
 
 // 🔑 access codes: only the owner
 export type AccessCode = { code: string; name: string; access: Access; active: number; works: boolean; max_students: number | null; ends_on: string | null; students: number }
+export const ownerOpinions = (key: string) => adminCall<{ opinions: OpinionRow[] }>(key, 'GET', 'opinions')
 export const OwnerAccess = {
   list: (key: string) => adminCall<{ noCode: Access; codes: AccessCode[] }>(key, 'GET', 'access'),
   save: (key: string, b: { code?: string; name: string; access: Access; max: string; endsOn: string }) => adminCall<{ code: string }>(key, 'POST', 'access-code', b),

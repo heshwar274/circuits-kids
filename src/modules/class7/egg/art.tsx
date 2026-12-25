@@ -1,0 +1,20 @@
+import type { ReactNode } from 'react'
+import { Paint, Tree } from '../../art/Nature'
+import { House } from '../../art/Things'
+import { rnd } from '../../game/ease'
+
+// 🚁 The flooded village, the drone and the food box with its parachute.
+export const Drone = ({ x, y, s = 1, t }: { x: number; y: number; s?: number; t: number }) => <g transform={`translate(${x} ${y + Math.sin(t * 4) * 2}) scale(${s})`}>{[-44, 44].map((a) => <g key={a}><path d={`M0 0L${a} -8V-18`} stroke="#334155" strokeWidth="6" fill="none" /><ellipse cx={a} cy={-20} rx={Math.abs(Math.sin(t * 50 + a)) * 22 + 8} ry={3.4} fill="#94a3b8" opacity="0.8" /></g>)}<path d="M-24 -8Q0 -22 24 -8L18 10H-18Z" fill="url(#i2-white)" stroke="#cbd5e1" strokeWidth="1.5" /><circle cy={2} r={5} fill="#0f172a" /><circle cx={14} cy={-6} r={2.6} fill={Math.sin(t * 6) > 0 ? '#ef4444' : '#7f1d1d'} /></g>
+// the box hangs under the cloth; w = width of the cloth in points (0 = none); (x, y) = the bottom of the box
+export const Drop = ({ x, y, w = 0, crash, s = 1, big, swing = 0 }: { x: number; y: number; w?: number; crash?: boolean; s?: number; big?: boolean; swing?: number }) => (
+  <g transform={`translate(${x} ${y}) scale(${s}) rotate(${swing} 0 -60)`}>
+    {w > 0 && !crash && <g><path d={`M${-w / 2} -72Q0 ${-86 - w * 0.62} ${w / 2} -72Q${w * 0.34} -82 ${w * 0.17} -72Q0 -82 ${-w * 0.17} -72Q${-w * 0.34} -82 ${-w / 2} -72Z`} fill="#ff7a3d" /><path d={`M${-w * 0.17} -72Q${-w * 0.14} ${-76 - w * 0.46} 0 ${-79 - w * 0.31}Q${w * 0.14} ${-76 - w * 0.46} ${w * 0.17} -72Q0 -82 ${-w * 0.17} -72Z`} fill="#fff" opacity="0.85" /><path d={`M${-w / 2} -72L-10 -32M${-w * 0.17} -74L-4 -32M${w * 0.17} -74L4 -32M${w / 2} -72L10 -32`} stroke="#64748b" strokeWidth="1.6" /></g>}
+    {crash ? <g><path d="M-26 0L-30 -16L-12 -13L4 -20L14 -11L30 -15L26 0Z" fill="#c98a45" />{[-16, 0, 16].map((a, i) => <g key={a}><ellipse cx={a} cy={-2 - (i % 2) * 5} rx={12} ry={5} fill="#fff" /><circle cx={a} cy={-4 - (i % 2) * 5} r={4.4} fill="#ffb800" /></g>)}</g> : <g><rect x={big ? -26 : -20} y={big ? -40 : -32} width={big ? 52 : 40} height={big ? 40 : 32} rx={4} fill="#d9a05b" /><rect x={big ? -26 : -20} y={-20} width={big ? 52 : 40} height={6} fill="#b87d3b" />{[-9, 0, 9].map((a) => <ellipse key={a} cx={a} cy={big ? -41 : -33} rx={4.6} ry={6} fill="#fff7e6" stroke="#e2c79a" strokeWidth="1" />)}</g>}
+  </g>
+)
+export const Flood = ({ t, children, mood = 'day', dry }: { t: number; children?: ReactNode; mood?: 'day' | 'storm' | 'grey'; dry?: boolean }) => (
+  <g><Paint /><rect width={460} height={260} fill={`url(#i2-${mood})`} /><path d="M0 178Q110 132 240 164T460 146V260H0Z" fill="#6fb573" />{[26, 66, 404, 440].map((x, i) => <Tree key={x} x={x} y={190 + (i % 2) * 5} grow={0.6} neem={i % 2 === 0} />)}{[112, 348].map((x) => <House key={x} x={x} y={198} s={1.5} plain color="#ffe4c4" />)}
+    <path d="M0 192H460V260H0Z" fill={dry ? 'url(#i2-green)' : '#8a7350'} />{!dry && Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${((rnd(i) * 500 + t * 14) % 500) - 30} ${204 + (i % 5) * 11}q12 -5 24 0t24 0`} stroke="#c4ad84" strokeWidth="2.6" fill="none" strokeLinecap="round" />)}{!dry && <ellipse cx={230} cy={226} rx={104} ry={17} fill="url(#i2-green)" />}{children}</g>
+)
+// the test place at the school: a tower of 20 metres with a clock
+export const Test = ({ children, sec }: { children?: ReactNode; sec?: number }) => <g><Paint /><rect width={460} height={260} fill="url(#i2-day)" /><path d="M0 200Q120 168 250 190T460 176V260H0Z" fill="#8ecb8f" /><rect y={214} width={460} height={50} fill="url(#i2-green)" /><path d="M24 214V34M58 214V34M24 34H58M24 70L58 34M24 106L58 70M24 142L58 106M24 178L58 142M24 214L58 178" stroke="#94a3b8" strokeWidth="4" /><rect x={16} y={28} width={54} height={9} rx={2} fill="#e11d48" />{sec !== undefined && <g><rect x={362} y={18} width={86} height={36} rx={8} fill="#0f172a" /><text x={405} y={43} textAnchor="middle" fontSize="21" fontWeight="800" fill="#7df9a6">{sec.toFixed(1)} s</text></g>}{children}</g>

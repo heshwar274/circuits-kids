@@ -154,6 +154,9 @@ export const KnownPlayers = {
 // Who is playing right now
 // ======================================================================
 
+// more to send before a logout (gameSync.ts)
+export const beforeLogout: (() => Promise<void>)[] = []
+
 type AuthState = {
   status: 'out' | 'in' | 'guest'
   player: Player | null
@@ -262,7 +265,7 @@ export const useAuth = create<AuthState>((set, get) => {
     sendBeforeLogout: async () => {
       const id = get().player?.id
       if (!id) return true
-      await Promise.race([flushSave(), new Promise((done) => setTimeout(done, 6000))]) // (very slow internet: ask instead of waiting on)
+      await Promise.race([Promise.all([flushSave(), ...beforeLogout.map((send) => send())]), new Promise((done) => setTimeout(done, 6000))]) // (very slow internet: ask instead of waiting on)
       return !read<boolean>(dirtyKey(id), false)
     },
 

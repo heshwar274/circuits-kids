@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import Mascot from './Mascot'
 import Scene from './Scenes'
 import type { LessonData, QuizQuestion } from '../missions'
-import { canSpeak, narrate, splitSentences } from '../narrator'
+import { canSpeak, narrate, splitSentences } from '../lessonVoice'
 
 type LessonProps = {
   lesson: LessonData

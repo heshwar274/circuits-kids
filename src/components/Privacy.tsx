@@ -43,7 +43,7 @@ export default function Privacy() {
             <li>if you choose to: country, experience, email language, school name, trainer's name</li>
             <li>a <b>password</b>, stored only in scrambled form (we can never read it)</li>
           </ul>
-          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries, their circuits and the code they typed. For missions we also save how the code was written (typed, typed by Volt, or pasted) and how long it took, so a teacher can see where a child needs help. In Free Build we save the circuits the child keeps, with the names they give them, and the board they are working on.</p>
+          <p>While the child plays we save their <b>progress</b>: finished missions and lessons, badges, libraries, their circuits and the code they typed. For missions we also save how the code was written (typed, typed by Volt, or pasted) and how long it took, so a teacher can see where a child needs help. In Free Build we save the circuits the child keeps, with the names they give them, and the board they are working on. Children who use My school book: their results in each chapter, and their opinion of a chapter if they send one (only the Circuit Kids owner reads it).</p>
           <p>We do <b>not</b> use advertising, we do not sell or share the details with anyone, and there is no chat between children. A teacher can write a short comment on a child's Free Build; the child cannot write back.</p>
         </Part>
 

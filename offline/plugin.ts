@@ -26,7 +26,7 @@ export function offlineApp(): Plugin {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
         .map((f) => join(f.parentPath, f.name).slice(out.length).replaceAll('\\', '/'))
-        .filter((f) => f !== '/sw.js' && !f.endsWith('.map') && !f.startsWith('/_') && !f.startsWith('/.'))
+        .filter((f) => f !== '/sw.js' && !f.endsWith('.map') && !f.startsWith('/_') && !f.startsWith('/.') && !f.startsWith('/book/')) // (/book: 📖 My school book, loaded only by those who open it)
         .sort()
       const template = source('sw.js')
       const hash = createHash('sha256').update(template)

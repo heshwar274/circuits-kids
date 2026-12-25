@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import Menu from './components/Menu'
 import Home from './components/Home'
-import SchoolBook from './components/SchoolBook'
 import type { BookPlace } from './components/SchoolBook'
 import ClassQuestion from './components/ClassQuestion'
 import Lesson from './components/Lesson'
@@ -14,6 +13,9 @@ import { refreshAccount, useAuth } from './auth'
 import { bookShown } from './cloud'
 import { nextOpenStep, useOpenSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
+
+// 📖 only people who may open the school book ever load it
+const SchoolBook = lazy(() => import('./components/SchoolBook'))
 
 function App() {
   const screen = useCircuit((s) => s.screen)
@@ -29,7 +31,7 @@ function App() {
   const status = useAuth((s) => s.status)
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
-  const showBook = useAuth((s) => bookShown(s.account))
+  const showBook = useAuth((s) => bookShown(s.account, s.guestAccess))
 
   // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Lessons
   const [book, setBook] = useState(false)
@@ -68,7 +70,9 @@ function App() {
   return (
     <>
       {book && showBook ? (
-        <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
+        <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening the book…</p>}>
+          <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
+        </Suspense>
       ) : (
         <Menu completed={completed} onPick={startStep} onHome={goHome} />
       )}

@@ -29,7 +29,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
-  const showBook = useAuth((s) => bookShown(s.account))
+  const showBook = useAuth((s) => bookShown(s.account, s.guestAccess))
   const news = useAuth((s) => (player && s.account?.buildNews) || 0) // stars or comments on Free Builds
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 

@@ -3,8 +3,7 @@ import { FREE, UNO, bookKey, canUse } from '../access'
 import type { Access } from '../access'
 import { accessText } from '../accessText'
 import { chapterItems } from '../badges'
-import { SCHOOL_BOOK_ON } from '../cloud'
-import { allAccess } from '../openSteps'
+import { allAccess, allBook } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { BOOKS } from '../schoolBooks'
 import { btnMain, btnSoft, Message, Popup } from './staff'
@@ -67,7 +66,7 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
     <div>
       <div className="grid gap-2 sm:grid-cols-2">
         {[
-          { all: true, label: '✅ Everything', about: 'Also what is added to Circuit Kids later.' },
+          { all: true, label: '✅ Everything', about: 'Also what is added later. But not 📖 My school book: it opens only where you tick it.' },
           { all: false, label: '☑️ Only what I tick', about: 'The rest shows its name with a 🔒.' },
         ].map((o) => (
           <label key={o.label} className={`flex cursor-pointer items-start gap-2 rounded-xl bg-white p-3 ring-2 ${(value === null) === o.all ? 'ring-sky-500' : 'ring-slate-200'}`}>
@@ -105,8 +104,12 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
           {CHAPTERS.map((ch, i) =>
             ch.grade ? null : <Group key={ch.from} title={`${ch.emoji} ${ch.title}`} items={chapterItems(i).map((p) => ({ key: p.id, label: `${p.kind === 'lesson' ? '📘' : '🔧'} ${p.title}` }))} on={on} set={set} />,
           )}
-          {SCHOOL_BOOK_ON && <Heading>📖 My school book</Heading>}
-          {SCHOOL_BOOK_ON && BOOKS.map((b) => (
+          <Heading>📖 My school book (new, for people who test it)</Heading>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => set(allBook(), true)} className={btnSoft}>Tick the whole book</button>
+            <button type="button" onClick={() => set(allBook(), false)} className={btnSoft}>Untick the book</button>
+          </div>
+          {BOOKS.map((b) => (
             <Group key={b.grade} title={`Class ${b.grade}`} items={b.chapters.map((c) => ({ key: bookKey(b.grade, c.no), label: `${c.emoji} ${c.no}. ${c.title}` }))} on={on} set={set} />
           ))}
         </div>
