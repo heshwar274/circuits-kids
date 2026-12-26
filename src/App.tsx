@@ -17,6 +17,7 @@ import { BadgeCelebration } from './components/Badges'
 
 // 📖 only people who may open the school book ever load it
 const SchoolBook = lazy(() => import('./components/SchoolBook'))
+const TryRover = lazy(() => import('./components/TryRover'))
 
 function App() {
   const screen = useCircuit((s) => s.screen)
@@ -48,6 +49,7 @@ function App() {
 
   // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Lessons
   const [book, setBook] = useState(false)
+  const [trial, setTrial] = useState(false) // 🚀 the Mars rover game, tried from the front page without an account
   const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
   const openFrom = (fromBook: boolean) => () => {
     setBook(fromBook)
@@ -67,7 +69,14 @@ function App() {
     if (item) completeStep(item.id)
   }, [item, completeStep])
 
-  if (status === 'out') return <Welcome />
+  if (status === 'out')
+    return trial ? (
+      <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening the game…</p>}>
+        <TryRover onExit={() => setTrial(false)} />
+      </Suspense>
+    ) : (
+      <Welcome onTry={() => setTrial(true)} />
+    )
   // 🏅 a party for each chapter finished (one list of celebrated badges per player)
   const party = <BadgeCelebration key={player?.id ?? 'guest'} />
   if (screen === 'play') return <Playground key={`${step}-${round}`} />

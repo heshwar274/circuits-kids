@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
+import FrontFilm from './FrontFilm'
 import { useScreenTheme } from '../theme'
 import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGUAGES, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, useAuth, usernameProblem } from '../auth'
 import type { SignUpDetails } from '../auth'
@@ -61,7 +62,7 @@ const Rule = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
 // "ABC-123", "abc 123" or "ab12cd" (a plain name like "Sharma" is not a code)
 const looksLikeCode = (v: string) => /^[a-z0-9]{3}[- ][a-z0-9]{3}$/i.test(v.trim()) || (/^[a-z0-9]{6}$/i.test(v.trim()) && /\d/.test(v))
 
-export default function Welcome() {
+export default function Welcome({ onTry }: { onTry: () => void }) {
   const [players] = useState(() => KnownPlayers.list())
   const [tab, setTab] = useState<Tab>(players.length ? 'login' : 'register')
   const [username, setUsername] = useState('')
@@ -189,8 +190,11 @@ export default function Welcome() {
   return (
     <div className={`h-dvh overflow-y-auto bg-gradient-to-b from-sky-200 to-sky-100 px-4 pb-8 pt-16 sm:pt-8 ${dark ? 'screen-dark' : ''}`}>
       <ThemeButton className="fixed right-4 top-4 z-10" />
-      <div className="mx-auto flex max-w-xl flex-col items-center">
-        <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
+      <h1 className="text-center text-4xl font-extrabold text-sky-700 sm:text-5xl">Circuit Kids ⚡</h1>
+      {/* a phone: the film above the log-in. A wide screen: side by side, so nobody has to scroll to log in */}
+      <div className="mx-auto mt-4 grid max-w-xl items-start gap-x-10 lg:max-w-6xl lg:grid-cols-2">
+      <div className="lg:sticky lg:top-6"><FrontFilm onTry={onTry} /></div>
+      <div className="flex flex-col items-center">
 
         <div className="mt-4 flex items-end gap-2">
           <Mascot happy={tab === 'register' ? same && !nameIssue : !!picked} />
@@ -525,6 +529,7 @@ export default function Welcome() {
         <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 text-xs font-extrabold text-slate-500 underline">
           🛡️ Privacy
         </a>
+      </div>
       </div>
     </div>
   )
