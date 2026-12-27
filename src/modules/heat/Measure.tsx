@@ -78,7 +78,7 @@ export default function Measure({ onDone }: LevelProps) {
             <Stage w={460} h={250} label="Mini in bed and the thermometer">
               <Clinic><Bed x={24} y={234} t={t} s={1.1} hot />{did >= 3 ? <Digital x={76} y={164} s={0.8} a={6} shows="35.0" /> : <Digital x={246} y={146} s={1.35} shows={did >= 2 ? '0.0' : ''} />}{r.n === 0 && !r.ok && [0, 1, 2, 3].map((i) => <circle key={i} cx={250 + i * 5} cy={140 + (i % 2) * 11} r={3} fill="#7a9a2e" />)}{r.n === 0 && r.ok && [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={246 + (i % 3) * 9} cy={120 + ((t * 60 + i * 12) % 60)} r={4} fill="#38a3e8" />)}</Clinic>
             </Stage>
-            {!done && <Cards disabled={r.ok} items={CHOICES.map((c, i) => ({ ...c, art: ART[c.id], on: ROUNDS.slice(0, did).some((q) => q.right === CHOICES[i].id) }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(CHOICES.map((c, i) => ({ ...c, art: ART[c.id], on: ROUNDS.slice(0, did).some((q) => q.right === CHOICES[i].id) })))} />}
           </>
         )}
         {step === 1 && clip && <BeepClip onEnd={() => setClip(false)} />}

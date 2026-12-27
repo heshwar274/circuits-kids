@@ -68,7 +68,7 @@ export default function Kinds({ onDone }: LevelProps) {
         {step === 0 && !clip && (
           <>
             <Stage w={460} h={236} label={q.todo}><Clinic>{q.draw(t)}<Buddy p={ARIF} x={420} y={228} s={1.15} t={t} feel="think" />{r.ok && <g><rect x={306} y={14} width={140} height={40} rx={20} fill="#16a34a" /><Txt x={376} y={42} size={22} fill="#fff">{q.v}</Txt></g>}</Clinic></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={TYPES.map((x) => ({ ...x, on: r.ok && x.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards(TYPES.map((x) => ({ ...x, on: r.ok && x.id === q.right })))} />}
           </>
         )}
         {step === 1 && <Hold onRight={() => finish(1)} />}

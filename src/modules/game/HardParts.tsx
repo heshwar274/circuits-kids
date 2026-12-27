@@ -96,7 +96,7 @@ export function All({ p, onOk }: { p: AllPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 210} label={p.todo}>{p.draw(k, t)}</Stage>
-      <Cards cols={p.cols ?? 2} disabled={won} items={p.items.map((x) => ({ ...x, on: on.includes(x.id) }))} onPick={(id) => { click(); setOn(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]) }} />
+      <Cards ask={{}} cols={p.cols ?? 2} disabled={won} items={p.items.map((x) => ({ ...x, on: on.includes(x.id) }))} onPick={(id) => { click(); setOn(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]) }} />
       {!won && <Go disabled={!on.length} onClick={check}>✔ Check</Go>}
     </>
   )

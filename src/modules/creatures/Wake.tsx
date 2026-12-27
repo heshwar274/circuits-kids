@@ -74,7 +74,7 @@ function Dark({ onDone }: { onDone: () => void }) {
         <Garden><Pot x={120} y={212} s={1.2} wet /><Sprout x={120} y={140} k={k} /><rect x={248} y={40} width={186} height={184} rx={8} fill="#8a5a33" /><rect x={258} y={50} width={166} height={166} fill="#1a1410" /><Pot x={340} y={212} s={1.2} wet /><rect x={258} y={50} width={166} height={166} fill="#0b0806" opacity="0.4" /><Sprout x={340} y={140} k={k} pale s={1.06} /><path d="M248 40L434 40L448 20H262Z" fill="#a8764a" /><circle cx={60} cy={44} r={20} fill="#ffd23f" /></Garden>
         <rect x={76} y={194} width={88} height={28} rx={14} fill="#fff" /><Txt x={120} y={214} size={17}>light</Txt><rect x={296} y={194} width={88} height={28} rx={14} fill="#fff" /><Txt x={340} y={214} size={17}>dark</Txt>
       </Stage>
-      <Cards disabled={s > 0} items={[{ id: 'light', name: 'Only in the light', art: PLACE[1].art }, { id: 'dark', name: 'Only in the dark', art: <g><rect x={-24} y={-22} width={48} height={46} rx={4} fill="#1a1410" /><path d="M-24 -22L-14 -30H32L24 -22" fill="#a8764a" /></g> }, { id: 'both', name: 'Both', on: s > 3, art: <g><Sprout x={-13} y={22} k={1} s={0.46} /><Sprout x={14} y={22} k={1} s={0.46} pale /></g> }]} onPick={tap} />
+      <Cards ask={{ right: 'both' }} disabled={s > 0} items={[{ id: 'light', name: 'Only in the light', art: PLACE[1].art }, { id: 'dark', name: 'Only in the dark', art: <g><rect x={-24} y={-22} width={48} height={46} rx={4} fill="#1a1410" /><path d="M-24 -22L-14 -30H32L24 -22" fill="#a8764a" /></g> }, { id: 'both', name: 'Both', on: s > 3, art: <g><Sprout x={-13} y={22} k={1} s={0.46} /><Sprout x={14} y={22} k={1} s={0.46} pale /></g> }]} onPick={tap} />
     </>
   )
 }

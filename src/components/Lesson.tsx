@@ -5,6 +5,7 @@ import Mascot from './Mascot'
 import Scene from './Scenes'
 import type { LessonData, QuizQuestion } from '../missions'
 import { canSpeak, narrate, splitSentences } from '../lessonVoice'
+import { mixOrder, newSeed } from '../mix'
 
 type LessonProps = {
   lesson: LessonData
@@ -40,6 +41,7 @@ function BarButton({ onClick, disabled, title, children }: { onClick: () => void
 
 export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeBuild, onExit, onFinish }: LessonProps) {
   const quiz = lesson.quiz ?? NO_QUIZ
+  const [seed, setSeed] = useState(newSeed) // the answers are mixed: src/mix.ts
 
   // video or reading mode (remembered between lessons)
   const [mode, setMode] = useState<Mode>(storedMode)
@@ -120,6 +122,7 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
   )
 
   const startQuiz = useCallback(() => {
+    setSeed(newSeed)
     setPhase('quiz')
     setQ(0)
     setWrong([])
@@ -457,7 +460,8 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
             <h2 className="mt-2 text-center text-2xl font-extrabold text-sky-700">{quiz[q].question}</h2>
 
             <div className="mt-4 grid w-full max-w-lg gap-3">
-              {quiz[q].options.map((option, i) => {
+              {mixOrder(quiz[q].options, quiz[q].answer, seed, { n: q, sizes: quiz.map((x) => x.options.length) }).map((i) => {
+                const option = quiz[q].options[i]
                 const isWrong = wrong.includes(i)
                 const isRight = solved && i === quiz[q].answer
                 return (

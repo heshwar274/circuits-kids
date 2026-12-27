@@ -73,7 +73,7 @@ export default function Monsoon({ onOver }: { best?: number; onOver: () => void 
       {part === 'build' && asked && (
         <>
           <p className="rounded-2xl bg-amber-200 px-4 py-3 text-2xl font-extrabold text-slate-800">👉 {asked.todo}</p>
-          <Cards items={asked.choices.map(([id, art, name]) => ({ id, name, art: <Thing id={art} /> }))} onPick={(id) => { click(); setPlan({ ...plan, [asked.part]: id } as Plan); setAsk(ask.slice(1)) }} />
+          <Cards ask={{ right: asked.right, row: { n: PARTS.indexOf(asked), sizes: PARTS.map((x) => x.choices.length) } }} items={asked.choices.map(([id, art, name]) => ({ id, name, art: <Thing id={art} /> }))} onPick={(id) => { click(); setPlan({ ...plan, [asked.part]: id } as Plan); setAsk(ask.slice(1)) }} />
         </>
       )}
       {part === 'build' && !asked && <Go onClick={() => { setS(0); setPart('storm') }}>🌧️ Let the monsoon come</Go>}

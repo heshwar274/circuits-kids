@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { InteractProps } from './InteractiveScenes'
 import { CodeBlock } from './CodeEditor'
 import { Btn, Frame, LittleBoard, Say } from './CodeScenes'
+import { mixOrder, useSeed } from '../mix'
 
 // ======================================================================
 // Lesson scenes for Chapter 3, keywords 5–8: listening (digitalRead), deciding (if / else),
@@ -209,6 +210,7 @@ const COMPARE_ROUNDS: { ask: string; options: string[]; right: number; why: stri
 ]
 
 export function CodeCompareScene({ waiting, onDone, onTry }: InteractProps) {
+  const seed = useSeed()
   const [round, setRound] = useState(0)
   const [wrong, setWrong] = useState<number[]>([])
   const [why, setWhy] = useState<string | null>(null)
@@ -236,16 +238,16 @@ export function CodeCompareScene({ waiting, onDone, onTry }: InteractProps) {
             {COMPARE_ROUNDS[round].ask} ({round + 1}/{COMPARE_ROUNDS.length})
           </p>
           <div className="space-y-2">
-            {COMPARE_ROUNDS[round].options.map((o, i) => (
+            {mixOrder(COMPARE_ROUNDS[round].options, COMPARE_ROUNDS[round].right, seed, { n: round, sizes: COMPARE_ROUNDS.map((x) => x.options.length) }).map((i) => (
               <button
-                key={o}
+                key={i}
                 onClick={() => pick(i)}
                 disabled={wrong.includes(i)}
                 className={`block w-full rounded-xl px-3 py-2 text-left font-mono text-[15px] font-bold shadow transition ${
                   wrong.includes(i) ? 'bg-rose-100 text-rose-400 line-through' : 'bg-slate-900 text-slate-100 hover:-translate-y-0.5'
                 }`}
               >
-                {o}
+                {COMPARE_ROUNDS[round].options[i]}
               </button>
             ))}
           </div>

@@ -67,7 +67,7 @@ export default function Butter({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={200} label={q.todo}><Yard floor={150}><ellipse cx={230} cy={154} rx={110} ry={16} fill="url(#i2-steel)" /><g transform="translate(230 112) scale(1.3)">{q.art}</g>{r.ok && <g transform="translate(372 70) scale(1.3)">{WAY[q.right].art}</g>}<Txt x={230} y={190} size={18}>{q.name}</Txt></Yard></Stage>
-            {!done && <Cards disabled={r.ok} items={q.use.map((id) => ({ id, ...WAY[id], on: r.ok && id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(q.use.map((id) => ({ id, ...WAY[id], on: r.ok && id === q.right })))} />}
           </>
         )}
       </Coach>

@@ -58,7 +58,7 @@ function Test({ onSoft }: { onSoft: () => void }) {
           {crash && <Pill x={360} y={158} w={150} fill="#e11d48" ink="#fff">Test failed</Pill>}{good && s > 3.8 && <Pill x={360} y={158} w={150} fill="#16a34a" ink="#fff">Soft landing!</Pill>}
         </Space>
       </Stage>
-      <Cards disabled={!!pick && s < END} items={[2, 200, 2000].map((n) => ({ id: String(n), name: `${n} m`, art: <text textAnchor="middle" y={12} fontSize={n > 1000 ? 28 : 34} fontWeight={800} fill="#1d4ed8">{n}</text> }))} onPick={(id) => { if (good) return; beep(); setPick(Number(id)); setS(0) }} />
+      <Cards ask={{ right: '2000' }} disabled={!!pick && s < END} items={[2, 200, 2000].map((n) => ({ id: String(n), name: `${n} m`, art: <text textAnchor="middle" y={12} fontSize={n > 1000 ? 28 : 34} fontWeight={800} fill="#1d4ed8">{n}</text> }))} onPick={(id) => { if (good) return; beep(); setPick(Number(id)); setS(0) }} />
     </>
   )
 }
@@ -102,7 +102,7 @@ export default function Units({ onDone }: LevelProps) {
               <Paint /><rect width={460} height={236} fill="url(#i2-night)" />{q.art}
               <rect x={110} y={184} width={240} height={42} rx={21} fill={ok ? '#16a34a' : '#fff'} /><Txt x={230} y={212} size={23} fill={ok ? '#fff' : '#334155'}>{`${q.num} ${ok ? q.unit : '?'}`}</Txt>
             </Stage>
-            {!done && <Cards cols={4} disabled={ok} items={UNITS.map(([id, name]) => ({ id, name: id, sub: name, art: id === 'km' ? <path d="M-24 22Q-6 -4 -4 -24H4Q6 -4 24 22Z" fill="#64748b" /> : id === 'mm' ? <path d="M-3 -20V20M3 -20V20" stroke="#e11d48" strokeWidth="2.4" /> : id === 'cm' ? <Bolt x={-20} y={10} w={40} /> : <rect x={-13} y={-24} width={26} height={46} rx={3} fill="#e8650a" /> }))} onPick={tap} />}
+            {!done && <Cards ask={{ right: q.unit, row: { n: n, sizes: THINGS.map(() => 4) } }} cols={4} disabled={ok} items={UNITS.map(([id, name]) => ({ id, name: id, sub: name, art: id === 'km' ? <path d="M-24 22Q-6 -4 -4 -24H4Q6 -4 24 22Z" fill="#64748b" /> : id === 'mm' ? <path d="M-3 -20V20M3 -20V20" stroke="#e11d48" strokeWidth="2.4" /> : id === 'cm' ? <Bolt x={-20} y={10} w={40} /> : <rect x={-13} y={-24} width={26} height={46} rx={3} fill="#e8650a" /> }))} onPick={tap} />}
           </>
         )}
       </Coach>

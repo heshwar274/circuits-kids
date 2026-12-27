@@ -70,7 +70,7 @@ export default function Hundred({ onOver }: { best?: number; onOver: () => void 
           {over && <><Buddy p={RAGHU} x={128} y={172} s={0.9} t={t} wave={part === 'who'} /><Buddy p={GAURI} x={182} y={172} s={0.85} t={t} wave={part === 'who' || s > 3.4} /><Buddy p={IMRAN} x={280} y={172} s={0.85} t={t} wave={part === 'who' || s > 3.4} />{(part === 'who' || s > 3.4) && <><path d="M221 132q9 -7 18 0Z" fill="#4fb4e8" />{part === 'full' && <Bubble x={230} y={56} text="Full!" w={74} />}</>}</>}
         </Town>
       </Stage>
-      {part === 'lead' && <Cards cols={2} disabled={s >= 0} items={q.ways} onPick={(id) => { if (id !== q.right) { thud(); setNote(q.no); return say(q.no) } cheer(); setNote(''); setS(0) }} />}
+      {part === 'lead' && <Cards ask={{ right: q.right, row: { n: DO.indexOf(q), sizes: DO.map((x) => x.ways.length) } }} cols={2} disabled={s >= 0} items={q.ways} onPick={(id) => { if (id !== q.right) { thud(); setNote(q.no); return say(q.no) } cheer(); setNote(''); setS(0) }} />}
       <Note>{note}</Note>
       {part === 'who' && <Go onClick={() => setPart('home')}>🏠 And in your home? ➜</Go>}
     </div>

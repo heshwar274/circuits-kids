@@ -58,7 +58,7 @@ export default function Sun({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={190} label={q.todo}><Sky t={t} dark={0.4} h={190}>{q.art(t)}<path d="M120 90H350" stroke="#5b6b9a" strokeWidth="3" strokeDasharray="4 9" /><path d={`M${mix(116, 330, f)} 90h22`} stroke="#ffd23f" strokeWidth="8" strokeLinecap="round" /><EarthBall x={400} y={90} r={32} />{r.ok && <Pill x={236} y={136} w={q.w} fill="#ffd23f">{q.far}</Pill>}</Sky></Stage>
-            {!done && <Cards disabled={r.ok} items={TIMES.map((x) => ({ ...x, on: r.ok && x.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(TIMES.map((x) => ({ ...x, on: r.ok && x.id === q.right })))} />}
           </>
         )}
       </Coach>

@@ -77,7 +77,7 @@ export default function Air({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={210} label={q.todo}><Room floor={160} shelf={false}><Thing id={q.id} x={230} y={98 + Math.sin(t * 2) * 3} s={2.3} /><Txt x={230} y={198} size={21}>{q.name}</Txt></Room></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={[{ id: 'yes', name: 'Yes, it is matter', art: <path d="M-20 0L-6 16L22 -18" stroke="#16a34a" strokeWidth="10" fill="none" strokeLinecap="round" strokeLinejoin="round" />, on: r.ok && q.right === 'yes' }, { id: 'no', name: 'No, not matter', art: <path d="M-16 -16L16 16M16 -16L-16 16" stroke="#e11d48" strokeWidth="10" strokeLinecap="round" />, on: r.ok && q.right === 'no' }]} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards([{ id: 'yes', name: 'Yes, it is matter', art: <path d="M-20 0L-6 16L22 -18" stroke="#16a34a" strokeWidth="10" fill="none" strokeLinecap="round" strokeLinejoin="round" />, on: r.ok && q.right === 'yes' }, { id: 'no', name: 'No, not matter', art: <path d="M-16 -16L16 16M16 -16L-16 16" stroke="#e11d48" strokeWidth="10" strokeLinecap="round" />, on: r.ok && q.right === 'no' }])} />}
           </>
         )}
       </Coach>

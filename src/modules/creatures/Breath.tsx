@@ -71,7 +71,7 @@ export default function Breath({ onDone }: LevelProps) {
         {step === 1 && !clip && (
           <>
             <Stage w={460} h={220} label={q.todo}><Garden>{q.art(t)}</Garden>{r.ok && <Pill x={230} y={30} w={90} fill="#16a34a" ink="#fff">Yes!</Pill>}</Stage>
-            {!done && <Cards cols={4} disabled={r.ok} items={HOW.map((h) => ({ ...h, on: r.ok && h.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards cols={4} {...r.cards(HOW.map((h) => ({ ...h, on: r.ok && h.id === q.right })))} />}
           </>
         )}
       </Coach>

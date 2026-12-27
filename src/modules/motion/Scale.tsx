@@ -79,7 +79,7 @@ function Broken({ onAll }: { onAll: () => void }) {
         {Array.from({ length: jumps }, (_, i) => <g key={i}><path d={`M${x(b.from + i)} 84Q${x(b.from + i) + 21} 42 ${x(b.from + i + 1)} 84`} stroke="#16a34a" strokeWidth="4" fill="none" strokeLinecap="round" /><Txt x={x(b.from + i) + 21} y={52} size={18} fill="#15803d">{i + 1}</Txt></g>)}
         {jumps === long && <><rect x={350} y={10} width={100} height={34} rx={17} fill="#16a34a" /><Txt x={400} y={34} size={19} fill="#fff">{`${long} cm`}</Txt></>}
       </Stage>
-      <Cards disabled={hop > 0} items={b.options.map((o) => ({ id: String(o), name: `${o} cm`, art: <Bolt x={-26} y={12} w={52} /> }))} onPick={(id) => {
+      <Cards ask={{ right: String(long), row: { n: n, sizes: BROKEN.map((x) => x.options.length) } }} disabled={hop > 0} items={b.options.map((o) => ({ id: String(o), name: `${o} cm`, art: <Bolt x={-26} y={12} w={52} /> }))} onPick={(id) => {
         if (Number(id) === long) {
           click()
           cheer()

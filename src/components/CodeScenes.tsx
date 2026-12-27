@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { InteractProps } from './InteractiveScenes'
 import { CodeBlock } from './CodeEditor'
+import { mixOrder, useSeed } from '../mix'
 
 // ======================================================================
 // Lesson scenes for learning to type Arduino code.
@@ -320,6 +321,7 @@ const CASE_ROUNDS: { options: string[]; right: number }[] = [
 ]
 
 export function CodeCaseScene({ waiting, onDone, onTry }: InteractProps) {
+  const seed = useSeed()
   const [round, setRound] = useState(0)
   const [wrong, setWrong] = useState<number[]>([])
   const done = round >= CASE_ROUNDS.length
@@ -344,16 +346,16 @@ export function CodeCaseScene({ waiting, onDone, onTry }: InteractProps) {
             {waiting ? '👉 ' : ''}Which one will the Arduino understand? ({round + 1}/{CASE_ROUNDS.length})
           </p>
           <div className="space-y-2">
-            {CASE_ROUNDS[round].options.map((o, i) => (
+            {mixOrder(CASE_ROUNDS[round].options, CASE_ROUNDS[round].right, seed, { n: round, sizes: CASE_ROUNDS.map((x) => x.options.length) }).map((i) => (
               <button
-                key={o}
+                key={i}
                 onClick={() => pick(i)}
                 disabled={wrong.includes(i)}
                 className={`block w-full rounded-xl px-3 py-2 text-left font-mono text-[15px] font-bold shadow transition ${
                   wrong.includes(i) ? 'bg-rose-100 text-rose-400 line-through' : 'bg-slate-900 text-slate-100 hover:-translate-y-0.5'
                 }`}
               >
-                {o}
+                {CASE_ROUNDS[round].options[i]}
               </button>
             ))}
           </div>

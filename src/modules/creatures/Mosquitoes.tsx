@@ -59,7 +59,7 @@ export default function Mosquitoes({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={170} label={`${have} of 4 are in order`}><Garden floor={110}>{ORDER.map((id, i) => { const x = 62 + i * 112; return <g key={id}><circle cx={x} cy={76} r={44} fill="#fff" opacity={i < have ? 1 : 0.55} stroke={i < have ? '#16a34a' : '#94a3b8'} strokeWidth="4" strokeDasharray={i < have ? undefined : '8 6'} />{i < have ? <g transform={`translate(${x} 76)`}><Frog id={id} /></g> : <Txt x={x} y={88} size={34} fill="#94a3b8">?</Txt>}{i < 3 && <path d={`M${x + 48} 76h12m-6 -6l6 6l-6 6`} stroke="#334155" strokeWidth="3.6" fill="none" strokeLinecap="round" />}{i < have && <Txt x={x} y={148} size={17}>{NAMES[id]}</Txt>}</g> })}</Garden></Stage>
-            {!done && <Cards cols={4} disabled={r.ok} items={(['adult', 'larva', 'egg', 'pupa'] as const).map((id) => ({ id, name: NAMES[id], on: ORDER.indexOf(id) < have, art: <Frog id={id} /> }))} onPick={r.pick} />}
+            {!done && <Cards cols={4} {...r.cards((['adult', 'larva', 'egg', 'pupa'] as const).map((id) => ({ id, name: NAMES[id], on: ORDER.indexOf(id) < have, art: <Frog id={id} /> })))} />}
           </>
         )}
       </Coach>

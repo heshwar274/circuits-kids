@@ -77,7 +77,7 @@ export default function Flour({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={200} label={q.todo}><Paint /><rect width={460} height={200} fill="url(#i2-wall)" /><g transform={`translate(${Math.sin(t * 9) * 4} 0)`}><path d="M90 92H370L340 118H120Z" fill="none" stroke="#8a5a33" strokeWidth="9" strokeLinejoin="round" /><path d="M118 118H342" stroke="#64748b" strokeWidth="6" strokeDasharray="12 8" />{[160, 230, 300].map((x) => <g key={x} transform={`translate(${x} 96)`}>{q.big}</g>)}</g>{Array.from({ length: 26 }, (_, i) => { const f = (t * 0.8 + ((i * 0.618) % 1)) % 1; return <circle key={i} cx={130 + ((i * 0.75) % 1) * 200} cy={mix(124, 200, f)} r={4} fill={q.small} /> })}{r.ok && <Pill x={230} y={36} w={90} fill="#16a34a" ink="#fff">Yes!</Pill>}</Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={q.choices.map((c) => ({ ...c, on: r.ok && c.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards(q.choices.map((c) => ({ ...c, on: r.ok && c.id === q.right })))} />}
           </>
         )}
       </Coach>

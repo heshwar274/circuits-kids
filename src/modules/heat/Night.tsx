@@ -70,9 +70,9 @@ export default function Night({ onOver }: { best?: number; onOver: () => void })
           {part === 'well' && <><Buddy p={MUM} x={270} y={242} s={1.35} t={t} wave /><Buddy p={DAD} x={338} y={242} s={1.4} t={t} wave /><Buddy p={SARA} x={408} y={242} s={1.35} t={t} wave /><Pill x={160} y={118} w={96} fill="#16a34a" ink="#fff">37 °C</Pill><Bowl x={222} y={196} w={44} c="#f0a04a" steam t={t} /></>}
         </Clinic>
       </Stage>
-      {part === 'tool' && <Cards items={TOOLS} onPick={(id) => (id === 'clinical' ? (cheer(), go('wait')) : wrong(id))} />}
+      {part === 'tool' && <Cards ask={{ right: 'clinical' }} items={TOOLS} onPick={(id) => (id === 'clinical' ? (cheer(), go('wait')) : wrong(id))} />}
       {part === 'wait' && <Go onClick={() => { if (s < 5) { thud(); setS(0); setNote('Too early! Wait for the beep.'); return say('Too early! Wait for the beep.') } cheer(); go('say') }}>✋ Take it out</Go>}
-      {part === 'say' && <Cards items={TELL.map((x) => ({ ...x, art: <g><path d="M-30 -24H30Q34 -24 34 -18V8Q34 14 28 14H2L-10 26V14H-28Q-34 14 -34 8V-18Q-34 -24 -30 -24Z" fill="#dbeafe" /><path d="M-18 -10H18M-18 0H8" stroke="#1d4ed8" strokeWidth="4" strokeLinecap="round" /></g> }))} onPick={(id) => (id === 'right' ? (cheer(), go('come')) : wrong(id))} />}
+      {part === 'say' && <Cards ask={{ right: 'right' }} items={TELL.map((x) => ({ ...x, art: <g><path d="M-30 -24H30Q34 -24 34 -18V8Q34 14 28 14H2L-10 26V14H-28Q-34 14 -34 8V-18Q-34 -24 -30 -24Z" fill="#dbeafe" /><path d="M-18 -10H18M-18 0H8" stroke="#1d4ed8" strokeWidth="4" strokeLinecap="round" /></g> }))} onPick={(id) => (id === 'right' ? (cheer(), go('come')) : wrong(id))} />}
       <Note>{note}</Note>
       {part === 'well' && <Go onClick={() => go('home')}>🏠 And at your home? ➜</Go>}
     </div>

@@ -73,7 +73,7 @@ export default function Pot({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={200} label={q.todo}><Room floor={160} shelf={false}><rect width={460} height={200} fill={r.ok ? '#7cc7f0' : '#ff9d4d'} opacity="0.3" /><Buddy p={TINKU} x={150} y={190} s={1.35} t={t} feel={r.ok ? 'happy' : 'tired'} wave={r.ok} /><Bindu x={300} y={110} s={1.3} t={t} as={r.ok ? 'vapour' : 'water'} />{r.ok && <Pill x={300} y={40} w={110} fill="#16a34a" ink="#fff">Cool!</Pill>}</Room></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={q.choices.map((c) => ({ ...c, on: r.ok && c.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards(q.choices.map((c) => ({ ...c, on: r.ok && c.id === q.right })))} />}
           </>
         )}
       </Coach>

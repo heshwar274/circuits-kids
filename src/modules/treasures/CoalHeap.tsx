@@ -66,7 +66,7 @@ export default function CoalHeap({ onDone }: LevelProps) {
                 : <g><path d="M250 164V92H330V164Z" fill="#94a3b8" /><path d="M262 92L266 34H284L288 92Z" fill="#c2410c" /><rect x={264} y={110} width={16} height={16} fill="#ffd23f" /><rect x={296} y={110} width={16} height={16} fill="#ffd23f" />{(size > 0 || r.n > 0) && <Smoke x={275} y={34} t={t} />}<path d={size ? `M${130 - 60 * size} 164Q130 ${164 - 100 * size} ${130 + 60 * size} 164Z` : 'M80 164Q130 158 180 164Z'} fill="#1f2937" /><Pill x={130} y={30} w={size ? 92 : 172}>{size ? 'coal' : '40 years later'}</Pill></g>}
               {r.ok && <Pill x={400} y={34} w={80} fill="#16a34a" ink="#fff">Yes!</Pill>}
             </Stage>
-            {!done && <Cards disabled={r.ok} items={q.items.map((c) => ({ ...c, on: r.ok && c.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(q.items.map((c) => ({ ...c, on: r.ok && c.id === q.right })))} />}
           </>
         )}
       </Coach>

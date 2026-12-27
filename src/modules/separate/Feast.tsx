@@ -78,7 +78,7 @@ export default function Feast({ onOver }: { best?: number; onOver: () => void })
           {part === 'feast' && <g>{[KAKA, RANI, BABLU].map((p, i) => <Buddy key={p.id} p={p} x={70 + i * 160} y={214} s={1.35} t={t + i} wave />)}<rect x={24} y={196} width={412} height={16} rx={6} fill="#a8764a" />{[0, 1, 2, 3, 4, 5].map((i) => <Roti key={i} x={70 + i * 64} y={192} s={0.72} puff={Math.abs(Math.sin(t * 2 + i)) * 0.6} />)}{Array.from({ length: 16 }, (_, i) => <circle key={i} cx={((i * 0.618) % 1) * 460} cy={(t * 60 + i * 37) % 200} r={4} fill={['#e11d74', '#f59e0b', '#22c55e', '#38a3e8'][i % 4]} />)}</g>}
         </Yard>
       </Stage>
-      {part === 'bucket' && <Cards cols={4} disabled={s >= 0} items={[['sun', 'Sun'], ['magnet', 'Magnet'], ['filter', 'Sink + filter'], ['hand', 'Hand']].map(([id, name]) => ({ id, name, art: ART[id] }))} onPick={(id) => { if (id !== DO[at].right) { thud(); setNote(DO[at].no); return say(DO[at].no) } cheer(); setNote(''); setS(0) }} />}
+      {part === 'bucket' && <Cards ask={{ right: DO[at].right, row: { n: at, sizes: DO.map(() => 4) } }} cols={4} disabled={s >= 0} items={[['sun', 'Sun'], ['magnet', 'Magnet'], ['filter', 'Sink + filter'], ['hand', 'Hand']].map(([id, name]) => ({ id, name, art: ART[id] }))} onPick={(id) => { if (id !== DO[at].right) { thud(); setNote(DO[at].no); return say(DO[at].no) } cheer(); setNote(''); setS(0) }} />}
       <Note>{note}</Note>
       {part === 'feast' && <Go onClick={() => setPart('home')}>🏠 And in your kitchen? ➜</Go>}
     </div>

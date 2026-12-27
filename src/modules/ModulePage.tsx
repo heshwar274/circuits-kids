@@ -10,6 +10,7 @@ import { useModuleWork } from './saved'
 import { bookInfo, SUBJECTS } from './subjects'
 import type { ModuleWork } from './work'
 import type { Guess, Module, Question, RuleLine, TestQuestion, Topic } from './types'
+import { mixOrder, useSeed } from '../mix'
 
 const CARD = 'rounded-3xl bg-white p-4 shadow sm:p-6'
 const H2 = 'text-xl font-extrabold text-sky-800 sm:text-2xl'
@@ -55,6 +56,7 @@ function ReadAloud({ text }: { text: string }) {
 // the student finishes the rule with their own results
 function Rule({ lines, solved, onSolve }: { lines: RuleLine[]; solved: number[]; onSolve: (i: number) => void }) {
   const [wrong, setWrong] = useState<Record<number, number>>({})
+  const seed = useSeed()
   return (
     <ol className="mt-3 space-y-4">
       {lines.map((l, i) => {
@@ -69,13 +71,13 @@ function Rule({ lines, solved, onSolve }: { lines: RuleLine[]; solved: number[];
             </p>
             {!ok && (
               <div className="mt-2 flex flex-wrap gap-2">
-                {l.options.map((o, k) => (
+                {mixOrder(l.options, l.answer, seed, { n: i, sizes: lines.map((x) => x.options.length) }).map((k) => (
                   <button
-                    key={o}
+                    key={k}
                     onClick={() => (k === l.answer ? onSolve(i) : setWrong({ ...wrong, [i]: k }))}
                     className={`min-h-11 rounded-full border-2 px-4 py-1 font-extrabold active:scale-95 ${wrong[i] === k ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
                   >
-                    {o}
+                    {l.options[k]}
                   </button>
                 ))}
               </div>

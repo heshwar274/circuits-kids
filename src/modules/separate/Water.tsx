@@ -69,7 +69,7 @@ export default function Water({ onDone }: LevelProps) {
         {step === 0 && !clip && (
           <>
             <Stage w={460} h={250} label={['Brown muddy water', 'The mud lies on the bottom', 'The water without the mud', 'Clear water'][d]}><Yard floor={210}><Buddy p={BABLU} x={76} y={242} s={1.4} t={t} feel={d === 3 ? 'happy' : 'think'} wave={d === 3} /><Jar x={250} y={232} w={130} h={166} clear={[0, 0.72, 0.82, 1][d]} mud={d === 1 ? 26 : 0} floating={[1, 0.8, 0.8, 0][d]} full={d < 2 ? 0.85 : 0.68} t={t} />{d === 1 && <Txt x={250} y={224} size={16} fill="#fff">mud</Txt>}{d === 3 && <Pill x={390} y={90} w={90} fill="#16a34a" ink="#fff">Clear!</Pill>}</Yard></Stage>
-            <Cards disabled={r.ok} items={[{ id: 'filter', name: 'Filter it' }, { id: 'wait', name: 'Wait' }, { id: 'pour', name: 'Pour slowly' }].map((c) => ({ ...c, art: ART[c.id], on: ROUNDS.slice(0, d).some((q) => q.right === c.id) }))} onPick={r.pick} />
+            <Cards {...r.cards([{ id: 'filter', name: 'Filter it' }, { id: 'wait', name: 'Wait' }, { id: 'pour', name: 'Pour slowly' }].map((c) => ({ ...c, art: ART[c.id], on: ROUNDS.slice(0, d).some((q) => q.right === c.id) })))} />
           </>
         )}
         {step === 0 && clip && <SinkClip onEnd={() => finish(0)} />}

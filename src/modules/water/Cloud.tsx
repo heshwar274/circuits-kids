@@ -49,7 +49,7 @@ function Juice({ ask, onWiped, onRight }: { ask: boolean; onWiped: () => void; o
         </Room>
       </Stage>
       {!ask && !s && <Go onClick={() => { click(); setS(0.01) }}>🧻 Wipe the glass</Go>}
-      {ask && <Cards disabled={ok} items={[{ id: 'through', name: 'Through the glass', art: <g><path d="M-14 -24L-10 24H12L16 -24Z" fill="#fecdd3" stroke="#e11d48" strokeWidth="3" /><path d="M4 0H30M22 -8L30 0L22 8" stroke="#e11d48" strokeWidth="5" fill="none" strokeLinecap="round" /></g> }, { id: 'air', name: 'Out of the air', on: ok, art: <Bindu x={0} y={0} s={0.8} as="vapour" /> }, { id: 'ice', name: 'From the ice', art: <Bindu x={0} y={0} s={0.8} as="ice" /> }]} onPick={(id) => { if (id !== 'air') { thud(); return miss(wrong[id]) } cheer(); setOk(true); setTimeout(onRight, 1100) }} />}
+      {ask && <Cards ask={{ right: 'air' }} disabled={ok} items={[{ id: 'through', name: 'Through the glass', art: <g><path d="M-14 -24L-10 24H12L16 -24Z" fill="#fecdd3" stroke="#e11d48" strokeWidth="3" /><path d="M4 0H30M22 -8L30 0L22 8" stroke="#e11d48" strokeWidth="5" fill="none" strokeLinecap="round" /></g> }, { id: 'air', name: 'Out of the air', on: ok, art: <Bindu x={0} y={0} s={0.8} as="vapour" /> }, { id: 'ice', name: 'From the ice', art: <Bindu x={0} y={0} s={0.8} as="ice" /> }]} onPick={(id) => { if (id !== 'air') { thud(); return miss(wrong[id]) } cheer(); setOk(true); setTimeout(onRight, 1100) }} />}
     </>
   )
 }

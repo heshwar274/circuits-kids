@@ -71,7 +71,7 @@ export default function Snow({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={150} label={q.todo}><Country ground={196} houses={false} cam={[230, 150, 1]}><Bindu x={120} y={98} s={1.4} t={t} as={q.a} /><path d="M196 98H264M246 80L266 98L246 116" stroke="#fff" strokeWidth="9" fill="none" strokeLinecap="round" strokeLinejoin="round" /><Bindu x={340} y={98} s={1.4} t={t + 1} as={q.b} /></Country></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={NAMES.map(([id, name, a, b]) => ({ id, name, on: r.ok && q.right === id, art: <g><Bindu x={-34} y={0} s={0.62} as={a} /><path d="M-10 0H8M2 -6L9 0L2 6" stroke="#334155" strokeWidth="4" fill="none" strokeLinecap="round" /><Bindu x={34} y={0} s={0.62} as={b} /></g> }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards(NAMES.map(([id, name, a, b]) => ({ id, name, on: r.ok && q.right === id, art: <g><Bindu x={-34} y={0} s={0.62} as={a} /><path d="M-10 0H8M2 -6L9 0L2 6" stroke="#334155" strokeWidth="4" fill="none" strokeLinecap="round" /><Bindu x={34} y={0} s={0.62} as={b} /></g> })))} />}
           </>
         )}
       </Coach>

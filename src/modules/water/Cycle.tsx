@@ -72,7 +72,7 @@ export default function Cycle({ onOver }: { best?: number; onOver: () => void })
           </Country>
         )}
       </Stage>
-      {part === 'way' && <Cards cols={2} disabled={s >= 0} items={[{ id: 'heat', name: 'Heat!', art: <path d="M0 24Q-22 20 -16 -2Q-10 4 -8 -4Q-6 -20 4 -28Q2 -12 12 -4Q24 12 0 24Z" fill="#ff8a2a" /> }, { id: 'cold', name: 'Cold!', art: <path d="M0 -26V26M-22 -13L22 13M-22 13L22 -13" stroke="#38a3e8" strokeWidth="6" strokeLinecap="round" /> }]} onPick={(id) => { if (id !== w.need) { thud(); setNote(w.no); return say(w.no) } cheer(); setNote(''); setS(0) }} />}
+      {part === 'way' && <Cards ask={{ right: w.need, row: { n: WAY.indexOf(w), sizes: WAY.map(() => 2) } }} cols={2} disabled={s >= 0} items={[{ id: 'heat', name: 'Heat!', art: <path d="M0 24Q-22 20 -16 -2Q-10 4 -8 -4Q-6 -20 4 -28Q2 -12 12 -4Q24 12 0 24Z" fill="#ff8a2a" /> }, { id: 'cold', name: 'Cold!', art: <path d="M0 -26V26M-22 -13L22 13M-22 13L22 -13" stroke="#38a3e8" strokeWidth="6" strokeLinecap="round" /> }]} onPick={(id) => { if (id !== w.need) { thud(); setNote(w.no); return say(w.no) } cheer(); setNote(''); setS(0) }} />}
       <Note>{note}</Note>
       {part === 'end' && <Go onClick={() => setPart('home')}>🏠 And in your home? ➜</Go>}
     </div>

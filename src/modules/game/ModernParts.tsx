@@ -65,7 +65,7 @@ function Try({ p, onOk }: { p: TryPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 250} label={it ? `${it.name}: look what happens` : p.todo}>{p.draw(id, s, t)}</Stage>
-      <Cards cols={p.cols ?? 3} disabled={!!it && (s < p.secs || !it.wrong)} items={p.items.map((x) => ({ ...x, on: x.id === id && !x.wrong && s >= p.secs }))} onPick={(x) => { click(); setId(x); setS(0) }} />
+      <Cards ask={{ right: p.items.find((x) => !x.wrong)?.id }} cols={p.cols ?? 3} disabled={!!it && (s < p.secs || !it.wrong)} items={p.items.map((x) => ({ ...x, on: x.id === id && !x.wrong && s >= p.secs }))} onPick={(x) => { click(); setId(x); setS(0) }} />
     </>
   )
 }
@@ -83,7 +83,7 @@ function Quiz({ p, n, over, onNext }: { p: QuizPart; n: number; over: boolean; o
   return (
     <>
       <Stage w={460} h={p.h ?? 210} label={r.todo}>{r.draw ? r.draw(k, t) : p.draw?.(n, k, t)}</Stage>
-      {!over && <Cards cols={p.cols ?? 3} disabled={s >= 0} items={(r.items ?? p.items ?? []).map((x) => ({ ...x, on: s >= 0 && x.id === r.right }))} onPick={(id) => { if (id === r.right) { cheer(); setS(0) } else { thud(); miss(r.wrong) } }} />}
+      {!over && <Cards ask={{ right: r.right, row: { n, sizes: p.rounds.map((x) => (x.items ?? p.items ?? []).length) } }} cols={p.cols ?? 3} disabled={s >= 0} items={(r.items ?? p.items ?? []).map((x) => ({ ...x, on: s >= 0 && x.id === r.right }))} onPick={(id) => { if (id === r.right) { cheer(); setS(0) } else { thud(); miss(r.wrong) } }} />}
     </>
   )
 }
@@ -254,7 +254,7 @@ export function EndPlay({ look, choices, secs = 2.8, h = 256, tale, same, onOver
       {strip}
       <p role="status" className="rounded-2xl bg-white px-4 py-3 text-center text-xl font-extrabold text-slate-800">{text}</p>
       <Stage w={460} h={h} label={text}>{c ? c.draw(s < 0 ? 0 : Math.min(1, s / (secs * 0.85)), t, Math.max(0, s)) : l.draw(s, t)}</Stage>
-      {c && <Cards cols={c.cols ?? 3} disabled={s >= 0} items={c.items} onPick={(id) => { if (id !== c.right) { thud(); setNote(c.wrong); return say(c.wrong) } cheer(); setNote(''); setS(0) }} />}
+      {c && <Cards ask={{ right: c.right, row: { n: at, sizes: choices.map((x) => x.items.length) } }} cols={c.cols ?? 3} disabled={s >= 0} items={c.items} onPick={(id) => { if (id !== c.right) { thud(); setNote(c.wrong); return say(c.wrong) } cheer(); setNote(''); setS(0) }} />}
       <Note>{note}</Note>
       {l && <Go key={at} onClick={() => { if (l.cheer) cheer(); else click(); setAt(at + 1); setS(0) }}>{l.go}</Go>}
     </div>

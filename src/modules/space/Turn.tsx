@@ -71,7 +71,7 @@ export default function Turn({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={210} label={ROUNDS[r.n].todo}><Sky t={t} dark={night ? 0.7 : 0} h={210}>{!night && <rect width={460} height={210} fill={r.n ? '#f7a65a' : '#9bd3f5'} />}{night ? <Star x={right === 'west' ? 60 : 400} y={mix(180, 110, k)} r={8} c="#ffe27a" t={t} /> : <SunBall x={right === 'west' ? 60 : 400} y={r.n ? mix(110, 176, k) : mix(190, 110, k)} r={22} t={t} />}<rect y={158} width={460} height={60} fill={night ? '#1f4a38' : '#5fae62'} /><Buddy p={KABIR} x={230} y={196} s={1.2} t={t} feel={r.ok ? 'happy' : 'think'} /><Txt x={50} y={196} size={20} fill="#fff">West</Txt><Txt x={412} y={196} size={20} fill="#fff">East</Txt></Sky></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={[SIDE[1], SIDE[0]].map((x) => ({ ...x, on: r.ok && x.id === right }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards([SIDE[1], SIDE[0]].map((x) => ({ ...x, on: r.ok && x.id === right })))} />}
           </>
         )}
       </Coach>

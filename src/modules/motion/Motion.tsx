@@ -85,12 +85,12 @@ export default function Motion({ onDone }: LevelProps) {
     <>
       <MoonStrip at={4} />
       <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'So, does Sam move or not? Watch!' : ASK[n].todo) : MOVES[m].todo} hint={step === 0 ? ASK[n].wrong : MOVES[m].wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
-        {step === 0 && !clip && <><Cabin n={n} t={t} /><Cards cols={2} items={[{ id: 'yes', name: 'Yes, he moves', art: <path d="M-26 0H24M12 -12L26 0L12 12" stroke="#16a34a" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" /> }, { id: 'no', name: 'No, he stays', art: <rect x={-18} y={-18} width={36} height={36} rx={6} fill="#e11d48" /> }]} onPick={(id) => answer(id === 'yes')} /></>}
+        {step === 0 && !clip && <><Cabin n={n} t={t} /><Cards ask={{ right: ASK[n].yes ? 'yes' : 'no', row: { n: n, sizes: ASK.map(() => 2) } }} cols={2} items={[{ id: 'yes', name: 'Yes, he moves', art: <path d="M-26 0H24M12 -12L26 0L12 12" stroke="#16a34a" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" /> }, { id: 'no', name: 'No, he stays', art: <rect x={-18} y={-18} width={36} height={36} rx={6} fill="#e11d48" /> }]} onPick={(id) => answer(id === 'yes')} /></>}
         {step === 0 && clip && <FrameClip onEnd={() => finish(0)} />}
         {step === 1 && (
           <>
             <Stage w={460} h={250} label={MOVES[m].todo}><Space t={t}>{MOVES[m].draw(t)}</Space><Pill x={400} y={26} w={90}>{`${m + 1} of 5`}</Pill></Stage>
-            {!done && <Cards items={KINDS.map((k) => ({ ...k, on: ok && k.id === MOVES[m].kind }))} onPick={pick} />}
+            {!done && <Cards ask={{ right: MOVES[m].kind, row: { n: m, sizes: MOVES.map(() => 3) } }} items={KINDS.map((k) => ({ ...k, on: ok && k.id === MOVES[m].kind }))} onPick={pick} />}
           </>
         )}
       </Coach>

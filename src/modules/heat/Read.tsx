@@ -64,7 +64,7 @@ export default function Read({ onDone }: LevelProps) {
             <Stage w={460} h={296} label={`A thermometer between ${Math.floor(q.v) - 1} and ${Math.floor(q.v) + 2}`}>
               <Clinic floor={250} bare><Glass x={210} y={268} h={204} lo={Math.floor(q.v) - (q.v % 1 ? 0 : 1)} hi={Math.floor(q.v) + (q.v % 1 ? 1 : 1)} every={0.1} at={q.v} w={34} wide={1.7} />{r.ok && <g><rect x={300} y={130} width={136} height={48} rx={24} fill="#16a34a" /><Txt x={368} y={163} size={26} fill="#fff">{`${q.right} °C`}</Txt></g>}</Clinic>
             </Stage>
-            {!done && <Cards disabled={r.ok} items={q.choices.map((c) => ({ id: c, name: `${c} °C`, on: r.ok && c === q.right, art: <text textAnchor="middle" y={12} fontSize={30} fontWeight={800} fill="#be123c">{c}</text> }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(q.choices.map((c) => ({ id: c, name: `${c} °C`, on: r.ok && c === q.right, art: <text textAnchor="middle" y={12} fontSize={30} fontWeight={800} fill="#be123c">{c}</text> })))} />}
           </>
         )}
       </Coach>

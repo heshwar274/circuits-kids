@@ -76,7 +76,7 @@ export default function Year({ onOver }: { best?: number; onOver: () => void }) 
             : <g><Tin x={230} y={222} s={1.6}>{[-22, -10, 2, 14, 24, -16, 8].map((a, i) => <Seed key={a} x={a} y={mix(-150, -51 + (i % 3) * 4, ease(s, 0.2 + i * 0.2, 1 + i * 0.2))} a={i * 40} s={0.85} />)}</Tin><Buddy p={DADI} x={80} y={238} s={1.35} t={t} wave /><Buddy p={MAYA} x={352} y={238} s={1.15} t={t} wave /><Buddy p={JAI} x={420} y={238} s={1.15} t={t} wave /></g>}
         </Garden>
       </Stage>
-      {part === 'grow' && <Cards disabled={s >= 0} items={q.use.map((id) => ({ id, name: NAME[id], art: ART[id] }))} onPick={(id) => { if (id !== q.right) { thud(); setNote(q.no); return say(q.no) } cheer(); setNote(''); setS(0) }} />}
+      {part === 'grow' && <Cards ask={{ right: q.right, row: { n: DO.indexOf(q), sizes: DO.map((x) => x.use.length) } }} disabled={s >= 0} items={q.use.map((id) => ({ id, name: NAME[id], art: ART[id] }))} onPick={(id) => { if (id !== q.right) { thud(); setNote(q.no); return say(q.no) } cheer(); setNote(''); setS(0) }} />}
       <Note>{note}</Note>
       {part === 'end' && <Go onClick={() => setPart('home')}>🧒 And what about you? ➜</Go>}
     </div>

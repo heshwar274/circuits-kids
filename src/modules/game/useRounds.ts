@@ -23,5 +23,7 @@ export function useRounds(list: readonly { right: string; wrong: string }[], onA
       setOk(false)
     }, pause)
   }
-  return { n, ok, pick }
+  // for the answer cards: <Cards {...r.cards(items)} />: mixed anew for each question (src/mix.ts)
+  const cards = <T,>(items: T[]) => ({ items, disabled: ok, onPick: pick, ask: { right: list[n].right, row: { n, sizes: list.map(() => items.length) } } })
+  return { n, ok, pick, cards }
 }

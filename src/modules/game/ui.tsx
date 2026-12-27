@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Txt } from '../kit'
+import { mixOrder, useSeed } from '../../mix'
+import type { Row } from '../../mix'
 import { wide } from './ease'
 import { click } from './sounds'
 
@@ -10,8 +12,12 @@ export const Go = ({ onClick, disabled, children }: { onClick: () => void; disab
 )
 export const Note = ({ children }: { children: ReactNode }) => (children ? <p role="status" className="rounded-2xl bg-white px-4 py-3 text-lg font-bold text-slate-700">{children}</p> : null)
 
-// a row of white cards, each with a picture and a name; done: a green tick
-export function Cards({ items, onPick, disabled, cols = 3 }: { items: { id: string; name: string; art: ReactNode; sub?: string; on?: boolean }[]; onPick: (id: string) => void; disabled?: boolean; cols?: 2 | 3 | 4 }) {
+// a row of white cards, each with a picture and a name; done: a green tick.
+// ask: the cards are the answers of a question → they are mixed (src/mix.ts). right: the id of the right one; row: one of several questions
+export type AskMix = { right?: string; row?: Row }
+export function Cards({ items: written, ask, onPick, disabled, cols = 3 }: { items: { id: string; name: string; art: ReactNode; sub?: string; on?: boolean }[]; onPick: (id: string) => void; disabled?: boolean; cols?: 2 | 3 | 4; ask?: AskMix }) {
+  const seed = useSeed()
+  const items = ask ? mixOrder(written.map((x) => x.name), written.findIndex((x) => x.id === ask.right), seed, ask.row).map((i) => written[i]) : written
   return (
     <div className={`grid gap-2 ${cols === 2 ? 'grid-cols-2' : cols === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
       {items.map((x) => (

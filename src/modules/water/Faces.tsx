@@ -69,7 +69,7 @@ export default function Faces({ onDone }: LevelProps) {
             <Stage w={460} h={200} label={ROUNDS[r.n].todo}><Paint /><rect width={460} height={200} fill="url(#i2-wall)" /><rect y={164} width={460} height={40} fill="url(#i2-floor)" />
               {r.n === 0 ? <g><ellipse cx={230} cy={164} rx={110} ry={16} fill="#fff" stroke="#cbd5e1" strokeWidth="3" />{r.ok && <Bindu x={230} y={132} s={1.4} t={t} as="ice" />}</g> : r.n === 1 ? <g>{r.ok && <path d="M186 90L192 170H268L274 90Z" fill="#4fb4e8" />}<path d="M178 40L190 174H270L282 40" fill="#e8f6fd" opacity="0.5" stroke="#9fb9c9" strokeWidth="4" />{r.ok && <Bindu x={230} y={124} s={0.9} t={t} />}</g> : <g><rect x={90} y={20} width={280} height={148} fill="none" stroke="#9fb9c9" strokeWidth="4" rx={6} />{r.ok && [0, 1, 2, 3, 4].map((i) => <Bindu key={i} x={mix(130, 330, (i * 0.618 + 0.1) % 1)} y={56 + ((i * 0.75) % 1) * 80} s={0.6} t={t + i} as="vapour" />)}</g>}
             </Stage>
-            {!done && <Cards disabled={r.ok} items={(['ice', 'water', 'vapour'] as const).map((id) => ({ id, name: { ice: 'Ice', water: 'Water', vapour: 'Vapour' }[id], on: r.ok && ROUNDS[r.n].right === id, art: <Bindu x={0} y={0} s={0.72} as={id} /> }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards((['ice', 'water', 'vapour'] as const).map((id) => ({ id, name: { ice: 'Ice', water: 'Water', vapour: 'Vapour' }[id], on: r.ok && ROUNDS[r.n].right === id, art: <Bindu x={0} y={0} s={0.72} as={id} /> })))} />}
           </>
         )}
       </Coach>

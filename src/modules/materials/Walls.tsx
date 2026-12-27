@@ -92,7 +92,7 @@ function Wall({ onRight }: { onRight: () => void }) {
           {b && s < 3 && <Rain t={t} n={50} bottom={196} />}
         </Room>
       </Stage>
-      <Cards disabled={!!id && (s < 3 || good)} items={BLOCKS.map((x) => ({ id: x.id, name: x.name, art: <Thing id={x.id} />, on: id === x.id }))} onPick={(x) => { click(); setId(x as Stuff); setS(0) }} />
+      <Cards ask={{ right: 'brick' }} disabled={!!id && (s < 3 || good)} items={BLOCKS.map((x) => ({ id: x.id, name: x.name, art: <Thing id={x.id} />, on: id === x.id }))} onPick={(x) => { click(); setId(x as Stuff); setS(0) }} />
     </>
   )
 }

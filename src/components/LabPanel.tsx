@@ -1,5 +1,6 @@
 import { firstState } from '../lab/types'
 import type { Lab, LabControl, LabState, LabView } from '../lab/types'
+import { mixOrder, useSeed } from '../mix'
 
 const btn = 'rounded-xl px-3 py-2 text-sm font-extrabold shadow transition active:scale-95'
 const idle = 'bg-white text-slate-700 hover:bg-sky-50'
@@ -68,6 +69,7 @@ type Props = { lab: Lab; s: LabState; view: LabView; done: boolean; set: (patch:
 // 🔬 the experiment beside the board: the problem, the guess, the moving scene and what you can do in it
 export default function LabPanel({ lab, s, view, done, set, onRun, onClose }: Props) {
   const guessed = s.guess >= 0
+  const seed = useSeed()
   const { guess } = lab
   const right = s.guess === guess.answer
   return (
@@ -119,9 +121,9 @@ export default function LabPanel({ lab, s, view, done, set, onRun, onClose }: Pr
         <div className="rounded-xl border-2 border-violet-300 bg-violet-50 p-2.5">
           <p className="mb-2 font-extrabold text-slate-800">🤔 Guess first: {guess.question[0].toUpperCase() + guess.question.slice(1)}</p>
           <div className="flex flex-col gap-1.5">
-            {guess.options.map((o, i) => (
-              <button key={o} onClick={() => set({ guess: i })} className={`${btn} text-left ${idle}`}>
-                {o}
+            {mixOrder(guess.options, guess.answer, seed).map((i) => (
+              <button key={i} onClick={() => set({ guess: i })} className={`${btn} text-left ${idle}`}>
+                {guess.options[i]}
               </button>
             ))}
           </div>

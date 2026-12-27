@@ -80,7 +80,7 @@ export default function Alive({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={230} label={q.todo}><Garden>{q.art(t)}{r.ok && <Bubble x={90} y={62} text={q.ok} w={164} />}</Garden></Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={[{ id: 'yes', name: 'Yes, alive', art: <path d="M0 22Q-30 0 -20 -16Q-8 -26 0 -10Q8 -26 20 -16Q30 0 0 22Z" fill="#16a34a" />, on: r.ok && q.right === 'yes' }, { id: 'no', name: 'No, not alive', art: <path d="M-26 20Q-26 -16 4 -18Q28 -16 28 20Z" fill="#8b97a6" />, on: r.ok && q.right === 'no' }]} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards([{ id: 'yes', name: 'Yes, alive', art: <path d="M0 22Q-30 0 -20 -16Q-8 -26 0 -10Q8 -26 20 -16Q30 0 0 22Z" fill="#16a34a" />, on: r.ok && q.right === 'yes' }, { id: 'no', name: 'No, not alive', art: <path d="M-26 20Q-26 -16 4 -18Q28 -16 28 20Z" fill="#8b97a6" />, on: r.ok && q.right === 'no' }])} />}
           </>
         )}
       </Coach>

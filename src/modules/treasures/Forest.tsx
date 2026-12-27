@@ -78,7 +78,7 @@ function Lead({ onRight }: { onRight: () => void }) {
         })}
         {p && <Pill x={230} y={34} w={106} fill="#ffd23f">{`year ${Math.min(50, Math.round(s * 10))}`}</Pill>}
       </Stage>
-      <Cards disabled={!!p && (s < 5 || !p.wrong)} items={PLANS.map((x) => ({ id: x.id, name: x.name, on: id === x.id, art: <g><path d="M-30 14L-8 -14" stroke="#8a5a33" strokeWidth="6" strokeLinecap="round" /><path d="M-14 -22Q4 -24 6 -8L-6 -4Z" fill="#94a3b8" /><g transform="translate(20 20)">{x.plant ? <Tree x={0} y={0} grow={0.42} /> : <path d="M-10 -26L10 -6M10 -26L-10 -6" stroke="#e11d48" strokeWidth="6" strokeLinecap="round" />}</g></g> }))} onPick={(x) => { click(); setId(x); setS(0) }} />
+      <Cards ask={{ right: 'both' }} disabled={!!p && (s < 5 || !p.wrong)} items={PLANS.map((x) => ({ id: x.id, name: x.name, on: id === x.id, art: <g><path d="M-30 14L-8 -14" stroke="#8a5a33" strokeWidth="6" strokeLinecap="round" /><path d="M-14 -22Q4 -24 6 -8L-6 -4Z" fill="#94a3b8" /><g transform="translate(20 20)">{x.plant ? <Tree x={0} y={0} grow={0.42} /> : <path d="M-10 -26L10 -6M10 -26L-10 -6" stroke="#e11d48" strokeWidth="6" strokeLinecap="round" />}</g></g> }))} onPick={(x) => { click(); setId(x); setS(0) }} />
     </>
   )
 }

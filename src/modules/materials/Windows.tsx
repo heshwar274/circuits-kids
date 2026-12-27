@@ -70,7 +70,7 @@ export default function Windows({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={262} label={q.todo}><View pane={r.ok ? (q.right as Pane) : ''} t={t} dark /><rect x={138} y={232} width={184} height={28} rx={14} fill="#fff" /><Txt x={230} y={252} size={18}>{['Class window', 'Toilet window', 'Store door'][r.n]}</Txt></Stage>
-            {!done && <Cards disabled={r.ok} items={PANES.map((p) => ({ ...p, name: p.id === 'butter' ? 'Milky glass' : p.name, art: <Thing id={p.id} />, on: r.ok && p.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards {...r.cards(PANES.map((p) => ({ ...p, name: p.id === 'butter' ? 'Milky glass' : p.name, art: <Thing id={p.id} />, on: r.ok && p.id === q.right })))} />}
           </>
         )}
       </Coach>

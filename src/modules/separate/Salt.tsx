@@ -49,7 +49,7 @@ function Try({ onRight }: { onRight: () => void }) {
             : <g><Jar x={260} y={232} w={way === 'sun' ? 190 : 120} h={way === 'sun' ? 74 : 150} clear={1} full={way === 'sun' ? 0.8 * (1 - k) : 0.8} />{way === 'sun' && <><Crystals x={262} y={228} w={160} k={ease(s, 1.6, 3.4)} />{k < 1 && [0, 1, 2, 3, 4, 5].map((i) => { const f = (t * 0.5 + i / 6) % 1; return <path key={i} d={`M${190 + i * 28} ${mix(160, 40, f)}q6 -8 0 -15`} stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" opacity={1 - f} /> })}{s > 3 && <Pill x={262} y={120} w={84}>salt!</Pill>}</>}{way === 'wait' && s > 3 && <Pill x={394} y={150} w={122} fill="#e11d48" ink="#fff">nothing</Pill>}</g>}
         </Yard>
       </Stage>
-      <Cards disabled={!!way && (s < 3.6 || way === 'sun')} items={WAYS.map((w) => ({ ...w, on: way === w.id }))} onPick={(id) => { click(); setWay(id); setS(0) }} />
+      <Cards ask={{ right: 'sun' }} disabled={!!way && (s < 3.6 || way === 'sun')} items={WAYS.map((w) => ({ ...w, on: way === w.id }))} onPick={(id) => { click(); setWay(id); setS(0) }} />
     </>
   )
 }

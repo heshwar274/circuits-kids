@@ -74,7 +74,7 @@ export default function Soil({ onDone }: LevelProps) {
         {step === 1 && (
           <>
             <Stage w={460} h={210} label={q.todo}><Room floor={176} shelf={false}><Buddy p={GAURI} x={170} y={202} s={1.4} t={t} feel={r.ok ? 'happy' : 'think'} wave={r.ok} />{q.art(t)}</Room>{r.ok && <Pill x={400} y={110} w={80} fill="#16a34a" ink="#fff">Yes!</Pill>}</Stage>
-            {!done && <Cards cols={2} disabled={r.ok} items={q.items.map((c) => ({ ...c, on: r.ok && c.id === q.right }))} onPick={r.pick} />}
+            {!done && <Cards cols={2} {...r.cards(q.items.map((c) => ({ ...c, on: r.ok && c.id === q.right })))} />}
           </>
         )}
       </Coach>

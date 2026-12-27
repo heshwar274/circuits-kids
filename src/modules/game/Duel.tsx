@@ -6,6 +6,7 @@ import { Stage, Txt } from '../kit'
 import { useVoice } from '../voice'
 import { cheer, thud } from './sounds'
 import { useClock } from './useClock'
+import { places, useSeed } from '../../mix'
 
 // ⚖️ Two real things side by side: tap the better one. After the tap both show their value as a bar, so the student sees
 // why. Rounds follow each other; `text` is shown and spoken after each right tap.
@@ -18,7 +19,11 @@ export default function Duel({ rounds, bar, color = '#22a34a', onDone }: { round
   const [bad, setBad] = useState(false)
   const { miss } = useScore()
   const { say } = useVoice()
-  const r = rounds[at]
+  const seed = useSeed()
+  const written = rounds[at]
+  // the better one must not always stand on the same side
+  const flip = (places(rounds.map(() => 2), seed)[at] === 0) !== written.a.value > written.b.value
+  const r = flip ? { ...written, a: written.b, b: written.a } : written
   const t = useClock((dt) => {
     if (!shown) return
     const n = shown + dt
