@@ -47,6 +47,7 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
   // 🔑 what the owner opened: other chapters keep their name, and a tap shows "Access denied"
   const access = useAccess()
   const mayOpen = accessSteps(access)
+  const wires = WIRE_LESSONS.filter((id) => isOpen(open, id))
   const chapterOpen = (no: number) => !!book && canUse(access, bookKey(book.grade, no))
   const openModule = (m: Module) => guard(chapterOpen(m.no), () => setChapterModule(m))
   const ticked = gradesIn(access, 'book')
@@ -173,16 +174,16 @@ export default function SchoolBook({ completed, place, onPlace, onPick, onHome }
           </Suspense>
         )}
         {/* 👆 first time with wires? the two wiring lessons come before every chapter */}
-        {book && (
+        {book && wires.length > 0 && (
           <section className="mb-8 w-full rounded-3xl bg-amber-100 p-4 shadow-lg" aria-label="How to connect wires">
             <h2 className="text-xl font-extrabold text-amber-900">👆 New to wires? Start here</h2>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {WIRE_LESSONS.map((id) => {
+              {wires.map((id) => {
                 const index = PATH.findIndex((p) => p.id === id)
                 return (
                   <button key={id} onClick={() => onPick(index)} className="flex items-center gap-3 rounded-2xl bg-white p-3 text-left shadow transition hover:-translate-y-0.5 active:scale-95">
                     <span className="flex-1 text-lg font-extrabold text-slate-800">{PATH[index].title}</span>
-                    <span className="text-2xl">{!isOpen(mayOpen, id) ? '🔒' : completed.includes(id) ? '⭐' : '▶️'}</span>
+                    <span className="text-2xl">{completed.includes(id) ? '⭐' : '▶️'}</span>
                   </button>
                 )
               })}

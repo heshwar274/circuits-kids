@@ -9,7 +9,7 @@ import { MAX_BOARD } from '../src/rules'
 import type { Env } from './env'
 import { Problem, str } from './http'
 
-type Who = { where: 't.id' | 't.school_id'; id: string } // the teacher, or the school, that is looking
+type Who = { where: 't.id' | 't.school_id' | "'owner'"; id: string } // the teacher, the school, or the owner (sees everybody) that is looking
 
 const LIST = 'b.id, b.name, b.board, b.has_code, b.updated_at, b.stars, b.comment, b.comment_by, b.feedback_at'
 const GONE = new Problem('This build is not there any more.', 404, 'gone')
@@ -122,7 +122,7 @@ export const buildNews = async (env: Env, playerId: string) =>
 
 // ---------- the teacher and the school: only students in their own classes ----------
 
-const MINE = 'JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id'
+const MINE = 'LEFT JOIN classes c ON c.code = p.class_code LEFT JOIN teachers t ON t.id = c.teacher_id'
 
 // the board a student is working on: shown only while it is not the same as a saved build
 function draftOf(r: { player_id: string; username: string; avatar: string; board: string | null; code: string | null }) {

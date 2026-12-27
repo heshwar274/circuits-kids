@@ -6,7 +6,7 @@
 
 import { AVATARS, COUNTRIES, EXPERIENCE, GRADES, LANGUAGES, MAX_BOARD, ageGroupOf, ageProblem, consentProblem, emailProblem, gradeProblem, passwordProblem, usernameProblem } from '../src/rules'
 import type { Progress, SignUpDetails } from '../src/rules'
-import { allowTry, clearTries, ensureSchema } from './db'
+import { allowTry, triesUsedUp, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
 import { buildNews, copyBuild, deleteBuild, myBuild, myBuilds, renameBuild, saveBuild, seenBuilds } from './builds'
@@ -432,9 +432,14 @@ async function unsubscribe(req: Request, env: Env): Promise<Response> {
 
 async function requireAdmin(req: Request, env: Env) {
   if (!env.ADMIN_PASSWORD) throw new Problem('The admin page is switched off. Set ADMIN_PASSWORD first.', 403, 'admin-off')
-  if (!(await allowTry(env.DB, `admin:${ip(req)}`, 60, 15 * 60 * 1000))) throw new Problem('Too many tries. Wait 15 minutes.', 429)
+  // only wrong passwords count (looking at many students is many calls)
+  const tries = [`admin-wrong:${ip(req)}`, 30, 15 * 60 * 1000] as const
+  if (await triesUsedUp(env.DB, ...tries)) throw new Problem('Too many tries. Wait 15 minutes.', 429)
   const given = req.headers.get('X-Admin-Key') ?? ''
-  if (!sameText(await sha256(given), await sha256(env.ADMIN_PASSWORD))) throw new Problem('That admin password is not right.', 401, 'admin-wrong')
+  if (!sameText(await sha256(given), await sha256(env.ADMIN_PASSWORD))) {
+    await allowTry(env.DB, ...tries)
+    throw new Problem('That admin password is not right.', 401, 'admin-wrong')
+  }
 }
 
 async function adminPlayers(env: Env): Promise<Response> {
@@ -443,7 +448,11 @@ async function adminPlayers(env: Env): Promise<Response> {
     `SELECT p.id, p.username, p.avatar, p.email, p.age, p.grade, p.experience, p.language, p.country, p.school, p.trainer,
        p.weekly_email, p.created_at, p.last_seen_at, p.moved_from_device, p.consent_at, p.class_code, p.access_code,
        COALESCE(g.done_count, 0) AS done, COALESCE(g.total_steps, 0) AS total,
-       (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?) AS done_this_week
+       (SELECT COUNT(*) FROM finished f WHERE f.player_id = p.id AND f.at >= ?) AS done_this_week,
+       (SELECT COUNT(*) FROM game_work w WHERE w.player_id = p.id) AS chapters,
+       (SELECT COALESCE(SUM(w.stars), 0) FROM game_work w WHERE w.player_id = p.id) AS game_stars,
+       (SELECT COUNT(*) FROM free_builds b WHERE b.player_id = p.id) AS builds,
+       COALESCE(json_extract(g.data, '$.boards.free'), '') != '' AS on_board
      FROM players p LEFT JOIN progress g ON g.player_id = p.id ORDER BY p.created_at DESC`,
   )
     .bind(weekAgo)

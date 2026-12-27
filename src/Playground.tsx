@@ -72,7 +72,7 @@ import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { CHAPTERS, PATH, gradeOfStep, isBookStep, nextLabel } from './path'
-import { isOpen, nextOpenStep, useOpenSteps } from './openSteps'
+import { isOpen, nextOpenStep, useNextSteps } from './openSteps'
 import type { Mission, Status } from './missions'
 
 // the tabs of the Free Build shelf
@@ -426,7 +426,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   ]
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
-  const open = useOpenSteps() // the missions and lessons this student's teacher opened
+  const open = useNextSteps() // the missions and lessons this student's teacher opened
   const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && gradeOfStep(i) === gradeOfStep(step))
   const followingStep = nextOpenStep(open, step)
 

@@ -15,6 +15,7 @@ import { allowTry, clearTries, triesUsedUp } from './db'
 import type { Env } from './env'
 import { DAY, Problem, SESSION_DAYS, cookieToken, friendlyPassword, today, ip, json, readBody, sessionCookie, str } from './http'
 import { readAccess } from '../src/access'
+import { accessOf } from './access'
 import { accessFrom } from './access'
 import { gamesFor } from './games'
 import { CHAPTER_1, emailProblem, gradeProblem } from '../src/rules'
@@ -414,7 +415,9 @@ async function myStudent(env: Env, studentId: unknown, where: 't.id' | 't.school
 
 // what one student finished, and in short how they wrote the code of each mission
 async function finishedBy(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
-  const id = await myStudent(env, studentId, where, staffId)
+  return workOf(env, await myStudent(env, studentId, where, staffId))
+}
+async function workOf(env: Env, id: string) {
   const [steps, how] = await env.DB.batch([
     env.DB.prepare('SELECT step_id AS id, at FROM finished WHERE player_id = ?').bind(id),
     env.DB.prepare('SELECT step_id AS id, summary FROM how_written WHERE player_id = ?').bind(id),
@@ -424,11 +427,27 @@ async function finishedBy(env: Env, studentId: unknown, where: 't.id' | 't.schoo
 
 // every edit of one mission, for the replay
 async function codeBy(env: Env, b: { id: string; step: string }, where: 't.id' | 't.school_id', staffId: string) {
-  const id = await myStudent(env, b.id, where, staffId)
-  const row = await env.DB.prepare('SELECT data FROM how_written WHERE player_id = ? AND step_id = ?').bind(id, String(b.step ?? '')).first<{ data: string }>()
+  return codeOf(env, await myStudent(env, b.id, where, staffId), b.step)
+}
+async function codeOf(env: Env, id: string, step: unknown) {
+  const row = await env.DB.prepare('SELECT data FROM how_written WHERE player_id = ? AND step_id = ?').bind(id, String(step ?? '')).first<{ data: string }>()
   if (!row) throw new Problem('There is no code for this mission yet.', 404)
   return { how: JSON.parse(row.data) }
 }
+
+// 🔐 for the owner: any student, also without a class
+async function studentForOwner(env: Env, studentId: unknown) {
+  const p = await env.DB.prepare(
+    `SELECT p.id, p.class_code, p.access_code, c.name AS class_name, c.visible, t.name AS teacher, s.name AS school FROM players p
+     LEFT JOIN classes c ON c.code = p.class_code LEFT JOIN teachers t ON t.id = c.teacher_id LEFT JOIN schools s ON s.id = t.school_id WHERE p.id = ?`,
+  )
+    .bind(String(studentId ?? ''))
+    .first<{ id: string; class_code: string | null; access_code: string | null; class_name: string | null; visible: string | null; teacher: string | null; school: string | null }>()
+  if (!p) throw new Problem('No such student.', 404)
+  const [work, { access }] = await Promise.all([workOf(env, p.id), accessOf(env, p)])
+  return { ...work, access, visible: readVisible(p.visible), place: [p.class_name, p.teacher, p.school].filter(Boolean).join(' · ') }
+}
+const OWNER = { where: "'owner'", id: 'owner' } as const
 
 // a new password for one of my students (a shared or forgotten password): every device is logged out
 async function newStudentPassword(env: Env, studentId: unknown, where: 't.id' | 't.school_id', staffId: string) {
@@ -819,6 +838,14 @@ export const ADMIN_TEACHER_ROUTES: Record<string, Route> = {
   'POST /api/admin/school-teach-mode': ownerSchoolTeachMode,
   'GET /api/admin/builds': async (_req, env) => json(await ownerBuilds(env)),
   'POST /api/admin/builds': async (req, env) => json(await ownerSetBuilds(env, await readBody(req))),
+  'POST /api/admin/student': async (req, env) => json(await studentForOwner(env, (await readBody<{ id: string }>(req)).id)),
+  'POST /api/admin/student-code': async (req, env) => {
+    const b = await readBody<{ id: string; step: string }>(req)
+    return json(await codeOf(env, String(b.id ?? ''), b.step))
+  },
+  'POST /api/admin/student-games': async (req, env) => json(await gamesFor(env, OWNER, { student: String((await readBody<{ student: string }>(req)).student ?? '') })),
+  'POST /api/admin/student-builds': async (req, env) => json(await buildsFor(env, OWNER, { student: String((await readBody<{ student: string }>(req)).student ?? '') })),
+  'POST /api/admin/student-build': async (req, env) => json(await openBuildFor(env, OWNER, await readBody(req))),
   'POST /api/admin/school-on': ownerSchoolOn,
   'POST /api/admin/school-delete': ownerDeleteSchool,
   'POST /api/admin/school-logo': async (req, env) => {

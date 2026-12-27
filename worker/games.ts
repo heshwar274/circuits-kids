@@ -10,7 +10,7 @@ import { mustHave } from './access'
 import type { Env } from './env'
 import { Problem } from './http'
 
-type Who = { where: 't.id' | 't.school_id'; id: string } // the teacher, or the school, that is looking
+type Who = { where: 't.id' | 't.school_id' | "'owner'"; id: string } // the teacher, the school, or the owner (sees everybody) that is looking
 type Row = { module_id: string; data: string; updated_at: number }
 
 const MAX_WORK = 60_000 // letters for one chapter
@@ -49,7 +49,7 @@ export async function gamesFor(env: Env, who: Who, b: { student?: string; code?:
   const chapter = b.id ? String(b.id) : b.grade ? `c${Number(b.grade)}-ch%` : '%'
   const { results } = await env.DB.prepare(
     `SELECT w.player_id, w.module_id, w.data, w.updated_at FROM game_work w JOIN players p ON p.id = w.player_id
-     JOIN classes c ON c.code = p.class_code JOIN teachers t ON t.id = c.teacher_id
+     LEFT JOIN classes c ON c.code = p.class_code LEFT JOIN teachers t ON t.id = c.teacher_id
      WHERE ${who.where} = ?1 AND ${b.student ? 'p.id' : 'p.class_code'} = ?2 AND w.module_id LIKE ?3`,
   )
     .bind(who.id, String(b.student ?? b.code ?? ''), chapter)

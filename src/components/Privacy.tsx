@@ -59,7 +59,7 @@ export default function Privacy() {
         <Part title="Where it is kept, and who can see it">
           <p>
             The details are kept on <b>Cloudflare</b> (a large, secure web company) and sent only over a secure (https) connection. Only the Circuit Kids
-            owner can see the list of accounts. Emails are sent through an email service that only receives the address and the email itself.
+            owner can see the list of accounts, and what each child finished and made (missions, chapters and Free Builds). Emails are sent through an email service that only receives the address and the email itself.
           </p>
           <p>The game also keeps a copy of the progress on your own device, so a short internet drop loses nothing.</p>
         </Part>

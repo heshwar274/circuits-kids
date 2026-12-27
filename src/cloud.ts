@@ -128,7 +128,13 @@ export type AdminPlayer = {
   done: number
   total: number
   done_this_week: number
+  chapters: number // 📖 chapters of the school book with something done
+  game_stars: number // ⭐ of these chapters together
+  builds: number // 🎨 saved free builds
+  on_board: number // 1 = something is on the Free Build board now
 }
+// what the owner sees of one student. place = class · teacher · school, '' without a class
+export type OwnerStudent = StudentWork & { access: Access; visible: string[] | null; place: string }
 
 async function adminCall<T>(key: string, method: string, path: string, body?: unknown): Promise<Answer<T>> {
   try {
@@ -151,6 +157,8 @@ export const Admin = {
   resetPassword: (key: string, id: string) => adminCall<{ password: string }>(key, 'POST', 'reset-password', { id }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'delete', { id }),
   sendWeekly: (key: string) => adminCall<{ players: number; sent: number }>(key, 'POST', 'send-weekly', {}),
+  student: (key: string, id: string) => adminCall<OwnerStudent>(key, 'POST', 'student', { id }),
+  studentCode: (key: string, id: string, step: string) => adminCall<{ how: How }>(key, 'POST', 'student-code', { id, step }),
 }
 
 // ---------- teachers and schools ----------
@@ -323,3 +331,9 @@ export const OwnerSchools = {
 export type GamesApi = (of: { student: string } | { code: string; id: string } | { code: string; grade: number }) => Promise<Answer<{ games: GameRow[] }>>
 export const teacherGames: GamesApi = (of) => call('POST', 'teacher/games', of)
 export const schoolGames: GamesApi = (of) => call('POST', 'school/games', of)
+// the owner only looks: no stars and no comments
+export const ownerGames = (key: string): GamesApi => (of) => adminCall(key, 'POST', 'student-games', of)
+export const ownerStudentBuilds = (key: string): BuildsApi => ({
+  list: (of) => adminCall(key, 'POST', 'student-builds', of),
+  open: (which) => adminCall(key, 'POST', 'student-build', which),
+})

@@ -12,7 +12,7 @@ import { loadGuestAccess } from './accessGate' // 🔑 (also puts the gate in fr
 import { refreshAccount, useAuth } from './auth'
 import { bookShown } from './cloud'
 import { keepBook } from './installApp'
-import { nextOpenStep, useOpenSteps } from './openSteps'
+import { nextOpenStep, useNextSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
 // 📖 only people who may open the school book ever load it
@@ -58,7 +58,7 @@ function App() {
   }
 
   const item = PATH[step]
-  const open = useOpenSteps() // the missions and lessons this student's teacher opened
+  const open = useNextSteps() // the missions and lessons this student's teacher opened
   const next = nextOpenStep(open, step)
   useEffect(() => {
     if (screen !== 'home' && screen !== 'menu') return

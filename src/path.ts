@@ -154,7 +154,7 @@ const BOOK_GRADES = [6, 7, 8, 9, 10]
 const bookMissions = (grade: number) => BOOK_MISSIONS.filter((b) => b.grade === grade).map((b) => mission(b.mission.id))
 
 export const PATH: PathItem[] = [...withSensorLessons, ...BOOK_GRADES.flatMap(bookMissions)]
-// how to connect wires and use a breadboard: open for everyone, also from My school book
+// how to connect wires and use a breadboard: also shown in My school book, but only where the owner and the teacher opened them
 export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', 'learn-breadboard', 'first-breadboard']
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS

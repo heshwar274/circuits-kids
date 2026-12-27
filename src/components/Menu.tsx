@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react'
 import { CHAPTERS, PATH } from '../path'
 import { BADGES, chapterItems, hasBadge } from '../badges'
 import { BadgesSeen } from '../auth'
+import { deny } from '../accessGate'
 import { classSteps, isOpen, useShownSteps, useTeacherSteps } from '../openSteps'
 import { BadgeMedal, BadgeShelf } from './Badges'
 
@@ -86,7 +87,7 @@ export default function Menu({ completed, onPick, onHome }: MenuProps) {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => onPick(PATH.indexOf(item))}
+                      onClick={() => (locked ? deny() : onPick(PATH.indexOf(item)))}
                       className={`flex items-center gap-4 rounded-3xl border-4 border-white p-5 text-left shadow-lg transition active:scale-95 ${locked ? '' : 'hover:-translate-y-1'} ${color}`}
                     >
                       <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-2xl font-extrabold text-slate-700">

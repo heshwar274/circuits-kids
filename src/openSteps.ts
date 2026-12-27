@@ -3,7 +3,7 @@ import { bookKey } from './access'
 import type { Access } from './access'
 import { useAuth } from './auth'
 import { chapterItems } from './badges'
-import { MAIN_STEPS, PATH, WIRE_LESSONS, gradeOfStep } from './path'
+import { MAIN_STEPS, PATH, gradeOfStep } from './path'
 import { CHAPTER_1 } from './rules'
 import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
 
@@ -24,18 +24,20 @@ export function openSteps(visible: string[] | null | undefined): OpenSteps {
 const ownBook = (grade: string | null | undefined): string[] => BOOKS.filter((b) => b.grade === bookGradeOf(grade)).flatMap(bookSteps)
 // ---------- 🔑 what the owner opened (access.ts): nothing goes over this, whatever a teacher chooses ----------
 
-let last: { access: Access; steps: OpenSteps } = { access: null, steps: null }
-// all steps of an access list, null = everything
-export function accessSteps(access: Access): OpenSteps {
-  if (access === last.access) return last.steps
-  const steps = access && new Set(access)
-  if (access && steps)
-    for (const b of BOOKS)
-      for (const c of b.chapters)
-        if (steps.has(bookKey(b.grade, c.no))) for (const id of [...WIRE_LESSONS, ...c.items.flatMap((i) => ('id' in i ? [i.id] : []))]) steps.add(id)
-  last = { access, steps }
-  return steps
+// a few missions stand in a lesson chapter and in an NCERT chapter too, like the fire alarm
+const LESSONS = new Set(PATH.slice(0, MAIN_STEPS).map((p) => p.id))
+let last: { access: Access; steps: OpenSteps; lessons: OpenSteps } = { access: null, steps: null, lessons: null }
+function read(access: Access) {
+  if (access !== last.access) {
+    const inBooks = BOOKS.flatMap((b) => b.chapters.flatMap((c) => (access?.includes(bookKey(b.grade, c.no)) ? c.items.flatMap((i) => ('id' in i ? [i.id] : [])) : [])))
+    last = { access, steps: access && new Set([...access, ...inBooks]), lessons: access && new Set([...access, ...inBooks.filter((id) => !LESSONS.has(id))]) }
+  }
+  return last
 }
+// all steps of an access list, null = everything: what can be started, also from an NCERT chapter that is ticked
+export const accessSteps = (access: Access): OpenSteps => read(access).steps
+// the same for the Lessons page and the "next" button: there a lesson is open only when it is ticked itself
+export const lessonAccess = (access: Access): OpenSteps => read(access).lessons
 // where the owner starts when choosing one by one: everything but the school book (that is ticked by hand)
 export const allAccess = (): string[] => [
   'free',
@@ -53,11 +55,11 @@ export const useAccess = (): Access =>
 
 const both = (a: OpenSteps, b: OpenSteps): OpenSteps => (!a ? b : !b ? a : new Set([...a].filter((id) => b.has(id))))
 
-// what one student can open: what the teacher opened, their own school book and how to connect wires, but only inside
+// what one student can open: what the teacher opened, and their own school book, but only inside
 // what the owner opened (access)
 export function studentSteps(visible: string[] | null | undefined, grade: string | null | undefined, access: Access = null): OpenSteps {
   const open = openSteps(visible)
-  return both(open && new Set([...WIRE_LESSONS, ...open, ...ownBook(grade)]), accessSteps(access))
+  return both(open && new Set([...open, ...ownBook(grade)]), accessSteps(access))
 }
 
 export const allBook = (): string[] => BOOKS.flatMap((b) => b.chapters.map((c) => bookKey(b.grade, c.no)))
@@ -71,11 +73,17 @@ export function useOpenSteps(): OpenSteps {
   const access = useAccess()
   return useMemo(() => studentSteps(visible, grade, access), [visible, grade, access])
 }
+// where "next" may lead: from lesson to lesson only what is open on the Lessons page
+export function useNextSteps(): OpenSteps {
+  const open = useOpenSteps()
+  const lessons = useTeacherSteps()
+  return useMemo(() => (open && lessons ? new Set([...open].filter((id) => !LESSONS.has(id) || lessons.has(id))) : open), [open, lessons])
+}
 // what the teacher opened, and the owner too: for the Lessons page and its badges
 export function useTeacherSteps(): OpenSteps {
   const visible = useAuth((s) => s.account?.class?.visible)
   const access = useAccess()
-  return useMemo(() => both(openSteps(visible), accessSteps(access)), [visible, access])
+  return useMemo(() => both(openSteps(visible), lessonAccess(access)), [visible, access])
 }
 // the Classes page shows these: the open ones, and the names of what the owner keeps locked 🔒
 // (what only the teacher has not opened yet stays hidden, as before)
@@ -84,7 +92,7 @@ export function useShownSteps(): OpenSteps {
   const access = useAccess()
   return useMemo(() => {
     const teacher = openSteps(visible)
-    const owner = accessSteps(access)
+    const owner = lessonAccess(access)
     return teacher && owner ? new Set([...teacher, ...PATH.filter((p) => !owner.has(p.id)).map((p) => p.id)]) : teacher
   }, [visible, access])
 }

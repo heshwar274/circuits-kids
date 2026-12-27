@@ -27,6 +27,8 @@ export function StudentProgress({
   loadCode,
   builds,
   games,
+  place,
+  forOwner = false,
   onClose,
 }: {
   student: Student
@@ -37,14 +39,16 @@ export function StudentProgress({
   loadCode: (id: string, step: string) => Promise<Answer<{ how: How }>>
   builds: BuildsApi
   games: GamesApi
+  place?: string // instead of the name of the class
+  forOwner?: boolean // 🔐 /admin: the chapters and the free builds are open at once, also when the book is closed now
   onClose: () => void
 }) {
   const [done, setDone] = useState<Map<string, number> | null>(null)
   const [how, setHow] = useState<Map<string, HowSum>>(new Map()) // how the code of each mission was written
   const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [showBuilds, setShowBuilds] = useState(false) // 🎨 loaded when opened
-  const [showGames, setShowGames] = useState(false) // 📖 loaded when opened
+  const [showBuilds, setShowBuilds] = useState(forOwner) // 🎨 loaded when opened
+  const [showGames, setShowGames] = useState(forOwner) // 📖 loaded when opened
   const open = studentSteps(cls?.visible, student.grade, access)
 
   useEffect(() => {
@@ -67,21 +71,13 @@ export function StudentProgress({
       {replay && <CodeReplay key={replay.id} title={replay.title} load={() => loadCode(student.id, replay.id)} onBack={() => setReplay(null)} />}
       <div className={replay ? 'hidden' : ''}>
       <p className="mb-3 text-sm font-semibold text-slate-500">
-        {cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not open for this student
+        {place ?? cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not open for this student
       </p>
       {error && <Message kind="error">{error}</Message>}
       {!done && !error && <p className="font-semibold text-slate-500">Loading…</p>}
-      <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showBuilds} onToggle={(e) => setShowBuilds(e.currentTarget.open)}>
-        <summary className="cursor-pointer font-extrabold text-slate-800">🎨 Free builds</summary>
-        {showBuilds && (
-          <div className="mt-2">
-            <BuildCards of={{ student: student.id }} api={builds} />
-          </div>
-        )}
-      </details>
-      {hasBook(access) && (
+      {(hasBook(access) || forOwner) && (
         <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showGames} onToggle={(e) => setShowGames(e.currentTarget.open)}>
-          <summary className="cursor-pointer font-extrabold text-slate-800">📖 My school book <span className="text-sm text-amber-700">⭐ {student.game_stars}</span></summary>
+          <summary className="cursor-pointer font-extrabold text-slate-800">📖 {forOwner ? 'NCERT chapters' : 'My school book'} <span className="text-sm text-amber-700">⭐ {student.game_stars}</span></summary>
           {showGames && (
             <div className="mt-2">
               <Suspense fallback={<p className="font-semibold text-slate-500">Loading…</p>}>
@@ -91,6 +87,14 @@ export function StudentProgress({
           )}
         </details>
       )}
+      <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showBuilds} onToggle={(e) => setShowBuilds(e.currentTarget.open)}>
+        <summary className="cursor-pointer font-extrabold text-slate-800">🎨 Free builds</summary>
+        {showBuilds && (
+          <div className="mt-2">
+            <BuildCards of={{ student: student.id }} api={builds} />
+          </div>
+        )}
+      </details>
       {done && levels.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
           ✍️ Code written:
@@ -102,12 +106,13 @@ export function StudentProgress({
           <span className="font-semibold text-slate-500">Tap ▶ beside a mission to see how it was written.</span>
         </p>
       )}
+      {done && forOwner && <h3 className="mb-2 font-extrabold text-slate-800">🚀 Lessons, missions and NCERT experiments</h3>}
       {done && (
         <div className="space-y-2">
           {CHAPTERS.map((ch, ci) => {
             const items = chapterItems(ci)
             const count = items.filter((p) => done.has(p.id)).length
-            if (ch.grade && !count && !hasBook(access)) return null // 📖 this school does not have My school book
+            if (ch.grade && !count && (forOwner || !hasBook(access))) return null // 📖 this school does not have My school book
             return (
               <details key={ch.from} open={(count > 0 && count < items.length) || items.some((p) => how.has(p.id))} className="rounded-xl p-3 ring-1 ring-slate-200">
                 <summary className="cursor-pointer font-extrabold text-slate-800">

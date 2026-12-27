@@ -6,6 +6,7 @@ import { ageLabel } from '../rules'
 import AdminAccess from './AdminAccess'
 import AdminOpinions from './AdminOpinions'
 import AdminSchools from './AdminSchools'
+import AdminStudent from './AdminStudent'
 
 // ======================================================================
 // 🔐 The owner's page (/admin): who signed up, and how far they got.
@@ -24,7 +25,7 @@ const when = (t: number | null, now: number) => {
 }
 
 function csv(players: AdminPlayer[]): string {
-  const cols: (keyof AdminPlayer)[] = ['username', 'email', 'age', 'grade', 'country', 'school', 'trainer', 'language', 'experience', 'done', 'total', 'done_this_week', 'weekly_email', 'created_at', 'last_seen_at']
+  const cols: (keyof AdminPlayer)[] = ['username', 'email', 'age', 'grade', 'country', 'school', 'trainer', 'language', 'experience', 'done', 'total', 'done_this_week', 'chapters', 'game_stars', 'builds', 'weekly_email', 'created_at', 'last_seen_at']
   const cell = (v: unknown) => {
     const t = v === null || v === undefined ? '' : typeof v === 'number' && String(v).length === 13 ? new Date(v).toISOString() : String(v)
     return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
@@ -39,6 +40,7 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [student, setStudent] = useState<AdminPlayer | null>(null) // 👀 what this student did
   const [tab, setTab] = useState<'players' | 'schools' | 'access' | 'opinions'>('players')
   const [busy, setBusy] = useState(false)
 
@@ -179,11 +181,13 @@ export default function AdminPage() {
 
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Search name, email, school, trainer, country" className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 font-bold outline-none focus:border-sky-400" />
 
+        <p className="text-sm font-bold text-slate-500">Tap a name to see the student's NCERT chapters, free builds and missions.</p>
+        {student && <AdminStudent key={student.id} adminKey={key} player={student} now={now} onClose={() => setStudent(null)} />}
         <div className="overflow-x-auto rounded-2xl bg-white shadow">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                {['Player', 'Email', 'Age', 'Class', 'Country', 'School / trainer / code', 'Progress', 'This week', 'Joined', 'Last seen', ''].map((h) => (
+                {['Player', 'Email', 'Age', 'Class', 'Country', 'School / trainer / code', 'Missions', 'This week', '📖 Chapters', '🎨 Builds', 'Joined', 'Last seen', ''].map((h) => (
                   <th key={h} className="whitespace-nowrap px-3 py-2">
                     {h}
                   </th>
@@ -194,7 +198,9 @@ export default function AdminPage() {
               {shown.map((p) => (
                 <tr key={p.id} className="border-t border-slate-100 align-top">
                   <td className="whitespace-nowrap px-3 py-2 font-extrabold text-slate-800">
-                    {p.avatar} {p.username}
+                    <button onClick={() => setStudent(p)} title="See what this student did" className="text-sky-700 underline hover:text-sky-900">
+                      {p.avatar} {p.username}
+                    </button>
                     {p.moved_from_device ? <span title="Moved from a device-only account" className="ml-1 text-xs text-slate-400">📦</span> : null}
                   </td>
                   <td className="px-3 py-2">
@@ -214,6 +220,8 @@ export default function AdminPage() {
                     {p.total ? ` / ${p.total}` : ''}
                   </td>
                   <td className="px-3 py-2">{p.done_this_week || '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{p.chapters ? `${p.chapters} · ⭐ ${p.game_stars}` : '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{p.builds || (p.on_board ? <span title="Something is on the board, not saved yet">✏️</span> : '—')}</td>
                   <td className="whitespace-nowrap px-3 py-2">{when(p.created_at, now)}</td>
                   <td className="whitespace-nowrap px-3 py-2">{when(p.last_seen_at, now)}</td>
                   <td className="whitespace-nowrap px-3 py-2">
@@ -228,7 +236,7 @@ export default function AdminPage() {
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={11} className="px-3 py-6 text-center font-bold text-slate-400">
+                  <td colSpan={13} className="px-3 py-6 text-center font-bold text-slate-400">
                     No players yet.
                   </td>
                 </tr>

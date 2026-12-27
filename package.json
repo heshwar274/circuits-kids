@@ -16,6 +16,8 @@
     "test:schools": "node scripts/test-schools.mjs",
     "test:access": "node scripts/test-access.mjs",
     "test:book": "node scripts/test-book.mjs",
+    "test:admin": "node scripts/test-admin-students.mjs",
+    "test:ticks": "vite build --ssr scripts/test-ticks.ts --outDir node_modules/.cache/test-ticks --logLevel error && node node_modules/.cache/test-ticks/test-ticks.js",
     "test:builds": "node scripts/test-builds.mjs",
     "test:offline": "node scripts/test-offline.mjs",
     "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js",
