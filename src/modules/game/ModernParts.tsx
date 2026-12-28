@@ -34,11 +34,12 @@ type QuizPart = { kind: 'quiz'; rounds: Round[]; items?: Item[]; cols?: 2 | 3 | 
 type Spot = { x: number; y: number; r: number; label: string; wrong?: string }
 type TapPart = Told & { kind: 'tap'; spots: Spot[]; order?: boolean; hold?: number; draw: (age: (i: number) => number, t: number, all: number) => ReactNode }
 // press the button (`times` times); k goes smoothly from 0 to times
-type PumpPart = Told & { kind: 'pump'; go: string; times: number; pace?: number; hold?: number; draw: (k: number, t: number, n: number) => ReactNode }
+type PumpPart = Told & { onPress?: (n: number) => void; kind: 'pump'; go: string; times: number; pace?: number; hold?: number; draw: (k: number, t: number, n: number) => ReactNode }
 // one button, then a picture of `secs`
 type RunPart = Told & { kind: 'run'; go: string; secs: number; draw: Draw }
 // drag a thing along a line, then test it. judge: '' = right, otherwise the reason
 type DragPart = Told & {
+  onGo?: (v: number) => void // for sounds
   kind: 'drag'; from: [x: number, y: number]; to: [x: number, y: number]; min: number; max: number; step: number; start: number; go: string; secs: number
   label: string; show: (v: number) => string; judge: (v: number) => string; draw: (v: number, s: number, t: number) => ReactNode
 }
@@ -129,7 +130,7 @@ function Pump({ p, onOk }: { p: PumpPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 250} label={`${p.todo} ${n} of ${p.times}`}>{p.draw(k, t, n)}</Stage>
-      {n < p.times && <Go disabled={k < n - 0.4} onClick={() => { click(); setN(n + 1) }}>{p.go}</Go>}
+      {n < p.times && <Go disabled={k < n - 0.4} onClick={() => { click(); p.onPress?.(n + 1); setN(n + 1) }}>{p.go}</Go>}
     </>
   )
 }
@@ -184,7 +185,7 @@ function Drag({ p, onOk }: { p: DragPart; onOk: () => void }) {
           <g role="slider" aria-label={p.label} aria-valuemin={p.min} aria-valuemax={p.max} aria-valuenow={v} aria-valuetext={p.show(v)} {...drag} style={{ cursor: 'grab', touchAction: 'none' }}><circle cx={x} cy={y} r={27} fill="#fff" opacity="0" /><circle cx={x} cy={y} r={18} fill="#fff" stroke="#f59e0b" strokeWidth="5"><animate attributeName="r" values="17;20;17" dur="1.4s" repeatCount="indefinite" /></circle><path d={Math.abs(dx) > Math.abs(dy) ? `M${x - 8} ${y - 5}l-5 5l5 5M${x + 8} ${y - 5}l5 5l-5 5` : `M${x - 5} ${y - 8}l5 -5l5 5M${x - 5} ${y + 8}l5 5l5 -5`} stroke="#b45309" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
         </g>}
       </Stage>
-      <Go disabled={s >= 0} onClick={() => { click(); setS(0) }}>{p.go} · {p.show(v)}</Go>
+      <Go disabled={s >= 0} onClick={() => { click(); p.onGo?.(v); setS(0) }}>{p.go} · {p.show(v)}</Go>
     </>
   )
 }

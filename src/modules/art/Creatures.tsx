@@ -7,10 +7,10 @@ import { Txt } from '../kit'
 // the feet; s = size; t = seconds, for everything that moves; flip: looks to the left.
 
 export type Feel = 'happy' | 'wow' | 'sad' | 'think' | 'tired'
-type BuddyProps = { p: Person; x: number; y: number; s?: number; t?: number; walk?: boolean; wave?: boolean; point?: boolean; flip?: boolean; feel?: Feel; hold?: ReactNode; armTurn?: number }
+type BuddyProps = { p: Person; x: number; y: number; s?: number; t?: number; walk?: boolean; wave?: boolean; point?: boolean; flip?: boolean; feel?: Feel; hold?: ReactNode; armTurn?: number; armTurnL?: number }
 
 const JEANS = ['#33415c', '#2c4a7c', '#3a3f63', '#27506b', '#6b5b45']
-export function Buddy({ p, x, y, s = 1, t = 0, walk, wave, point, flip, feel = 'happy', hold, armTurn }: BuddyProps) {
+export function Buddy({ p, x, y, s = 1, t = 0, walk, wave, point, flip, feel = 'happy', hold, armTurn, armTurnL }: BuddyProps) {
   const step = walk ? Math.sin(t * 10) * 26 : 0
   const up = walk ? Math.abs(Math.sin(t * 10)) * -3 : Math.sin(t * 2.4 + p.no) * -0.8
   const blink = (t + p.no * 0.7) % 3.4 > 3.25
@@ -28,7 +28,7 @@ export function Buddy({ p, x, y, s = 1, t = 0, walk, wave, point, flip, feel = '
       ))}
       <g transform={`translate(0 ${up})`}>
         {p.girl && <path d="M-14 -96Q-20 -74 -13 -66H13Q20 -74 14 -96Z" fill={p.hair} />}
-        {arm(-1, walk ? -step : 6)}
+        {arm(-1, armTurnL ?? (walk ? -step : 6))}
         <path d="M-15 -64Q-14 -72 0 -72Q14 -72 15 -64L16 -38Q16 -34 12 -34H-12Q-16 -34 -16 -38Z" fill={p.jersey} />
         <path d="M3 -72Q14 -72 15 -64L16 -38Q16 -34 12 -34H5Q9 -52 3 -72Z" fill="#000" opacity="0.14" />
         <path d="M-9 -48H9L7 -39H-7Z" fill="#000" opacity="0.13" /><path d="M-4 -70v9M4 -70v9" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
