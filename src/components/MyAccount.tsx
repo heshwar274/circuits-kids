@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { emailProblem, passwordProblem, useAuth } from '../auth'
 import { Cloud } from '../cloud'
 import ClassPicker from './ClassPicker'
+import { RemindSwitch } from './RemindMe'
 
 // ======================================================================
 // ⚙️ My account: weekly email, change password, delete the account.
@@ -237,6 +238,11 @@ export default function MyAccount({ onClose }: { onClose: () => void }) {
         <Section title="📧 Weekly email for a grown-up">
           <EmailSection />
         </Section>
+        {player && (
+          <Section title="🔔 One message a day">
+            <RemindSwitch playerId={player.id} />
+          </Section>
+        )}
         <Section title="🎒 The class I study in">
           <ClassPicker />
         </Section>

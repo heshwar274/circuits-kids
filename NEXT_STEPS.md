@@ -145,6 +145,12 @@ Database: Cloudflare D1 `circuits-kids-db` (Asia-Pacific). Secrets: `ADMIN_PASSW
 - `npx wrangler login` can't reach this PC's localhost → use `npx wrangler login --device`.
 - `! npx wrangler secret put …` in the Claude chat saves an **empty** value. Add secrets in the Cloudflare dashboard: Workers & Pages → circuits-kids → Settings → Variables and Secrets → + Add → **Type: Secret** (a Text variable gets deleted on deploy; `keep_vars: true` now guards against that).
 
+### 🔔 One message a day (28 December 2026)
+- A student switches it on (card on Home, or ⚙️ My account). Every evening at 18:00 India time one message comes; 19:00 is a second try for devices the first one missed.
+- Code: `worker/remind.ts` (words: `DAILY`, sending), `src/remind.ts`, `src/components/RemindMe.tsx`, `offline/sw.js`. Time: `crons` in `wrangler.jsonc`. Test: `npm run test:remind`.
+- iPhone and iPad: only after 📲 Install app.
+- 🛑 Stop all messages: take `"30 12,13 * * *"` out of `crons` and push.
+
 ### Next plan (agreed order)
 1. **You:** test the whole flow on the live site (/admin → test school → /teacher request → /school approve → kid signs up with class code → logo on Home → kid shows for teacher), on Android and an iPhone. Ask your friend to log in once so the old account moves to the cloud.
 2. **Stay logged in on iPhones**: Safari wipes site data after 7 days unused → on open, ask the server "still logged in?" and continue automatically. ← **start here next session**

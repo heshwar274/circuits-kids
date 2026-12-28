@@ -33,7 +33,8 @@
   "vars": {
     "SITE_URL": "https://circuits-kids.heshwarece.workers.dev"
   },
-  // weekly progress email: Mondays 03:30 UTC = 9:00 in India
-  "triggers": { "crons": ["30 3 * * 1"] },
+  // weekly progress email: Mondays 03:30 UTC = 9:00 in India (worker/index.ts knows it by these words)
+  // 🔔 the daily message: 12:30 UTC = 18:00 in India, and 19:00 for devices the first try did not reach
+  "triggers": { "crons": ["30 3 * * 1", "30 12,13 * * *"] },
   "observability": { "enabled": true }
 }

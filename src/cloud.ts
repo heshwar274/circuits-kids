@@ -83,6 +83,9 @@ export const Cloud = {
   copyBuild: (id: string) => call<{ id: string; name: string }>('POST', 'builds/copy', { id }),
   deleteBuild: (id: string) => call<{ ok: true }>('POST', 'builds/delete', { id }),
   seenBuilds: () => call<{ ok: true }>('POST', 'builds/seen', {}),
+  // 🔔 one message a day (remind.ts)
+  remindKey: () => call<{ key: string }>('GET', 'remind/key'),
+  remind: (b: { on: boolean; endpoint?: string; hello?: boolean }) => call<{ ok: true }>('POST', 'remind', b),
   changePassword: (old: string, password: string) => call<{ ok: true }>('POST', 'account/password', { old, password }),
   setEmail: (change: Partial<Account>) => call<{ account: Account }>('POST', 'account/email', change),
   deleteAccount: (password: string) => call<{ ok: true }>('POST', 'account/delete', { password }),

@@ -17,6 +17,7 @@ import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, fri
 import { buildForUno, canBuild } from './build'
 import { esc, layout, mailReady, sendMail } from './mail'
 import { sendWeeklyReports } from './weekly'
+import { pushKey, remindWords, sendReminders, setRemind, stopRemind } from './remind'
 import { cleanHow, sumHow } from '../src/howText'
 import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFull, findClass, hasRoom, serveLogo } from './teachers'
 import type { ClassInfo } from './teachers'
@@ -54,6 +55,8 @@ async function newSession(env: Env, playerId: string): Promise<string> {
     env.DB.prepare('UPDATE sessions SET ended = ? WHERE player_id = ? AND ended IS NULL AND expires_at > ?').bind(now, playerId, now),
     env.DB.prepare('INSERT INTO sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), playerId, now + SESSION_DAYS * DAY),
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ? OR ended < ?').bind(now, now - 7 * DAY),
+    // 🔔 the old device gets no more messages; the app on this one switches them on again if the student chose that here
+    env.DB.prepare('DELETE FROM student_push WHERE player_id = ?').bind(playerId),
   ])
   if (ended.meta.changes)
     await env.DB.prepare('UPDATE players SET switches = CASE WHEN switch_day = ?1 THEN switches + 1 ELSE 1 END, switch_day = ?1 WHERE id = ?2').bind(day, playerId).run()
@@ -237,7 +240,12 @@ async function login(req: Request, env: Env): Promise<Response> {
 
 async function logout(req: Request, env: Env): Promise<Response> {
   const token = cookieToken(req, COOKIE)
-  if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
+  if (token) {
+    const hash = await sha256(token)
+    const s = await env.DB.prepare('SELECT player_id FROM sessions WHERE token_hash = ? AND ended IS NULL').bind(hash).first<{ player_id: string }>()
+    if (s) await stopRemind(env, s.player_id) // 🔔 no messages on a device where nobody is logged in
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run()
+  }
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, COOKIE, null) })
 }
 
@@ -357,7 +365,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
 
 async function removePlayer(env: Env, id: string) {
   await env.DB.batch(
-    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'game_work', 'opinions', 'reset_codes'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'game_work', 'opinions', 'reset_codes', 'student_push'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
   )
 }
 
@@ -523,6 +531,10 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/delete': deleteAccount,
   'POST /api/account/class': setClass,
   'POST /api/account/grade': setGrade,
+  // 🔔 one message a day
+  'GET /api/remind/key': async (_req, env) => json(await pushKey(env)),
+  'GET /api/remind': async (req, env) => json(await remindWords(env, (await currentPlayer(req, env)).id)),
+  'POST /api/remind': async (req, env) => json(await setRemind(env, (await currentPlayer(req, env)).id, await readBody(req))),
   'POST /api/build': buildForUno,
   // 🔑 what is open without a code (guests); is this code right?
   'GET /api/access': (_req, env) => guestAccess(env),
@@ -539,6 +551,8 @@ const ROUTES: Record<string, Route> = {
   ...TEACHER_ROUTES,
   ...Object.fromEntries(Object.entries({ ...ADMIN_TEACHER_ROUTES, ...ADMIN_ACCESS_ROUTES }).map(([k, fn]) => [k, async (req: Request, env: Env) => (await requireAdmin(req, env), fn(req, env))])),
 }
+
+const WEEKLY = '30 3 * * 1' // the same words as in wrangler.jsonc
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -566,8 +580,9 @@ export default {
     }
   },
 
-  // every Monday morning (India time): the weekly progress emails
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // every Monday morning (India time): the weekly progress emails. Every evening: 🔔 the daily message
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (event.cron !== WEEKLY) return ctx.waitUntil(ensureSchema(env.DB).then(() => sendReminders(env)).then((r) => console.log('daily message', r)))
     ctx.waitUntil(ensureSchema(env.DB).then(() => sendWeeklyReports(env)).then((r) => console.log('weekly report', r)))
   },
 } satisfies ExportedHandler<Env>

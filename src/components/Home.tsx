@@ -7,6 +7,7 @@ import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import MyAccount from './MyAccount'
 import InstallButton from './InstallButton'
+import { RemindCard } from './RemindMe'
 import { LogoutButton, UnsentNote } from './Unsent'
 import { useState } from 'react'
 import { useAuth } from '../auth'
@@ -75,6 +76,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
         </div>
 
         {player && <UnsentNote />}
+        {player && <RemindCard key={player.id} playerId={player.id} />}
 
         <div className="mt-8 grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
           <button

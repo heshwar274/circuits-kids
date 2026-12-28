@@ -20,6 +20,7 @@
     "test:ticks": "vite build --ssr scripts/test-ticks.ts --outDir node_modules/.cache/test-ticks --logLevel error && node node_modules/.cache/test-ticks/test-ticks.js",
     "test:builds": "node scripts/test-builds.mjs",
     "test:offline": "node scripts/test-offline.mjs",
+    "test:remind": "node scripts/test-remind.mjs",
     "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js",
     "test:real": "vite build --ssr scripts/test-real.ts --outDir node_modules/.cache/test-real --logLevel error && node node_modules/.cache/test-real/test-real.js",
     "test:mix": "vite build --ssr scripts/test-mix.ts --outDir node_modules/.cache/test-mix --logLevel error && node node_modules/.cache/test-mix/test-mix.js",

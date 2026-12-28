@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 // TODO(owner): put the email address parents can write to here, e.g. 'hello@yourdomain.com'
 export const CONTACT_EMAIL = ''
 
-const UPDATED = '18 December 2026'
+const UPDATED = '28 December 2026'
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -52,6 +52,7 @@ export default function Privacy() {
             <li>so the child can log in on any phone or computer and carry on where they stopped</li>
             <li>to send the grown-up a <b>weekly progress email</b> (only if you agreed; you can stop it any time)</li>
             <li>to send a code when a password is forgotten</li>
+            <li>to show <b>one message a day</b> on the child's device (only if you agreed and it was switched on). For this we save the address the browser gives us for that device. Google, Apple, Microsoft or Mozilla deliver an empty message; the words come from us</li>
             <li>to see, in total, how many children use Circuit Kids and which lessons need to be better</li>
           </ul>
         </Part>
@@ -75,6 +76,7 @@ export default function Privacy() {
         <Part title="Your choices">
           <ul className="list-disc pl-6">
             <li><b>Stop the weekly email:</b> the link at the bottom of every email, or ⚙️ My account in the game.</li>
+            <li><b>Stop the daily message:</b> ⚙️ My account, or log out.</li>
             <li><b>Change the email or password:</b> ⚙️ My account.</li>
             <li>
               <b>Delete everything:</b> ⚙️ My account → Delete my account. This removes the account, the email, the progress and the code at once, for ever.

@@ -107,6 +107,14 @@ const SCHEMA = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`,
+  // 🔔 one message a day (remind.ts): the device of a student who switched it on. last_day: the last day it got one
+  `CREATE TABLE IF NOT EXISTS student_push (
+    endpoint TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    last_day INTEGER,
+    hello_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS student_push_player ON student_push(player_id)`,
   // wrong passwords and sign-ups, counted per name / per address, to slow down guessing
   `CREATE TABLE IF NOT EXISTS attempts (
     key TEXT PRIMARY KEY,
