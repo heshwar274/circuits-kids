@@ -193,6 +193,8 @@ body {
 .screen-dark.chapter-page .bg-amber-300 { background-color: #92400e; }
 .screen-dark.chapter-page .from-fuchsia-50 { --tw-gradient-from: #4a044e; }
 .screen-dark.chapter-page .to-white { --tw-gradient-to: #1e293b; }
+/* (words with their own bright label stay dark) */
+.screen-dark.chapter-page .text-slate-900:not([class*='bg-']) { color: #f8fafc; }
 .screen-dark.chapter-page .text-emerald-700 { color: #6ee7b7; }
 .screen-dark.chapter-page .text-rose-600 { color: #fda4af; }
 .screen-dark.chapter-page .crew-name { filter: brightness(1.7); }
@@ -207,7 +209,8 @@ body {
 .screen-dark.chapter-page .text-sky-900 { color: #bae6fd; }
 .screen-dark.chapter-page .text-lime-800 { color: #d9f99d; }
 .screen-dark.chapter-page .text-rose-800 { color: #fecdd3; }
-.screen-dark.chapter-page .text-amber-900 { color: #fde68a; }
+.screen-dark.chapter-page .text-amber-900,
+.screen-dark.chapter-page .text-amber-950 { color: #fde68a; }
 .screen-dark.chapter-page .bg-amber-400.text-slate-800 { color: #1e293b; }
 /* 🖨️ a page to print: only the sheet, not the app behind it */
 @media print {
