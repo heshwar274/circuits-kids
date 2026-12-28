@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 import Mascot from './Mascot'
 import Scene from './Scenes'
 import type { LessonData, QuizQuestion } from '../missions'
-import { canSpeak, narrate, splitSentences } from '../lessonVoice'
+import { canSpeak, narrate, splitSentences } from '../narrator'
 import { mixOrder, newSeed } from '../mix'
+import { LESSON_LINES } from '../voiceLines'
 
 type LessonProps = {
   lesson: LessonData
@@ -141,7 +142,7 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
     if (!video || !playing || !lineEnded || !line || phase !== 'slides') return
     let timer: ReturnType<typeof setTimeout> | undefined
     if (line.kind === 'text') {
-      if (!action) timer = setTimeout(advance, 900)
+      if (!action) timer = setTimeout(advance, 100) // (the voice has already waited a second)
       else if (actionDone) timer = setTimeout(() => say('done', action.done), 400)
       else
         timer = setTimeout(() => {
@@ -149,7 +150,7 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
           say('prompt', action.prompt)
         }, 400)
     } else if (line.kind === 'done') {
-      timer = setTimeout(advance, 1500)
+      timer = setTimeout(advance, 600)
     } else if (action && !actionDone && !hintGiven && (line.kind === 'prompt' || line.kind === 'try')) {
       // stuck for a while? give a hint
       timer = setTimeout(() => {
@@ -210,10 +211,10 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
     if (option === quiz[q].answer) {
       setSolved(true)
       if (wrong.length === 0) setFirstTry((n) => n + 1)
-      say('quiz', `Yes! ${quiz[q].explain}`)
+      say('quiz', LESSON_LINES.right(quiz[q].explain))
     } else {
       setWrong([...wrong, option])
-      say('quiz', 'Not quite. Have another go!')
+      say('quiz', LESSON_LINES.wrong)
     }
   }
 
@@ -221,12 +222,12 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
     if (q === quiz.length - 1 && firstTry === 0) {
       // not one star: the lesson is not finished yet. Explain every answer, then learn and try again
       setPhase('again')
-      say('quiz', 'That was tricky! Let’s learn it again together. Read Volt’s tips, then watch the lesson once more and try the quiz again.')
+      say('quiz', LESSON_LINES.again)
       return
     }
     if (q === quiz.length - 1) {
       setPhase('done')
-      say('quiz', `Lesson complete! You got ${firstTry} of ${quiz.length} right on the first try.`)
+      say('quiz', LESSON_LINES.complete(firstTry, quiz.length))
       return
     }
     setQ(q + 1)

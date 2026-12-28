@@ -6,15 +6,18 @@ import { offlineApp } from './offline/plugin.ts'
 const SERVER = process.env.API_SERVER ?? 'http://127.0.0.1:8787'
 
 // While testing on this computer, /api/... goes to the local server (`npm run dev` starts both).
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), tailwindcss(), offlineApp()],
   // the chunks of 📖 My school book get their own folder, so the installed app does not store them for everybody
   build: {
+    copyPublicDir: !isSsrBuild, // the tests are ssr builds: they do not need a copy of the 20,000 recordings
     rolldownOptions: {
       output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook|ClassGames/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
     },
   },
   server: {
+    // the recordings are not watched for changes: so many files would freeze the website while testing
+    watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/public/voice/**`] },
     proxy: {
       '/api': {
         target: SERVER,
@@ -24,4 +27,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

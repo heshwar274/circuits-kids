@@ -27,6 +27,7 @@ export function offlineApp(): Plugin {
         .filter((f) => f.isFile())
         .map((f) => join(f.parentPath, f.name).slice(out.length).replaceAll('\\', '/'))
         .filter((f) => f !== '/sw.js' && !f.endsWith('.map') && !f.startsWith('/_') && !f.startsWith('/.'))
+        .filter((f) => !f.startsWith('/voice/')) // 🎙️ 20,000 recordings (250 MB): never on every phone
         .sort()
       const template = source('sw.js')
       const hash = createHash('sha256').update(template)

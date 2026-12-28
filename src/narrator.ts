@@ -1,12 +1,13 @@
 // Volt's voice: plays the recordings of Kore, one sentence at a time (so subtitles can follow along, and
-// pausing is easy). With sound off, or no recording, it just times each sentence instead.
+// pausing is easy). Without a recording (no or slow internet, a changed
+// sentence) the phone's own voice reads it. With sound off it just times each sentence instead.
 import { speakAloud } from './phoneVoice'
 import { recordingName } from './voiceLines'
 
 export { splitSentences } from './voiceLines'
 
-// the recordings of 📖 My school book are not on the website yet: until then the phone's own voice reads
-const RECORDED: boolean = false
+// 🛑 EMERGENCY: something wrong with the recordings? Set this to false and push: the phone's own voice reads everything
+const RECORDED: boolean = true
 
 export const canSpeak = typeof window !== 'undefined' && 'Audio' in window
 

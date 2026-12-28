@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { canSpeak, narrate, splitSentences } from '../lessonVoice'
+import { canSpeak, narrate, splitSentences } from '../narrator'
 import { CHAPTERS } from '../path'
 import { demoCode, pagesOf } from '../teach'
 import type { Session } from '../teach'
