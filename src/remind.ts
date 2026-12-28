@@ -53,6 +53,27 @@ export async function remindOn(playerId: string): Promise<string | null> {
   }
 }
 
+// Sign-up: the grown-up agreed in the tick box. The browser asks at once (it only may right after a tap), while the account
+// is made; the result switches the messages on. Said no: the card on Home waits a week.
+export const LATER = 'ck-remind-later'
+const later = (at: number) => {
+  try {
+    if (at) localStorage.setItem(LATER, String(at))
+    else localStorage.removeItem(LATER)
+  } catch {
+    // private window
+  }
+}
+export function askAtSignUp(): (playerId: string) => void {
+  if (!canRemind || Notification.permission === 'denied') return () => {}
+  const answer = Notification.requestPermission().catch(() => 'default' as const)
+  later(Date.now())
+  return (playerId) =>
+    void answer.then(async (a) => {
+      if (a === 'granted' && (await remindOn(playerId))) later(0) // it did not work: the card may ask again
+    })
+}
+
 export async function remindOff(): Promise<string | null> {
   const res = await Cloud.remind({ on: false })
   if (!res.ok) return res.error

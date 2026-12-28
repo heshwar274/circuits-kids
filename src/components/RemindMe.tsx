@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { canRemind, remindOff, remindOn, useRemind } from '../remind'
+import { LATER, canRemind, remindOff, remindOn, useRemind } from '../remind'
 
 // 🔔 one message a day: the card on Home, and the switch in ⚙️ My account
 
-const LATER = 'ck-remind-later' // "Not now": ask again after a week
-const WEEK = 7 * 86_400_000
+const WEEK = 7 * 86_400_000 // "Not now": ask again after a week
 const askedLately = () => {
   try {
     return Date.now() - Number(localStorage.getItem(LATER) ?? 0) < WEEK
