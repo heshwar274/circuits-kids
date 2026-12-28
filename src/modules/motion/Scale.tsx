@@ -12,6 +12,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { Eye, EyeClip } from './clips'
 import { Bolt, MoonStrip, Ruler } from './parts'
+import { MEETS } from './meet'
 
 // 📏 Level 2, one idea: read a ruler from straight above, and count the centimetres. Look from three places; then measure with a
 // ruler that has no zero any more.
@@ -97,7 +98,7 @@ export default function Scale({ onDone }: LevelProps) {
   return (
     <>
       <MoonStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[part] : 'This ruler is broken. It has no zero! How long is the bolt?'} hint={step === 0 ? 'The eye must be right above the end of the bolt.' : 'Count the jumps from mark to mark.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.cm }} step={step} steps={2} todo={step === 0 ? TODO[part] : 'This ruler is broken. It has no zero! How long is the bolt?'} hint={step === 0 ? 'The eye must be right above the end of the bolt.' : 'Count the jumps from mark to mark.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <Look pick={part === 'pick'} onLooked={() => setPart('pick')} onPicked={() => setTimeout(() => setPart('clip'), 1200)} />}
         {step === 0 && part === 'clip' && <EyeClip onEnd={() => finish(0)} />}
         {step === 1 && <Broken onAll={() => finish(1)} />}

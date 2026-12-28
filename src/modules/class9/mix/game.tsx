@@ -5,6 +5,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Burner, Grip, Tripod } from '../../game/RealParts'
 import { Alum, Case, Gem, Glass, Grains, Hall, Lab, Laser, Sep, Stick, Still, Strip } from './art'
+import { MEETS } from './meet'
 import { LATA, MAXO, PENS, percent, RAMU, TARA } from './cast'
 
 // 🕵️ Class 9, Chapter 5: the lights go out in the museum, and the necklace is gone. Every trace is a mixture: separate it, and it talks.
@@ -21,6 +22,7 @@ const head = (p: typeof RAMU) => <Buddy p={p} x={0} y={40} s={0.55} t={0} />
 const sip = (level: number) => <g transform="translate(0 9) scale(0.46)"><Glass x={0} y={0} w={34} h={48} color="#fb7185" level={level} o={1} /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🕵️', title: 'The theft in the museum',
   intro: 'Evening in the museum. The necklace shines, the guard sips his sharbat. Suddenly the lights go out! When they come back, the glass box is empty. What did the thief leave behind?',
   look: { label: 'Collect the clues', steps: [['🥤', 'The drink'], ['💎', 'The gem'], ['✉️', 'The letter'], ['🧴', 'The bottles'], ['🔦', 'The beam']] },

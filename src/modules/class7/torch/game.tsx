@@ -6,6 +6,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Bat, Bulb, Cave, Cell, Led, Ring, Sign, Thing, Torch } from './art'
 import { DAS, KARAN, TARA } from './cast'
+import { MEETS } from './meet'
 import Cells from './Cells'
 
 // 🔦 Class 7, Chapter 3: deep in the bat cave the torch falls down and stays dark. It looks whole! Look inside: cells, lamp, the closed
@@ -20,6 +21,7 @@ const mini = (kind: 'ok' | 'gap' | 'one') => <g strokeWidth="4" fill="none" stro
 const THINGS = ['key', 'stick', 'coin', 'rubber'] as const
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🔦', title: 'Blackout in the bat cave',
   intro: 'Tara and Karan are deep in a cave full of sleeping bats. The torch falls down, and it is dark! The torch looks whole. Find out why it does not shine, and bring all of them out.',
   look: { label: 'The way of the light', steps: [['🔋', 'Cells'], ['💡', 'Lamp'], ['🔄', 'Path'], ['📐', 'Plan'], ['🔑', 'Metal']] },
@@ -100,7 +102,7 @@ const GAME = modernGame({
             { todo: 'Which wire do you take in your hand?', right: 'plastic', wrong: 'Bare metal lets the current pass into your hand.', items: [{ id: 'bare', name: 'Bare metal wire', art: <path d="M-30 8Q0 -22 30 8" stroke="#c98a45" strokeWidth="5" fill="none" /> }, { id: 'plastic', name: 'Metal with plastic around', art: <g><path d="M-34 10Q0 -24 34 10" stroke="#c98a45" strokeWidth="4" fill="none" /><path d="M-24 2Q0 -18 24 2" stroke="#2563eb" strokeWidth="13" fill="none" /></g> }] },
             { todo: 'At home your hands are wet. May you touch the light switch?', right: 'no', wrong: 'Stop! Water with salt from the skin lets current pass. It can flow through your body.', items: [{ id: 'yes', name: 'Yes, quickly', art: <path d="M0 -26Q20 0 13 13Q0 26 -13 13Q-20 0 0 -26Z" fill="#6cc3ef" /> }, { id: 'no', name: 'No, dry them first', art: Y }] },
             { todo: 'May you try these things at a wall socket?', right: 'never', wrong: 'The socket pushes more than a hundred times harder than a cell. It can kill!', items: [{ id: 'small', name: 'Yes, with a key', art: <Thing id="key" /> }, { id: 'never', name: 'Never! Only with cells', art: <g><circle r={24} fill="#fff" stroke="#e11d48" strokeWidth="7" /><path d="M-15 -15L15 15" stroke="#e11d48" strokeWidth="7" /></g> }] },
-          ], cols: 2, draw: (n, k, t) => <Cave t={t} light={n === 0 ? k : 0} lx={330} ly={150} bats={false}><Buddy p={DAS} x={140} y={204} s={1.35} t={t} wave={k > 0} /><Buddy p={KARAN} x={270} y={204} s={1.2} t={t} feel={k ? 'happy' : 'think'} /></Cave> }] },
+          ], cols: 2, draw: (n, k, t) => <Cave t={t} light={n === 0 ? k : 0} lx={330} ly={150} bats={false}><Buddy p={DAS} x={140} y={204} s={1.35} t={t} wave={k > 0} /><Buddy p={KARAN} x={270} y={204} s={1.2} t={t} feel={k ? 'happy' : 'think'} />{n === 0 && <Torch x={310} y={150} on={k} />}</Cave> }] },
       ],
       sum: { concept: 'Conductors and insulators', short: 'Metals let the current pass: conductors. Plastic, rubber and dry wood stop it: insulators.', did: 'You tested four things in the gap and chose what is safe.', learnt: ['Conductors: iron, copper, silver, your body.', 'Insulators: plastic, rubber, glass, dry wood.', 'Never touch switches with wet hands.', 'Never experiment with a wall socket.'], real: 'Electricians wear rubber gloves for this reason.' },
     },

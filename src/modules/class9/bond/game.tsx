@@ -6,6 +6,7 @@ import { Txt } from '../../kit'
 import { Atom } from '../atom/art'
 import { Bottle, El, Fizz, Ion, Kitchen, Lamp, Night, Scale } from './art'
 import { DEV, FULL, GAS, RESHMA, ZOYA } from './cast'
+import { MEETS } from './meet'
 import { handAt } from '../../game/grip'
 import { Reach } from '../../game/RealParts'
 
@@ -21,6 +22,7 @@ const drop = (c: string) => <path d="M0 -24Q20 0 12 14Q0 24 -12 14Q-20 0 0 -24Z"
 const H2 = ({ d, bond }: { d: number; bond: number }) => <g><El x={230 - d} y={112} r={58} c="#f472b6" a="H" /><El x={230 + d} y={112} r={58} c="#60a5fa" a="H" />{[0, 1].map((i) => <circle key={i} cx={mix(230 + (i ? d + 58 : -d - 58), 230, bond)} cy={112 + (i ? 1 : -1) * 13 * bond} r={8} fill="#38bdf8" stroke="#0369a1" strokeWidth="2" />)}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '💊', title: 'Who stole two grams?',
   intro: 'A tablet fizzes in a glass of water. The glass stands on the scale, and the number goes down: 304, 303, 302. Nobody has touched it! Who stole two grams?',
   look: { label: 'Find the thief', steps: [['⚖️', 'The mass'], ['💧', 'The recipe'], ['🤝', 'Sharing'], ['🧂', 'Giving'], ['🔤', 'The formula']] },

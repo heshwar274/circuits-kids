@@ -7,6 +7,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Museum, Plinth, Scanner, Thing } from './art'
 import { BIMAL, TULI, type Id } from './cast'
+import { MEETS } from './meet'
 
 // 🏛️ Class 9, Chapter 12: a storm has torn all labels off the museum pieces. Where does each one belong?
 // Biodiversity, five kingdoms, plant groups, animals without and with a backbone, scientific names.
@@ -23,6 +24,7 @@ const scan = (key: string) => (n: number, k: number, t: number) => { const [id, 
 const PlantBig = ({ id, k, t }: { id: Id; k: number; t: number }) => <g><rect width={460} height={264} fill="#eaf7ea" /><path d="M0 200Q230 188 460 200V264H0Z" fill="#8fbf74" /><Thing id={id} x={130} y={122} s={2.3 + Math.sin(t) * 0.02} />{k > 0 && <g><circle cx={340} cy={100} r={78} fill="#fff" stroke="#475569" strokeWidth="7" />{id === 'moss' && [0, 1, 2, 3].map((i) => <g key={i}><rect x={290 + i * 26} y={66} width={24} height={68} rx={5} fill="#bbf7d0" stroke="#16a34a" strokeWidth="2" /><circle cx={302 + i * 26} cy={mix(126, 104, k)} r={5} fill="#38bdf8" /></g>)}{id === 'fern' && <g><path d="M296 128Q340 60 386 78" stroke="#15803d" strokeWidth="24" fill="none" strokeLinecap="round" />{Array.from({ length: 9 }, (_, i) => <circle key={i} cx={302 + i * 9} cy={116 - i * 6 + (i % 2) * 8} r={5 * k} fill="#92400e" />)}</g>}{id === 'pine' && <g><path d="M340 40Q376 80 366 124Q340 150 314 124Q304 80 340 40Z" fill="#b45309" /><path d="M318 100L340 88L362 100M314 122L340 108L366 122M326 76L340 68L354 76" stroke="#78350f" strokeWidth="4" fill="none" />{[322, 358].map((x) => <ellipse key={x} cx={x} cy={112} rx={6 * k} ry={9 * k} fill="#fef3c7" stroke="#a16207" strokeWidth="2" />)}</g>}{id === 'mango' && <g><path d="M340 40Q396 56 386 112Q366 152 326 142Q288 118 300 76Q312 44 340 40Z" fill="#fbbf24" stroke="#d97706" strokeWidth="4" /><ellipse cx={340} cy={102} rx={20 * k} ry={30 * k} fill="#fef3c7" stroke="#a16207" strokeWidth="3" /></g>}</g>}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🏛️', title: 'The storm in the museum',
   intro: 'Tomorrow the museum of living things opens. In the night a storm breaks the windows. In the morning all the labels lie on the floor! Where does each one belong?',
   look: { label: 'Sort the living things', steps: [['🌳', 'So many'], ['👑', 'Kingdoms'], ['🌿', 'Plants'], ['🦀', 'No backbone'], ['🐯', 'Backbone']] },

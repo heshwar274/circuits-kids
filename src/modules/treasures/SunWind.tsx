@@ -14,6 +14,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { PowerClip } from './clips'
 import { Mill, Panel, TownStrip } from './parts'
+import { MEETS } from './meet'
 
 // ☀️ Level 4, one idea: sun and wind never run out. Put the panels on the roofs that get sun; then find the best place for the windmill.
 
@@ -70,7 +71,7 @@ export default function SunWind({ onDone }: LevelProps) {
   return (
     <>
       <TownStrip at={3} />
-      <Coach step={step} steps={2} todo={step === 0 ? 'Power without coal! Which three roofs are good for solar panels?' : clip ? 'And at night, without the sun? Watch!' : 'Where will the windmill turn best? Tap the place!'} hint={step === 0 ? 'Look for shade.' : 'Look at the white lines: where does the wind blow?'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.power }} step={step} steps={2} todo={step === 0 ? 'Power without coal! Which three roofs are good for solar panels?' : clip ? 'And at night, without the sun? Watch!' : 'Where will the windmill turn best? Tap the place!'} hint={step === 0 ? 'Look for shade.' : 'Look at the white lines: where does the wind blow?'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && <Roofs onAll={() => finish(0)} />}
         {step === 1 && clip && <PowerClip onEnd={() => setClip(false)} />}
         {step === 1 && !clip && <Wind onRight={() => finish(1)} />}

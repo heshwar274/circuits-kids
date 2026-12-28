@@ -6,6 +6,7 @@ import { Grip } from '../../game/RealParts'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Eyepiece, Finger, Germ, Inside, Mitosis, Raisin, Room, Skin, Small } from './art'
+import { MEETS } from './meet'
 import { ANVI, MEHER, OBJ, ROHAN } from './cast'
 import type { Part } from './cast'
 
@@ -17,6 +18,7 @@ const zoom = (id: Part, plant = false) => { const p = { nucleus: [0, 0], mito: [
 const Pot = ({ x, sweet }: { x: number; sweet?: boolean }) => <g transform={`translate(${x} 0)`}><path d="M-80 70H80V200Q80 222 0 222Q-80 222 -80 200Z" fill={sweet ? '#fde68a' : '#bae6fd'} opacity="0.75" /><path d="M-84 50V204Q-84 226 0 226Q84 226 84 204V50" fill="none" stroke="#64748b" strokeWidth="5" />{sweet && Array.from({ length: 26 }, (_, i) => <rect key={i} x={-70 + rnd(i) * 134} y={80 + rnd(i, 2) * 128} width={6} height={6} fill="#fff" stroke="#ca8a04" />)}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🩹', title: 'Who repaired the finger?',
   intro: 'Anvi cuts her finger. It bleeds, she cries, she gets a plaster. One week later: smooth skin, as if nothing had happened! Nobody has sewn or glued it. Who was it?',
   look: { label: 'Into the finger', steps: [['🧱', 'Cell'], ['🚪', 'Border'], ['🏭', 'Inside'], ['🦠', 'Types'], ['➗', 'Dividing']] },

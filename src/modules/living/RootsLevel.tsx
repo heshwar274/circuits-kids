@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { useFrames } from '../../components/MagnetParts'
 import Coach from '../game/Coach'
@@ -52,6 +53,7 @@ function Pull({ onBoth }: { onBoth: () => void }) {
             <g transform={`translate(0 ${-up[i] * 84}) rotate(${Math.sin(t * 2 + i) * 2} ${p.x} ${G})`}>
               <Roots x={p.x} y={G} kind={p.kind} s={p.kind === 'tap' ? 0.88 : 1.5} />
               {p.kind === 'fibrous' ? <Herb x={p.x} y={G} grow={1.25} /> : <Tree x={p.x} y={G} grow={0.5} neem />}
+              {tugs[i] > 0 && <Grip x={p.x + 2} y={G - 12} a={i ? 24 : 156} s={0.8} len={190} />}
             </g>
             {up[i] > 0.95 && <g><rect x={p.x - 84} y={226} width={168} height={34} rx={17} fill="#fff" /><Txt x={p.x} y={249} size={19} fill="#7a4418">{p.name}</Txt></g>}
             {tugs[i] < TUGS && <><path d={`M${p.x + 48} ${G - 26}v-26M${p.x + 39} ${G - 42}l9 -11l9 11`} stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" /><Hot x={p.x} y={G - 22 - up[i] * 84} r={36} label={`Pull plant ${i + 1}`} onTap={() => pull(i)} /></>}

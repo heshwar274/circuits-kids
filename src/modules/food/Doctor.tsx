@@ -17,6 +17,7 @@ import { Lens } from './Body'
 import type { Spot } from './Body'
 import { player, YOU } from './team'
 import { TeamStrip } from './TeamStrip'
+import { MEETS } from './meet'
 
 // 🩺 Level 3, one idea: too little of one small helper (a vitamin or a mineral) makes one part of the body ill. The student
 // is the team doctor: find the place, look through the lens, give the food, see it heal. Then a check of their own week.
@@ -73,7 +74,7 @@ export default function Doctor({ onDone }: LevelProps) {
   return (
     <>
       <TeamStrip at={2} />
-      <Coach step={step} steps={2} todo={step === 0 ? p.tasks[part].todo : 'And you? Tap what you ate this week.'} hint={step === 0 ? (part === 0 ? 'Tap the dashed circle.' : p.wrong) : 'Each food lights up one part of your body.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.helpers }} step={step} steps={2} todo={step === 0 ? p.tasks[part].todo : 'And you? Tap what you ate this week.'} hint={step === 0 ? (part === 0 ? 'Tap the dashed circle.' : p.wrong) : 'Each food lights up one part of your body.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !done && (
           <>
             <Stage w={460} h={262} label={`${player(p.id).name} says: ${p.says}`}>

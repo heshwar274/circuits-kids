@@ -1,3 +1,4 @@
+import { Grip } from './RealParts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useScore } from '../score'
@@ -73,10 +74,11 @@ export default function DropLab({ label, liquid, bottle, samples, wrong, onTeste
           </g>
         )
       })}
-      {/* the dropper */}
+      {/* the dropper, in your hand */}
       <g transform={`translate(${dx} ${at < 0 ? 92 + Math.sin(t * 2) * 3 : 98}) `}>
         <path d="M-5 0V34L0 44L5 34V0Z" fill="#e8f6fd" stroke="#a8c4d8" strokeWidth="1.4" /><path d="M-4 12V33L0 42L4 33V12Z" fill={bottle} /><rect x={-9} y={-28} width={18} height={29} rx={8} fill="#e11d48" /><rect x={-6} y={-24} width={4} height={18} rx={2} fill="#fff" opacity="0.4" />
         {at >= 0 && f < 0.75 && <path d={`M0 ${46 + f * 30}q6 9 0 13q-6 -4 0 -13Z`} fill={bottle} />}
+        <Grip x={0} y={-16} a={-100} s={0.95} len={130} />
       </g>
       <g transform="translate(424 37) scale(0.72)"><path d="M-9 -36H9V-22Q22 -16 22 -4V34H-22V-4Q-22 -16 -9 -22Z" fill={bottle} opacity="0.9" /><rect x={-10} y={-44} width={20} height={10} rx={3} fill="#334155" /></g>
       <rect x={262} y={20} width={138} height={32} rx={16} fill="#fff" /><Txt x={331} y={42} size={17}>{liquid}</Txt>

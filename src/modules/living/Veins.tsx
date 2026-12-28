@@ -14,6 +14,7 @@ import { VeinClip } from './clips'
 import { Buddy } from '../art/Creatures'
 import { IslandStrip } from './Island'
 import { Leaf, Paint, Roots } from '../art/Nature'
+import { MEETS } from './meet'
 
 // 🍃 Level 3, one idea: the lines on a leaf tell you its roots. The wind has buried the plants in sand; you dig under two
 // leaves and compare. Then you read three leaves and choose the right hole.
@@ -148,6 +149,7 @@ export default function Veins({ onDone }: LevelProps) {
     <>
       <IslandStrip at={2} />
       <Coach
+      meet={{ 0: MEETS.leaf }}
         step={step}
         steps={RESULTS.length}
         todo={todo}

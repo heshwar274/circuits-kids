@@ -16,6 +16,7 @@ import Console from './Console'
 import { CREW, YOU } from './crew'
 import { INK, Mars, Rover } from './Rover'
 import { ScienceStrip } from './ScienceSteps'
+import { MEETS } from './meet'
 
 // 👀 Level 1 goes on where the story stopped: the last photo of the rover is on the computer. The student taps the
 // places that look wrong; the photo zooms in and shows what is really there. Then: what do YOU think stopped it?
@@ -129,6 +130,7 @@ export default function Look({ onDone }: LevelProps) {
     <>
     <ScienceStrip at={step === 0 && all && !at ? 'Ask' : 'Look'} />
     <Coach
+      meet={{ 1: MEETS.see }}
       step={step}
       steps={2}
       todo={todo}

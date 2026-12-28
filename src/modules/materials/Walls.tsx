@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { Room } from '../art/Places'
 import Coach from '../game/Coach'
@@ -15,6 +16,7 @@ import { MeltClip } from './clips'
 import { Rain, SchoolStrip } from './School'
 import { Thing } from './things'
 import type { Stuff } from './things'
+import { MEETS } from './meet'
 
 // 🧱 Level 3, one idea: some things dissolve in water and seem to be gone (soluble), others do not (insoluble). Stir four glasses, then
 // choose a block for the wall and let the rain fall on it.
@@ -56,7 +58,7 @@ function Stir({ pick, onAll, onFound }: { pick: boolean; onAll: () => void; onFo
             <g key={j.id}>
               <ellipse cx={x} cy={206} rx={42} ry={7} fill="#10240f" opacity="0.15" /><path d={`M${x - 38} 86L${x - 32} 204H${x + 32}L${x + 38} 86Z`} fill="#e8f6fd" opacity="0.8" /><path d={`M${x - 36.6} 112L${x - 32} 204H${x + 32}L${x + 36.6} 112Z`} fill={j.id === 'chalk' && mixIt > 0.3 ? '#dfeaf0' : '#8fd6f7'} opacity="0.75" />
               {Array.from({ length: 22 }, (_, q) => { const a = t * 7 + q; const swirl = mixIt > 0 && mixIt < 1; const px = swirl ? x + Math.sin(a) * (8 + (q % 5) * 5) : x - 25 + ((q * 19) % 50); const low = 200 - (q % 3) * 5; const py = swirl ? mix(low, 124 + ((q * 13) % 70), 1 - settle) : low; return <circle key={q} cx={px} cy={mixIt >= 1 ? low : py} r={3.6} fill={j.c} stroke="#9fb0bf" strokeWidth="0.6" opacity={j.gone ? 1 - ease(mixIt, 0.3, 0.95) : 1} /> })}
-              {k !== undefined && k < 1 && <path d={`M${x + Math.sin(t * 9) * 18} 190L${x + 14 + Math.sin(t * 9) * 8} 56`} stroke="#7b8798" strokeWidth="6" strokeLinecap="round" />}
+              {k !== undefined && k < 1 && <path d={`M${x + Math.sin(t * 9) * 18} 190L${x + 14 + Math.sin(t * 9) * 8} 56`} stroke="#7b8798" strokeWidth="6" strokeLinecap="round" />}{k !== undefined && k < 1 && <Grip x={x + 14 + Math.sin(t * 9) * 8} y={60} a={-72} s={0.9} len={120} />}
               <Txt x={x} y={236} size={18}>{j.name}</Txt>
               {got.includes(j.id) && <><circle cx={x + 34} cy={80} r={13} fill="#16a34a" /><path d={`M${x + 28} 80l4 5l8 -9`} stroke="#fff" strokeWidth="3.4" fill="none" strokeLinecap="round" /></>}
               {!busy && !got.includes(j.id) && (pick || k === undefined) && <Hot x={x} y={150} r={46} label={`${pick ? 'Gone in' : 'Stir'} ${j.name.toLowerCase()}`} onTap={() => tap(j)} />}
@@ -102,7 +104,7 @@ export default function Walls({ onDone }: LevelProps) {
   return (
     <>
       <SchoolStrip at={2} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[part] : 'Choose a block for the walls. Then the rain falls on it.'} hint={step === 0 ? 'Tap the dashed circles.' : 'Salt and jaggery taste in water because they dissolve.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.melt }} step={step} steps={2} todo={step === 0 ? TODO[part] : 'Choose a block for the walls. Then the rain falls on it.'} hint={step === 0 ? 'Tap the dashed circles.' : 'Salt and jaggery taste in water because they dissolve.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <Stir pick={part === 'pick'} onAll={() => setPart('pick')} onFound={() => setTimeout(() => setPart('clip'), 1300)} />}
         {step === 0 && part === 'clip' && <MeltClip onEnd={() => finish(0)} />}
         {step === 1 && <Wall onRight={() => finish(1)} />}

@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { Bubble } from '../art/Creatures'
 import Coach from '../game/Coach'
@@ -68,7 +69,7 @@ function Measure({ onAll }: { onAll: () => void }) {
           const v = s[i]
           return (
             <g key={x}>
-              {v !== undefined && <Glass x={x - 6} y={186} h={124} lo={0} hi={50} every={5} big={2} at={mix(20, TEMPS[i], ease(v, 0.3, 2))} w={18} />}
+              {v !== undefined && <Glass x={x - 6} y={186} h={124} lo={0} hi={50} every={5} big={2} at={mix(20, TEMPS[i], ease(v, 0.3, 2))} w={18} />}{v !== undefined && <Grip x={x - 6} y={56} a={-84} s={0.7} len={110} />}
               <Bowl x={x} y={180} w={108} c={['#ffb38a', '#a9dcf2', '#5fb7ec'][i]} steam={i === 0 && v === undefined} ice={i === 2} t={t} />
               <rect x={x - 46} y={244} width={92} height={34} rx={17} fill={v !== undefined && v > 2 ? '#0f766e' : '#fff'} /><Txt x={x} y={267} size={19} fill={v !== undefined && v > 2 ? '#fff' : '#64748b'}>{v !== undefined && v > 2 ? `${TEMPS[i]} °C` : '?'}</Txt>
               {v === undefined && <Hot x={x} y={170} r={48} label={`Measure bowl ${i + 1}`} onTap={() => { click(); setS({ ...s, [i]: 0 }) }} />}

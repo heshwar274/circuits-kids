@@ -16,6 +16,7 @@ import type { LevelProps } from '../types'
 import { Gut as GutView, GUT } from './Body'
 import { GutClip } from './clips'
 import { TeamStrip } from './TeamStrip'
+import { MEETS } from './meet'
 
 // 💧 Level 4, one idea: fibre and water move food through the body. Meera's stomach hurts; the student looks inside and gives
 // her food and water until it moves. Then: which of two foods has more fibre?
@@ -69,7 +70,7 @@ export default function Gut({ onDone }: LevelProps) {
   return (
     <>
       <TeamStrip at={3} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[now] : 'Which one has more fibre? Tap it!'} hint={step === 0 ? 'She needs fruit or sabzi two times, and water two times.' : 'Whole foods keep their fibre.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.fibre }} step={step} steps={2} todo={step === 0 ? TODO[now] : 'Which one has more fibre? Tap it!'} hint={step === 0 ? 'She needs fruit or sabzi two times, and water two times.' : 'Whole foods keep their fibre.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && (
           <>
             <Stage w={460} h={250} label="Inside Meera: the way of the food from the mouth to the end">

@@ -6,6 +6,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Arrow, Bars, Elephant, Pulley, Rock, Site, Slide } from './art'
+import { MEETS } from './meet'
 import { HIGH, KANNAN, MASTER, need, STONE, VALLI } from './cast'
 
 // 🛕 Class 9, Chapter 7: Thanjavur, a thousand years ago. The king wants the highest temple, and the great stone lies on the ground.
@@ -18,6 +19,7 @@ const bend = (y: number, s: number) => { let best = 0; for (let l = 0; l <= 60; 
 const Lever = ({ arm, k }: { arm: number; k: number }) => { const F = Math.round(600 / arm), ok = F <= 200, a = ok ? mix(-8, 8, k) : -8, r = (a * Math.PI) / 180, L = arm * 58, ex = 170 + L * Math.cos(r) + 5 * Math.sin(r), ey = 176 + L * Math.sin(r) - 6, bow = bend(ey, 0.95); return <Site tower={0}><path d="M150 214L170 176L190 214Z" fill="#7c2d12" /><g transform={`rotate(${a} 170 176)`}><path d={`M110 176H${180 + arm * 58}`} stroke="#92602f" strokeWidth="11" strokeLinecap="round" /><Rock x={112} y={171} w={56} h={40} name="600" />{Array.from({ length: arm }, (_, i) => <path key={i} d={`M${170 + (i + 1) * 58} 168v16`} stroke="#fff" strokeWidth="4" />)}</g><Reach p={KANNAN} x={standAt(ex, 0.95, bow, true)} y={216} s={0.95} t={0} flip lean={bow} feel={ok ? 'happy' : 'tired'} /><Arrow x={ex - 4} y={ey - 56} a={90} l={38} /><Pill x={86} y={28} w={130}>{`your arm: ${arm} m`}</Pill><Pill x={350} y={28} w={150} fill={ok ? '#bbf7d0' : '#fecaca'}>{`push: ${F} N`}</Pill></Site> }
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🛕', title: 'The stone on the temple',
   intro: 'Thanjavur, a thousand years ago. The king wants the highest temple of the south. The great stone for the top lies on the ground. No motor, no crane! How does it get up?',
   look: { label: 'Bring the stone up', steps: [['💪', 'Work'], ['⚡', 'Energy'], ['🎢', 'Stays the same'], ['⏱️', 'Power'], ['⚙️', 'Machines']] },

@@ -8,6 +8,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Cloud, Coast, Field, Globe, Lake, Rain, Roots } from './art'
 import { KAVI, MURUGAN, RANI, SEA, wind } from './cast'
+import { MEETS } from './meet'
 
 // 🌍 Class 9, Chapter 13: the monsoon is late. What moves the rain? In school a model of the Earth gives the answer.
 // Earth system, heating, winds and currents, water and carbon cycle, nitrogen cycle.
@@ -21,6 +22,7 @@ const arrow = (r: number, c = '#0f766e') => <path transform={`rotate(${r})`} d="
 const roof = (c: string) => <g><path d="M-24 0L0 -20L24 0Z" fill={c} stroke="#475569" strokeWidth="2" /><rect x={-17} y={0} width={34} height={20} fill="#fde8c8" stroke="#475569" strokeWidth="2" /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🌧️', title: 'Where is the monsoon?',
   intro: 'Kavi’s father looks at the sky. The rain always came in June. This year: not one cloud! What moves the rain? In school there is a model of the Earth …',
   look: { label: 'Understand the Earth', steps: [['🌍', 'Four rooms'], ['☀️', 'Heat'], ['🌬️', 'Wind'], ['💧', 'Cycles'], ['🌱', 'Beans']] },

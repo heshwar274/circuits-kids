@@ -15,6 +15,7 @@ import type { LevelProps } from '../types'
 import { KABIR } from './cast'
 import { SpinClip } from './clips'
 import { Sky, SkyStrip, Star, SunBall, Town } from './parts'
+import { MEETS } from './meet'
 
 // 🔄 Level 3, one idea: the sky seems to turn, because the Earth turns. A photo over the whole night shows circles around one star; which
 // star stands still? Then east and west.
@@ -65,7 +66,7 @@ export default function Turn({ onDone }: LevelProps) {
   return (
     <>
       <SkyStrip at={2} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'So do the stars run around us? Watch!' : 'Do stars move? Take a photo of the whole night, then tap the star that stood still!') : ROUNDS[r.n].todo} hint={step === 0 ? 'Every star that moves draws a line.' : ROUNDS[r.n].wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.sides }} step={step} steps={2} todo={step === 0 ? (clip ? 'So do the stars run around us? Watch!' : 'Do stars move? Take a photo of the whole night, then tap the star that stood still!') : ROUNDS[r.n].todo} hint={step === 0 ? 'Every star that moves draws a line.' : ROUNDS[r.n].wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Photo onFound={() => setClip(true)} />}
         {step === 0 && clip && <SpinClip onEnd={() => finish(0)} />}
         {step === 1 && (

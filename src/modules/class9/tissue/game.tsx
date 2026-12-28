@@ -5,6 +5,7 @@ import { Grip } from '../../game/RealParts'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Arm, Bloom, Bone, Cells, Coconut, Knee, Lens, Neuron, Potato, Trunk, Yard } from './art'
+import { MEETS } from './meet'
 import { HEMA, LALI, MOHAN } from './cast'
 
 // 🌳 Class 9, Chapter 3: a boy carves a heart into a young tree. Ten years later he is tall, and the heart is still at the same height.
@@ -14,6 +15,7 @@ const Bend = ({ kind, k, t }: { kind: 'par' | 'col' | 'scl'; k: number; t: numbe
 const cell = (k: 'par' | 'col' | 'scl') => <g transform="scale(0.75)"><Cells x={-34} y={-34} w={68} h={68} kind={k} /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🌳', title: 'The heart in the tree',
   intro: 'Mohan carved a small heart into a young tree. Ten years later he is tall, and so is the tree. But the heart is still at the same height! How is that possible?',
   look: { label: 'What is it made of?', steps: [['🌱', 'Growing tip'], ['🥥', 'Soft or hard'], ['💧', 'Pipes'], ['🩸', 'Cover, connect'], ['💪', 'Move']] },

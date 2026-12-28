@@ -8,6 +8,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Ball, Bus, Force, Rink, Rope, Sled, Stone } from './art'
+import { MEETS } from './meet'
 import { KABIR, MIRA, SONAM } from './cast'
 
 // ⛸️ Class 9, Chapter 6: the bus brakes, and Kabir flies forward. Nobody pushed him! On the ice the riddle solves itself.
@@ -24,6 +25,7 @@ const Pulled = ({ x, t, on }: { x: number; t: number; on: boolean }) => { const 
 const Table = ({ x }: { x: number }) => <g transform={`translate(${x} 210)`}><rect x={-60} y={-64} width={120} height={12} rx={3} fill="#92602f" /><path d="M-48 -52V0M48 -52V0" stroke="#92602f" strokeWidth="10" /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '⛸️', title: 'Who pushed Kabir?',
   intro: 'The bus to the ice rink. Suddenly it brakes, and Kabir flies forward! “Who pushed me?” Nobody. So what was it? On the ice you will find out.',
   look: { label: 'Find the force', steps: [['💪', 'Net force'], ['🥌', 'Keeps going'], ['🛷', 'F = m × a'], ['🚀', 'Pairs'], ['🚂', 'Together']] },

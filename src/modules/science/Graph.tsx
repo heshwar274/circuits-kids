@@ -17,6 +17,7 @@ import Console from './Console'
 import { CREW, YOU } from './crew'
 import { INK, Rover } from './Rover'
 import { ScienceStrip } from './ScienceSteps'
+import { MEETS } from './meet'
 
 // 📊 Level 4: the evidence. The rover is awake, but its battery has power for one drive only. When should it drive?
 // The student pulls the Sun across the sky of Mars; the panel under it gives power, and the graph draws itself below.
@@ -142,7 +143,7 @@ export default function Graph({ onDone }: LevelProps) {
   return (
     <>
     <ScienceStrip at="Answer" />
-    <Coach step={step} steps={2} todo={todo} hint={step === 0 ? 'Stop the Sun where the green line is highest, then press Drive.' : 'At 12:00 the green line is at 100. Where is the brown line?'} result={done ? results[step] : null} last="⭐ Finish the level" onNext={next} patience={35}>
+    <Coach meet={{ 0: MEETS.graph }} step={step} steps={2} todo={todo} hint={step === 0 ? 'Stop the Sun where the green line is highest, then press Drive.' : 'At 12:00 the green line is at 100. Where is the brown line?'} result={done ? results[step] : null} last="⭐ Finish the level" onNext={next} patience={35}>
       {step === 0 && <Drives go={go !== null && drove === null} />}
       {step === 0 && !done && (
         <>

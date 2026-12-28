@@ -13,6 +13,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { SoakClip } from './clips'
 import { Rain, Town, TownStrip } from './parts'
+import { MEETS } from './meet'
 
 // 💧 Level 2, one idea: rain that goes into the ground fills the well. Two courtyards, soil and concrete: which one fills the water
 // below? Then save the village's well with four small jobs.
@@ -75,7 +76,7 @@ export default function Well({ onDone }: LevelProps) {
   return (
     <>
       <TownStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'Follow the rain!' : 'It rains on both courtyards. Which one fills the water under the ground? Tap it!') : 'The well is nearly empty. Do the 4 jobs and save it!'} hint={step === 0 ? 'Where can the rain go down?' : 'Tap the dashed circles.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.ground }} step={step} steps={2} todo={step === 0 ? (clip ? 'Follow the rain!' : 'It rains on both courtyards. Which one fills the water under the ground? Tap it!') : 'The well is nearly empty. Do the 4 jobs and save it!'} hint={step === 0 ? 'Where can the rain go down?' : 'Tap the dashed circles.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Two onRight={() => setClip(true)} />}
         {step === 0 && clip && <SoakClip onEnd={() => finish(0)} />}
         {step === 1 && <Save onFull={() => finish(1)} />}

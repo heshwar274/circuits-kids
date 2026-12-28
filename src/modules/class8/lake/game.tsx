@@ -1,10 +1,12 @@
 import { Bubble, Buddy, Tag } from '../../art/Creatures'
 import { ease, mix, rnd } from '../../game/ease'
 import { modernGame } from '../../game/modern'
+import { Grip } from '../../game/RealParts'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Beaker, Egg, Fish, Grains, Lying, Salt, Scale } from './art'
 import { EGG, FULL, KAMLA, PINKY, RAVI } from './cast'
+import { MEETS } from './meet'
 
 // 🧂 Class 8, Chapter 9: Ravi cannot swim. He slips into a salt pool, and does not sink! Why?
 // Solute and solvent, full solutions, gases in water, density, and what floats on what.
@@ -15,6 +17,7 @@ const cube = (c: string) => <rect x={-18} y={-18} width={36} height={36} rx={4} 
 const Bubbles = ({ n, x, y, w, h, t }: { n: number; x: number; y: number; w: number; h: number; t: number }) => <g>{Array.from({ length: n }, (_, i) => <circle key={i} cx={x + rnd(i) * w} cy={y + h - ((t * 60 + rnd(i, 2) * h) % h)} r={3 + rnd(i, 3) * 3} fill="#fff" stroke="#60a5fa" strokeWidth="1.4" />)}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🧂', title: 'The boy who did not sink',
   intro: 'Ravi cannot swim. In the pond at home he goes down like a stone. At the salt lake he slips, falls into a pool, and floats! Why?',
   look: { label: 'What is in the water?', steps: [['🥄', 'Solution'], ['🧂', 'Full'], ['🐟', 'Gases'], ['⚖️', 'Density'], ['🥚', 'Float']] },
@@ -33,7 +36,7 @@ const GAME = modernGame({
       emoji: '🥄', title: 'What is in the pool?', idea: 'solutions', story: 'The pool looks like clean water. Kamla smiles: “Taste one drop!” Ravi makes a face: how salty!',
       steps: [
         { rule: 'Solute in a solvent', saw: 'Salt vanished in the water and was the same everywhere. Sand and chalk did not.', means: 'Salt is the solute, water the solvent. Together they are a solution: a uniform mixture.', parts: [
-          { kind: 'try', todo: 'Copy the water of the pool! What must you stir in, so that the water stays clear?', hint: 'The pool is quite clear, although a lot is in it.', secs: 2.8, items: [{ id: 'sand', name: 'Sand', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#d6a75c" />, wrong: 'The sand sinks to the bottom again. That is no solution.' }, { id: 'salt', name: 'Salt', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#fff" stroke="#94a3b8" strokeWidth="2.4" /> }, { id: 'chalk', name: 'Chalk powder', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2.4" />, wrong: 'The water is cloudy, and the chalk sinks slowly. No solution!' }], draw: (id, s, t) => { const st = Math.sin(Math.min(1, s / 2) * 3.14); const k = id === 'salt' ? 1 - ease(s, 1, 2.2) : 1; return <Salt t={t}><rect y={214} width={460} height={50} fill="#c98a52" /><Beaker x={230} y={216} w={150} h={150} c={id === 'chalk' && s > 0.4 ? '#dbe7ec' : '#a5dcf5'}>{id && <Grains n={34} w={146} h={90} spread={id === 'chalk' ? Math.min(1, s) * 0.8 : st} k={k} c={id === 'sand' ? '#d6a75c' : '#fff'} />}</Beaker>{s > 0 && s < 2 && <path d={`M${230 + Math.sin(s * 9) * 34} 200L${254 + Math.sin(s * 9) * 10} 30`} stroke="#94a3b8" strokeWidth="7" strokeLinecap="round" />}</Salt> } }] },
+          { kind: 'try', todo: 'Copy the water of the pool! What must you stir in, so that the water stays clear?', hint: 'The pool is quite clear, although a lot is in it.', secs: 2.8, items: [{ id: 'sand', name: 'Sand', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#d6a75c" />, wrong: 'The sand sinks to the bottom again. That is no solution.' }, { id: 'salt', name: 'Salt', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#fff" stroke="#94a3b8" strokeWidth="2.4" /> }, { id: 'chalk', name: 'Chalk powder', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2.4" />, wrong: 'The water is cloudy, and the chalk sinks slowly. No solution!' }], draw: (id, s, t) => { const st = Math.sin(Math.min(1, s / 2) * 3.14); const k = id === 'salt' ? 1 - ease(s, 1, 2.2) : 1; return <Salt t={t}><rect y={214} width={460} height={50} fill="#c98a52" /><Beaker x={230} y={216} w={150} h={150} c={id === 'chalk' && s > 0.4 ? '#dbe7ec' : '#a5dcf5'}>{id && <Grains n={34} w={146} h={90} spread={id === 'chalk' ? Math.min(1, s) * 0.8 : st} k={k} c={id === 'sand' ? '#d6a75c' : '#fff'} />}</Beaker>{s > 0 && s < 2 && <path d={`M${230 + Math.sin(s * 9) * 34} 200L${254 + Math.sin(s * 9) * 10} 30`} stroke="#94a3b8" strokeWidth="7" strokeLinecap="round" />}{s > 0 && s < 2 && <Grip x={254 + Math.sin(s * 9) * 10} y={38} a={8} len={240} sleeve={PINKY.jersey} skin={PINKY.skin} />}</Salt> } }] },
         { rule: 'The larger part is the solvent', saw: 'In salt water it was the water, in air the nitrogen.', means: 'The solute is what gets dissolved, the solvent is what dissolves it, usually the larger part.', parts: [
           { kind: 'quiz', items: [{ id: 'salt', name: 'Salt', art: <path d="M-26 18Q-10 -14 0 -14Q10 -14 26 18Z" fill="#fff" stroke="#94a3b8" strokeWidth="2.4" /> }, { id: 'water', name: 'Water', art: <path d="M0 -24Q20 0 12 14Q0 24 -12 14Q-20 0 0 -24Z" fill="#38bdf8" /> }, { id: 'n', name: 'Nitrogen', art: <g fill="#60a5fa" stroke="#1e3a8a" strokeWidth="2"><circle cx={-9} r={13} /><circle cx={9} r={13} /></g> }], rounds: [
             { todo: 'The pool: which part is the solute, the thing that is dissolved?', right: 'salt', wrong: 'What did you stir in?' },

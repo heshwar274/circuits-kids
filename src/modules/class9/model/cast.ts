@@ -7,5 +7,6 @@ export const PILOT: Person = { id: 'pilot', name: 'Pilot', no: 3, jersey: '#1e29
 
 export const LB = 2.2 // pounds in one kilogram
 export const NEED = 22300 // kilograms of fuel for the flight
+export const FULL = 400000 // newtons: the push of both engines at the start
 export const GLIDE = 12 // kilometres forward for each kilometre of height
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US')

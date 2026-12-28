@@ -4,6 +4,12 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 👋 Show it first, then ask + true pictures in all classes (LIVE 28 December 2026)
+
+- [x] Before a new idea is asked for the first time, a small moving picture shows it (all 63 chapters, Classes 6 to 10)
+- [x] Logic mistakes fixed in Classes 6, 7, 8 and 10 as well: things that moved by themselves, wrong sizes, directions and numbers
+- [ ] Record the voice for the new sentences (until then the phone's own voice reads them)
+
 ## 🎨 Free Build saved (20 December 2026)
 
 - The Free Build board comes back by itself. 💾 Save keeps it with a name in 📂 My builds (open, rename, copy, delete).

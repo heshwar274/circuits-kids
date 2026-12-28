@@ -13,6 +13,7 @@ import { Stage } from '../kit'
 import { Mars, Rover } from './Rover'
 import { ChainTap, TorchParts } from './TapParts'
 import { ScienceStrip } from './ScienceSteps'
+import { MEETS } from './meet'
 
 // 💭 Level 2: a good guess can be tested. Each engineer gives a guess: stamp it testable or not.
 // Then: a torch at home, cut open: tap the part you suspect. The clip shows where each suspect would break the power
@@ -85,6 +86,7 @@ export default function Guess({ onDone }: LevelProps) {
     <>
     <ScienceStrip at="Guess" />
     <Coach
+      meet={{ 0: MEETS.test }}
       step={step}
       steps={2}
       todo={todo}

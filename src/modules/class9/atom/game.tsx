@@ -6,6 +6,7 @@ import { Txt } from '../../kit'
 import { Atom, Break, Chalk, Class, Dark, Foil, Melon, Nucleus, Table } from './art'
 import { Reach } from '../../game/RealParts'
 import { ARJUN, ISHA, NANU, shells } from './cast'
+import { MEETS } from './meet'
 
 // ⚛️ Class 9, Chapter 8: Isha breaks a piece of chalk, again and again. Can you go on for ever?
 // Electrons, the nucleus, shells, atomic number and mass number, isotopes and valency. Each level shows how we know it.
@@ -15,6 +16,7 @@ const atom = (sh: number[], p: number, n: number) => <Atom x={0} y={0} sh={sh} p
 const dot = (c: string, a: string) => <g><circle r={18} fill={c} stroke="#1e293b" strokeWidth="2" /><Txt x={0} y={9} size={26} fill="#fff">{a}</Txt></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '⚛️', title: 'Break it once more!',
   intro: 'Isha breaks a piece of chalk in two. And again. And again. Now it is only dust. Can you go on for ever? Or is there a smallest piece?',
   look: { label: 'Into the smallest world', steps: [['🍉', 'Electrons'], ['🎯', 'Nucleus'], ['🏟️', 'Shells'], ['🆔', 'Its number'], ['👯', 'Twins']] },

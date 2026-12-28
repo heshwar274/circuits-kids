@@ -1,3 +1,4 @@
+import { Tripod } from '../game/RealParts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Buddy } from '../art/Creatures'
@@ -14,6 +15,7 @@ import type { LevelProps } from '../types'
 import { BABLU } from './cast'
 import { SinkClip } from './clips'
 import { Jar, RotiStrip, Yard } from './parts'
+import { MEETS } from './meet'
 
 // 💧 Level 3, one idea: clean water in the right order: wait, pour, filter; and then boil, because clear does not mean safe.
 
@@ -47,6 +49,7 @@ function Boil({ onSafe }: { onSafe: () => void }) {
       <Stage w={460} h={262} label={`Water in a pot, ${deg} degrees. ${look ? (dead ? 'The germs are dead' : 'Germs swim in it') : ''}`}>
         <Yard floor={216}>
           {heat > 0 && [-26, 0, 26].map((a, i) => <path key={a} d={`M${120 + a - 10} 236Q${120 + a - 9} ${216 - Math.sin(t * 9 + i) * 4} ${120 + a} ${204 - Math.sin(t * 7 + i) * 5}Q${120 + a + 9} 216 ${120 + a + 10} 236Z`} fill={i === 1 ? '#ffd23f' : '#ff8a2a'} />)}
+          <Tripod x={120} y={240} w={92} h={34} />
           <path d="M70 114V188Q70 204 86 204H154Q170 204 170 188V114Z" fill="url(#i2-steel)" /><ellipse cx={120} cy={114} rx={50} ry={11} fill="#8fd6f7" stroke="#aab6c4" strokeWidth="4" />{heat > 2.6 && [0, 1, 2, 3].map((i) => <g key={i}><circle cx={90 + i * 20} cy={114 - Math.abs(Math.sin(t * 8 + i)) * 7} r={5} fill="#fff" /><path d={`M${94 + i * 17} ${92 - ((t * 24 + i * 9) % 26)}q6 -8 0 -15`} stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.7" /></g>)}
           <Pill x={120} y={164} w={92} fill={deg > 95 ? '#e11d48' : '#fff'} ink={deg > 95 ? '#fff' : undefined}>{`${deg} °C`}</Pill>
           {look && <g><path d="M170 120L236 92" stroke="#334155" strokeWidth="3" strokeDasharray="6 5" /><circle cx={324} cy={116} r={92} fill="#d9f2fd" stroke="#334155" strokeWidth="8" />{Array.from({ length: 7 }, (_, i) => { const a = i * 0.9; const mv = dead ? 0 : 1; return <Germ key={i} x={324 + Math.cos(a + t * 0.3 * mv) * (22 + i * 7)} y={116 + Math.sin(a * 1.7 + t * 0.4 * mv) * (18 + i * 6) + (dead ? 10 : 0)} t={dead ? 0 : t} dead={dead} s={0.95} /> })}</g>}
@@ -65,7 +68,7 @@ export default function Water({ onDone }: LevelProps) {
   return (
     <>
       <RotiStrip at={2} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'You found the right order! Watch it again.' : ROUNDS[r.n].todo) : 'The water is clear. Can we drink it now? Look into it, then boil it!'} hint={step === 0 ? ROUNDS[r.n].wrong : 'Tap the green button.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.ways }} step={step} steps={2} todo={step === 0 ? (clip ? 'You found the right order! Watch it again.' : ROUNDS[r.n].todo) : 'The water is clear. Can we drink it now? Look into it, then boil it!'} hint={step === 0 ? ROUNDS[r.n].wrong : 'Tap the green button.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && (
           <>
             <Stage w={460} h={250} label={['Brown muddy water', 'The mud lies on the bottom', 'The water without the mud', 'Clear water'][d]}><Yard floor={210}><Buddy p={BABLU} x={76} y={242} s={1.4} t={t} feel={d === 3 ? 'happy' : 'think'} wave={d === 3} /><Jar x={250} y={232} w={130} h={166} clear={[0, 0.72, 0.82, 1][d]} mud={d === 1 ? 26 : 0} floating={[1, 0.8, 0.8, 0][d]} full={d < 2 ? 0.85 : 0.68} t={t} />{d === 1 && <Txt x={250} y={224} size={16} fill="#fff">mud</Txt>}{d === 3 && <Pill x={390} y={90} w={90} fill="#16a34a" ink="#fff">Clear!</Pill>}</Yard></Stage>

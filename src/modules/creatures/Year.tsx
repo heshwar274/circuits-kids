@@ -9,7 +9,7 @@ import { useClock } from '../game/useClock'
 import { Stage } from '../kit'
 import { useVoice } from '../voice'
 import { DADI, JAI, MAYA, STEPS } from './cast'
-import { Garden, GardenStrip, Mosquito, Pot, Seed, Sprout, Tin } from './parts'
+import { Can, Garden, GardenStrip, Mosquito, Pot, Seed, Sprout, Tin } from './parts'
 
 // 🌻 The ending: one seed of the tin, one whole year. The student gives what it needs at each moment; in the end the sunflower dries, but
 // new seeds go into the tin: so life goes on.
@@ -70,7 +70,7 @@ export default function Year({ onOver }: { best?: number; onOver: () => void }) 
         <Garden>
           {part === 'grow' ? <g><Buddy p={MAYA} x={74} y={238} s={1.3} t={t} feel={at === 3 && s < 0 ? 'sad' : 'happy'} /><Buddy p={JAI} x={394} y={238} s={1.3} t={t} feel="think" />
             <ellipse cx={230} cy={242} rx={62} ry={11} fill="#8a4420" />{at === 2 && <ellipse cx={230} cy={241} rx={54} ry={8} fill="#6cc3ef" opacity={1 - k} />}<Pot x={230} y={238} s={1.25} wet={at > 0 || s >= 0} /><g style={{ filter: at === 3 ? 'sepia(0.8)' : undefined }}><Sprout x={230} y={164} k={size} pale={pale} s={1.35} flower={flower} /></g>
-            {at === 0 && s < 0 && <Seed x={230} y={160} s={1.6} />}{at === 0 && s >= 0 && s < 1.4 && [0, 1, 2, 3].map((i) => <circle key={i} cx={206 + i * 16} cy={90 + ((t * 130 + i * 20) % 70)} r={5} fill="#38a3e8" />)}{at === 1 && s >= 0 && <g opacity={k}><circle cx={330} cy={44} r={24} fill="#ffd23f" /><path d="M316 60L200 200H280L340 66Z" fill="#ffe27a" opacity="0.4" /></g>}
+            {at === 0 && s < 0 && <Seed x={230} y={160} s={1.6} />}{at === 0 && s >= 0 && s < 1.4 && [0, 1, 2, 3].map((i) => <circle key={i} cx={206 + i * 16} cy={90 + ((t * 130 + i * 20) % 70)} r={5} fill="#38a3e8" />)}{at === 0 && s >= 0 && s < 1.5 && <Can x={284} y={82} />}{at === 1 && s >= 0 && <g opacity={k}><circle cx={330} cy={44} r={24} fill="#ffd23f" /><path d="M316 60L200 200H280L340 66Z" fill="#ffe27a" opacity="0.4" /></g>}
             {at === 2 && k < 0.8 && [0, 1, 2, 3].map((i) => <Mosquito key={i} x={150 + i * 50} y={110 + (i % 2) * 40 - k * 120} t={t + i} s={0.9} />)}{at === 3 && s >= 0 && Array.from({ length: 10 }, (_, i) => <Seed key={i} x={mix(230, 150 + i * 18, k)} y={mix(56, 214 + (i % 3) * 8, k * k)} a={i * 40 + k * 200} s={1.1} />)}
             <Pill x={66} y={28} w={106} fill="#ffd23f">{['April', 'May', 'July', 'October'][at]}</Pill></g>
             : <g><Tin x={230} y={222} s={1.6}>{[-22, -10, 2, 14, 24, -16, 8].map((a, i) => <Seed key={a} x={a} y={mix(-150, -51 + (i % 3) * 4, ease(s, 0.2 + i * 0.2, 1 + i * 0.2))} a={i * 40} s={0.85} />)}</Tin><Buddy p={DADI} x={80} y={238} s={1.35} t={t} wave /><Buddy p={MAYA} x={352} y={238} s={1.15} t={t} wave /><Buddy p={JAI} x={420} y={238} s={1.15} t={t} wave /></g>}

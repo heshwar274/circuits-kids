@@ -7,6 +7,7 @@ import { Txt } from '../../kit'
 import { Grip } from '../../game/RealParts'
 import { Airport, Back, Cockpit, High, Paper, Plane, Tank, Truck } from './art'
 import { Fuelling } from './fuel'
+import { GLIMPSES } from './units'
 import { fmt, GLIDE, JOJO, LB, NEED, NOOR, PILOT } from './cast'
 
 // ✈️ Class 9, Chapter 1: a true story from 1983. A plane is 12 km high, and both engines stop. The fuel was counted in the wrong unit.
@@ -56,15 +57,9 @@ const GAME = modernGame({
       steps: [
         { rule: 'Number AND unit', saw: '22,300 pounds are only about 10,100 kilograms: not even half of what was needed.', means: 'With SI units everybody means the same amount.', parts: [
           { kind: 'drag', todo: 'The plane needs 22,300 kg. The pump counts pounds (lb), and 1 kg = 2.2 lb. How much do you pump?', hint: '22,300 × 2.2 = about 49,000.', label: 'Pump', from: [70, 252], to: [390, 252], min: 22000, max: 58000, step: 3000, start: 22000, go: '⛽ Fill and fly', secs: 5.6, h: 268, show: (v) => `${fmt(v)} lb`, judge: (v) => (v === 49000 ? '' : v < 49000 ? `${fmt(v)} lb are only ${fmt(v / LB)} kg. The engines stop on the way!` : `${fmt(v / LB)} kg: too heavy for the take-off!`), draw: (v, sec, t) => { if (sec < 2.4) return <Fuelling t={t} at={1} flow={sec > 0 && sec < 2} n={v * lin(sec, 0, 2)} unit="lb" />; const s = sec - 1.4, kg = v / LB, f = 1, fly = ease(s, 1, 3.2), ok = v === 49000, low = kg < NEED - 100; return <High t={t} ground={214}><rect y={214} width={460} height={50} fill="#64748b" /><Plane x={mix(110, 350, fly)} y={ok ? mix(192, 90, ease(s, 1.4, 3)) : low ? mix(192, 110, ease(s, 1.2, 2)) + ease(s, 2.2, 3.3) * 60 : 192} s={0.9} t={t} a={ok ? -10 * Math.min(1, fly * 3) * (fly < 1 ? 1 : 0) : low && s > 2.2 ? 10 : 0} fire={s > 1 && (!low || s < 2.2) ? 1 : 0} gear={fly < 0.4} /><Tank x={20} y={18} k={(f * kg) / NEED} w={150} /><Pill x={250} y={32} w={130}>{`${fmt(f * kg)} kg`}</Pill></High> } }] },
-        { rule: 'Short symbols for everybody', saw: 'm, v, F, I and c mean the same in India, Canada and Japan.', means: 'An equation is a compact statement about how things are related: kg = lb ÷ 2.2.', parts: [
-          { kind: 'quiz', cols: 4, items: [{ id: 'm', name: 'm', art: big('m') }, { id: 'v', name: 'v', art: big('v') }, { id: 'F', name: 'F', art: big('F') }, { id: 'c', name: 'c', art: big('c') }], rounds: [
-            { todo: 'Which symbol stands for the MASS, measured in kg?', right: 'm', wrong: 'It is the first letter of mass.' },
-            { todo: 'Which symbol stands for the VELOCITY of the plane?', right: 'v', wrong: 'Think of the word velocity.' },
-            { todo: 'The engine pushes. Which symbol stands for the FORCE?', right: 'F', wrong: 'Think of the word force.' },
-            { todo: 'And which one for the speed of LIGHT? From Latin celeritas, “speed”.', right: 'c', wrong: 'Look at the Latin word: celeritas!' },
-          ], draw: (n, k, t) => <High t={t} ground={200}>{n < 3 ? <Plane x={n === 0 ? 230 : 180 + k * 60} y={106} s={1.4} t={t} /> : <g><rect width={460} height={264} fill="#0b1230" /><circle cx={60} cy={100} r={34} fill="#fde047" /><path d={`M100 100H${mix(110, 440, k)}`} stroke="#fde68a" strokeWidth="9" strokeLinecap="round" /></g>}{n === 2 && <path d={`M${222 + k * 60} 136h${30 + k * 50}m-12 -9l12 9l-12 9`} stroke="#ef4444" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />}{n === 1 && <path d={`M${330 + k * 60} 104h36m-12 -9l12 9l-12 9`} stroke="#16a34a" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />}{n === 0 && <g><path d="M170 176H290L276 196H184Z" fill="#475569" /><Pill x={230} y={186} w={110}>130,000 kg</Pill></g>}</High> }] },
+        ...GLIMPSES,
       ],
-      sum: { concept: 'Symbols and units', short: 'Every quantity has a symbol and a unit. Only then is a number clear.', did: 'You filled the plane correctly.', learnt: ['SI units: everybody means the same.', 'm mass, v velocity, F force, I current, c speed of light.', 'An equation says how things are related.'], real: 'In 1999 a space probe was lost because two teams used different units.' },
+      sum: { concept: 'Symbols and units', short: 'Every quantity has a symbol and a unit. Only then is a number clear.', did: 'You filled the plane correctly.', learnt: ['SI units: everybody means the same.', 'Mass m in kg. Force F, a push or a pull, in N.', 'Velocity v in m/s. Current I in A. Speed of light c.', 'An equation says how things are related.'], real: 'In 1999 a space probe was lost because two teams used different units.' },
     },
     {
       emoji: '📈', title: 'Pattern and reason', idea: 'laws and theories', story: 'Noor and Jojo fold paper planes and let them glide from a platform. They write down each distance.',

@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Bench, Candle, Dark, Dish, Lamproom, LensShape, Pond, Sea, Table } from './art'
+import { MEETS } from './meet'
 import { F, JOSEF, ROSY } from './cast'
 
 // 🗼 Class 10, Chapter 9: the storm has broken mirror and lens of the lighthouse, and a ship is calling. Send the light out again!
@@ -15,6 +16,7 @@ const face = (s: number, flip = false) => <g transform={`scale(${s} ${flip ? -s 
 const curve = (d: string) => <path d={d} stroke="#0ea5e9" strokeWidth="6" fill="none" strokeLinecap="round" />
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🗼', title: 'The lighthouse is dark',
   intro: 'Every night the lighthouse shows the ships the way. Then a storm breaks the mirror and the lens, and out there a ship is calling! How do we send the light out again?',
   look: { label: 'Repair the light', steps: [['🔦', 'The bounce'], ['📡', 'The dish'], ['💧', 'The bend'], ['🔍', 'The lens'], ['💪', 'How strong']] },
@@ -36,7 +38,7 @@ const GAME = modernGame({
           { kind: 'drag', todo: 'The white ring stands at 50° from the dashed line. At which angle must the torch be, so that the ray hits it?', hint: 'Like a ball that bounces off the floor.', label: 'Torch', from: [40, 236], to: [420, 236], min: 20, max: 70, step: 10, start: 20, go: '🔦 Shine', secs: 2.2, h: 256, show: (v) => `${v}°`, judge: (v) => (v === 50 ? '' : `In at ${v}°, out at ${v}°: the ray lands in the wrong place!`), draw: (v, s) => <Table a={v} k={ease(s, 0, 1.6)} /> }] },
         { rule: 'What a mirror shows', saw: 'The flat one showed it equally big, the outward-curved one showed the whole street.', means: 'Plane mirror: image virtual, upright, equally big, left and right swapped. Convex mirror: smaller, but a wide view.', parts: [
           { kind: 'quiz', items: [{ id: 'up', name: 'Upright and equally big', art: face(1) }, { id: 'dn', name: 'Upside down', art: face(1, true) }, { id: 'sm', name: 'Upright and tiny', art: face(0.5) }], rounds: [{ todo: 'Rosy looks into the flat mirror. How does she see herself?', right: 'up', wrong: 'Like every morning in the bathroom!' }], draw: (_, k, t) => <Lamproom><rect x={226} y={16} width={10} height={194} fill="#bfdbfe" /><Buddy p={ROSY} x={150} y={214} s={1.45} t={t} wave /><g opacity={k} transform="translate(462 0) scale(-1 1)"><Buddy p={ROSY} x={150} y={214} s={1.45} t={t} wave /></g></Lamproom> },
-          { kind: 'quiz', items: [{ id: 'fl', name: 'A plane mirror', art: curve('M0 -22V22') }, { id: 'cv', name: 'A convex mirror, curved outwards', art: curve('M10 -22Q-14 0 10 22') }, { id: 'cc', name: 'A concave mirror, like a spoon', art: curve('M-8 -22Q16 0 -8 22') }], rounds: [{ todo: 'The captain wants to see the WHOLE deck behind him in one mirror, as in a car. Which one?', right: 'cv', wrong: 'It must show a wide view. Look at the back of a spoon!' }], draw: (_, k) => <Dark><rect x={70} y={26} width={320} height={156} rx={k > 0 ? 70 : 10} fill="#c9e8fb" stroke="#e2e8f0" strokeWidth="8" />{(k > 0.4 ? [130, 190, 250, 310] : [230]).map((x, i) => <g key={x} transform={`translate(${x} 150) scale(${k > 0.4 ? 0.55 : 1.3})`}><rect x={-34} y={-30} width={68} height={26} rx={7} fill={['#dc2626', '#2563eb', '#16a34a', '#f59e0b'][i]} /><path d="M-22 -30L-12 -48H14L24 -30Z" fill="#e0f2fe" stroke="#475569" /><circle cx={-18} cy={-3} r={8} fill="#111" /><circle cx={18} cy={-3} r={8} fill="#111" /></g>)}</Dark> }] },
+          { kind: 'quiz', items: [{ id: 'fl', name: 'A plane mirror', art: curve('M0 -22V22') }, { id: 'cv', name: 'A convex mirror, curved outwards', art: curve('M10 -22Q-14 0 10 22') }, { id: 'cc', name: 'A concave mirror, like a spoon', art: curve('M-8 -22Q16 0 -8 22') }], rounds: [{ todo: 'Josef’s van needs a mirror that shows the WHOLE road behind it. Which one?', right: 'cv', wrong: 'It must show a wide view. Look at the back of a spoon!' }], draw: (_, k) => <Dark><rect x={70} y={26} width={320} height={156} rx={k > 0 ? 70 : 10} fill="#c9e8fb" stroke="#e2e8f0" strokeWidth="8" />{(k > 0.4 ? [130, 190, 250, 310] : [230]).map((x, i) => <g key={x} transform={`translate(${x} 150) scale(${k > 0.4 ? 0.55 : 1.3})`}><rect x={-34} y={-30} width={68} height={26} rx={7} fill={['#dc2626', '#2563eb', '#16a34a', '#f59e0b'][i]} /><path d="M-22 -30L-12 -48H14L24 -30Z" fill="#e0f2fe" stroke="#475569" /><circle cx={-18} cy={-3} r={8} fill="#111" /><circle cx={18} cy={-3} r={8} fill="#111" /></g>)}</Dark> }] },
       ],
       sum: { concept: 'Reflection', short: 'In and out at the same angle.', did: 'You aimed with a mirror.', learnt: ['Angle of incidence = angle of reflection.', 'Plane mirror: virtual, upright, equally big.', 'Convex mirror: wide view, in cars.'], real: 'On the car mirror it says: things are closer than they look. Now you know why!' },
     },

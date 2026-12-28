@@ -13,6 +13,7 @@ import { Stage } from '../kit'
 import type { LevelProps } from '../types'
 import { CoalClip } from './clips'
 import { Coal, Smoke, TownStrip } from './parts'
+import { MEETS } from './meet'
 
 // ⚫ Level 3, one idea: coal and oil took millions of years, so they run out. The student makes coal layer by layer, sees the village burn
 // it in a moment, and then answers three questions.
@@ -55,7 +56,7 @@ export default function CoalHeap({ onDone }: LevelProps) {
   return (
     <>
       <TownStrip at={2} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'And this is how it really was. Watch!' : 'How is coal made? Old trees lie in the wet ground. Put mud on them!') : q.todo} hint={step === 0 ? 'Tap the green button four times.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.fuel }} step={step} steps={2} todo={step === 0 ? (clip ? 'And this is how it really was. Watch!' : 'How is coal made? Old trees lie in the wet ground. Put mud on them!') : q.todo} hint={step === 0 ? 'Tap the green button four times.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Press onCoal={() => setClip(true)} />}
         {step === 0 && clip && <CoalClip onEnd={() => finish(0)} />}
         {step === 1 && (

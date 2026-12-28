@@ -10,6 +10,8 @@ import Coach from './Coach'
 import { All, Num, Sort } from './HardParts'
 import type { AllPart, NumPart, SortPart } from './HardParts'
 import Hot from './Hot'
+import { Meet } from './Meet'
+import type { MeetPart } from './Meet'
 import Same from './Same'
 import { beep, cheer, click, thud } from './sounds'
 import Strip from './Strip'
@@ -44,7 +46,7 @@ type DragPart = Told & {
   label: string; show: (v: number) => string; judge: (v: number) => string; draw: (v: number, s: number, t: number) => ReactNode
 }
 type FreePart = Told & { kind: 'free'; Play: (p: { onOk: () => void }) => ReactNode }
-export type Part = ClipPart | TryPart | QuizPart | TapPart | PumpPart | RunPart | DragPart | FreePart | NumPart | AllPart | SortPart
+export type Part = ClipPart | TryPart | QuizPart | TapPart | PumpPart | RunPart | DragPart | FreePart | NumPart | AllPart | SortPart | MeetPart
 export type Step = { rule: string; saw: string; means: string; patience?: number; parts: Part[] }
 // 🎓 the harder step at the end of every level (Class 8: two ideas at once, Class 9: calculate and read graphs, Class 10: a case with linked steps)
 // and harder decisions in the last mission; badge = the words above it
@@ -219,6 +221,7 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
         {p.kind === 'num' && <Num key={key} p={p} onOk={ok} />}
         {p.kind === 'all' && <All key={key} p={p} onOk={ok} />}
         {p.kind === 'sort' && <Sort key={key} p={p} onOk={ok} />}
+        {p.kind === 'meet' && <Meet key={key} p={p} onOk={ok} />}
         {p.kind === 'free' && <p.Play key={key} onOk={ok} />}
       </Coach>
     </>

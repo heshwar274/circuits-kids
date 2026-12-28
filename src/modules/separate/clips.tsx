@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { Paint } from '../art/Nature'
 import Clip from '../game/Clip'
 import { ease, mix, rnd } from '../game/ease'
@@ -42,8 +43,8 @@ export function SinkClip({ onEnd }: P) {
         const pour = ease(t, 3.6, 5.8)
         const fil = ease(t, 6.4, 8.8)
         return <g><Paint /><rect width={460} height={250} fill="url(#i2-wall)" /><rect y={220} width={460} height={30} fill="#d9b583" />
-          {t < 6.2 ? <g><g transform={`rotate(${pour > 0 && pour < 1 ? 38 : 0} 130 222)`}><Jar x={130} y={222} clear={sink * 0.8} mud={sink * 22} full={0.85 - pour * 0.6} floating={sink > 0.7 ? 0.7 : 0.9} t={t} /></g>{pour > 0 && pour < 1 && <path d="M222 128Q286 120 296 206" stroke="#9bcfe6" strokeWidth="9" fill="none" strokeLinecap="round" />}{t > 3.4 && <Jar x={300} y={222} clear={0.8} full={0.05 + pour * 0.6} floating={0.6} t={t} />}</g>
-            : <g><g transform="rotate(52 150 96)"><Jar x={150} y={150} w={80} h={104} clear={0.8} full={0.7 - fil * 0.6} floating={0.6} t={t} /></g><path d="M196 104H330L276 156V176H250V156Z" fill="#fff" stroke="#cbd5e1" strokeWidth="4" /><path d="M206 110H320L268 158H258Z" fill="#d7b98f" opacity={fil} />{fil < 1 && <><path d="M206 92Q240 86 250 116" stroke="#9bcfe6" strokeWidth="8" fill="none" strokeLinecap="round" /><path d="M263 178V206" stroke="#8fd6f7" strokeWidth="6" strokeDasharray="9 7" strokeDashoffset={-t * 60} /></>}<Jar x={263} y={234} w={90} h={62} clear={1} full={fil * 0.8} /><Pill x={388} y={130} w={84}>cloth</Pill></g>}
+          {t < 6.2 ? <g><g transform={`rotate(${38 * Math.min(1, pour * 7, (1 - pour) * 7)} 130 222)`}><Jar x={130} y={222} clear={sink * 0.8} mud={sink * 22} full={0.85 - pour * 0.6} floating={sink > 0.7 ? 0.7 : 0.9} t={t} />{t > 3.3 && <Grip x={84} y={150} a={176} len={160} />}</g>{pour > 0 && pour < 1 && <path d="M222 128Q286 120 296 206" stroke="#9bcfe6" strokeWidth="9" fill="none" strokeLinecap="round" />}{t > 3.4 && <Jar x={300} y={222} clear={0.8} full={0.05 + pour * 0.6} floating={0.6} t={t} />}</g>
+            : <g><g transform="rotate(52 150 96)"><Jar x={150} y={150} w={80} h={104} clear={0.8} full={0.7 - fil * 0.6} floating={0.6} t={t} /><Grip x={112} y={96} a={176} len={160} /></g><path d="M196 104H330L276 156V176H250V156Z" fill="#fff" stroke="#cbd5e1" strokeWidth="4" /><path d="M206 110H320L268 158H258Z" fill="#d7b98f" opacity={fil} />{fil < 1 && <><path d="M206 92Q240 86 250 116" stroke="#9bcfe6" strokeWidth="8" fill="none" strokeLinecap="round" /><path d="M263 178V206" stroke="#8fd6f7" strokeWidth="6" strokeDasharray="9 7" strokeDashoffset={-t * 60} /></>}<Jar x={263} y={234} w={90} h={62} clear={1} full={fil * 0.8} /><Pill x={388} y={130} w={84}>cloth</Pill></g>}
         </g>
       }}
     />

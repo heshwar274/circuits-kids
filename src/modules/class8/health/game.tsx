@@ -5,8 +5,9 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { City, Drops, Germ, Guard, Leg3, Needle, Rods, Row, Spots, Ward } from './art'
 import { KIRAN, MEERA, RAHI, spread, SUNNY } from './cast'
+import { MEETS } from './meet'
 
-// 🛡️ Class 8, Chapter 3: one child with measles gets off the train, and one week later the clinic is full. How did it reach so many?
+// 🛡️ Class 8, Chapter 3: one child with measles gets off the train, and two weeks later the clinic is full. How did it reach so many?
 // First what health is, then signs, the roads of a disease, the shield of a vaccine and the right medicine.
 
 const MO = { ...SUNNY, id: 'mo', name: 'Mo', jersey: '#65a30d', look: undefined }, LILA = { ...MEERA, id: 'li', name: 'Lila', jersey: '#0ea5e9', look: 'band' as const }
@@ -18,15 +19,16 @@ const Mosquito = ({ x, y, t }: { x: number; y: number; t: number }) => <g transf
 const Crowd = ({ part, s }: { part: number; s: number }) => { const who = spread(part); return <g>{who.map((w, i) => { const ill = w > 0 && s * 3.4 > w - 1; return <g key={i} transform={`translate(${36 + (i % 10) * 43} ${46 + Math.floor(i / 10) * 32})`}><circle r={8} fill={w === 0 ? '#38bdf8' : ill ? '#ef4444' : '#fbbf77'} /><path d="M-11 18Q-11 9 0 9Q11 9 11 18Z" fill={w === 0 ? '#0284c7' : ill ? '#b91c1c' : '#d97706'} />{w === 0 && <path d="M8 -9l5 2v5q-2 5 -5 6q-3 -1 -5 -6v-5Z" fill="#fff" stroke="#0284c7" strokeWidth="1.6" />}</g> })}</g> }
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🛡️', title: 'The city that fell ill',
-  intro: 'A healthy city wakes up. A child with a little fever gets off the train. One week later the clinic is full! How could it reach so many?',
+  intro: 'A healthy city wakes up. A child with a little fever gets off the train. Two weeks later the clinic is full! How could it reach so many?',
   look: { label: 'How to guard a city', steps: [['😊', 'Healthy'], ['🌡️', 'Signs'], ['🛣️', 'Roads'], ['💉', 'Shield'], ['💊', 'Medicine']] },
   before: {
     title: 'One child, one train',
     steps: [
       { text: 'A sunny morning in Sundarpur. Meera and Sunny run to school.', length: 4.8, at: [0, 2.4], go: '🚆 A train arrives', draw: (t) => <City><Buddy p={MEERA} x={mix(80, 230, ease(t, 0, 4.4))} y={248} s={1.4} t={t} walk /><Buddy p={SUNNY} x={mix(160, 320, ease(t, 0, 4.4))} y={248} s={1.4} t={t} walk /><Pill x={90} y={24} w={150}>Meera and Sunny</Pill></City> },
       { text: 'Rahi gets off the train. Rahi has a little fever and coughs. “Only a cold!”', length: 5.2, at: [0, 2.4], go: '🎒 Off to the new school', draw: (t) => <City><g transform={`translate(${mix(-120, 0, ease(t, 0, 1.4))} 0)`}><rect x={-20} y={96} width={250} height={110} rx={16} fill="#3b6fd4" /><rect x={-20} y={150} width={250} height={12} fill="#fbbf24" />{[14, 72, 130].map((x) => <rect key={x} x={x} y={112} width={42} height={30} rx={5} fill="#dff3ff" />)}<rect x={186} y={110} width={32} height={94} rx={4} fill="#1f3d7a" /></g>{t > 1.4 && <><Buddy p={RAHI} x={mix(204, 300, ease(t, 1.4, 2.8))} y={248} s={1.4} t={t} walk={t < 2.8} feel="tired" /><Tag x={300} y={222} name="Rahi" color={RAHI.jersey} w={56} /></>}{t > 3 && <><Drops x={316} y={126} t={t} /><Bubble x={300} y={62} text="Ahem … ahem!" w={130} /></>}</City> },
-      { text: 'One week later: red spots, fever, tears. The clinic is full of children!', length: 5, at: [0, 2.6], go: '🚑 Oh no!', draw: (t) => <Ward>{[60, 130, 200, 270, 340, 410].map((x, i) => { const p = [RAHI, ...KIDS, RAHI][i]; return <g key={x}><Buddy p={{ ...p, jersey: ['#f97316', '#db2777', '#2563eb', '#65a30d', '#0ea5e9', '#a855f7'][i] }} x={x} y={246} s={1.15} t={t} feel="tired" /><Spots x={x} y={136} s={1} k={ease(t, 0.3 + i * 0.3, 0.9 + i * 0.3)} /></g> })}</Ward> },
+      { text: 'Two weeks later: red spots, fever, tears. The clinic is full of children!', length: 5, at: [0, 2.6], go: '🚑 Oh no!', draw: (t) => <Ward>{[60, 130, 200, 270, 340, 410].map((x, i) => { const p = [RAHI, ...KIDS, RAHI][i]; return <g key={x}><Buddy p={{ ...p, jersey: ['#f97316', '#db2777', '#2563eb', '#65a30d', '#0ea5e9', '#a855f7'][i] }} x={x} y={246} s={1.15} t={t} feel="tired" /><Spots x={x} y={136} s={1} k={ease(t, 0.3 + i * 0.3, 0.9 + i * 0.3)} /></g> })}</Ward> },
       { text: 'Dr. Kiran asks: “That is measles! Yesterday two, today twenty. How?”', length: 5, at: [0, 2.6], go: 'Think! ➜', draw: (t) => <Ward><Buddy p={KIRAN} x={150} y={248} s={1.75} t={t} feel="think" /><Tag x={150} y={222} name="Dr. Kiran" color={KIRAN.jersey} w={88} />{Array.from({ length: Math.min(20, Math.floor(2 + ease(t, 0.8, 4) * 18)) }, (_, i) => <Germ key={i} x={250 + (i % 5) * 38} y={100 + Math.floor(i / 5) * 34} s={0.6} t={t + i} />)}</Ward> },
     ],
     ask: { text: 'How did it come from one child to twenty?', options: [{ id: 'air', emoji: '😷', name: 'With coughs, through the air' }, { id: 'magic', emoji: '🌑', name: 'It was a bad day' }, { id: 'food', emoji: '🍎', name: 'They all ate apples' }], thenSay: 'You will be the guard of this city! First learn how a healthy city looks.', go: '🛡️ I guard the city' },

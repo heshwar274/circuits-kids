@@ -14,6 +14,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { RiverClip } from './clips'
 import { Bindu, DropStrip } from './parts'
+import { MEETS } from './meet'
 
 // 🏔️ Level 4, one idea: freezing and melting in nature. Three places under one cloud: where does it snow? Then name the four changes by
 // what happens to Bindu.
@@ -65,7 +66,7 @@ export default function Snow({ onDone }: LevelProps) {
   return (
     <>
       <DropStrip at={3} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'What does the mountain do with the snow? Watch!' : 'Bindu sits in the cloud. Where does it fall as snow? Tap the place!') : q.todo} hint={step === 0 ? 'Water freezes below zero degrees. Where is it coldest?' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.names }} step={step} steps={2} todo={step === 0 ? (clip ? 'What does the mountain do with the snow? Watch!' : 'Bindu sits in the cloud. Where does it fall as snow? Tap the place!') : q.todo} hint={step === 0 ? 'Water freezes below zero degrees. Where is it coldest?' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Where onSnow={() => setClip(true)} />}
         {step === 0 && clip && <RiverClip onEnd={() => finish(0)} />}
         {step === 1 && (

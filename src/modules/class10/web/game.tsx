@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Buried, Cow, Dog, Flying, Land, Mini, Shield, Vulture } from './art'
+import { MEETS } from './meet'
 import { HARISH, LATA, RUPA, SUN } from './cast'
 
 // 🦅 Class 10, Chapter 13: the true story of India’s vultures. They kept the villages clean, and within a few years almost all were gone. Who killed them?
@@ -15,6 +16,7 @@ const Rubbish = ({ id, k }: { id: string; k: number }) => <g transform="translat
 const Step = ({ x, w, h, y, c, a }: { x: number; w: number; h: number; y: number; c: string; a: string }) => <g><rect x={x - w / 2} y={y} width={w} height={h} rx={5} fill={c} /><Txt x={360} y={y + h / 2 + 6} size={17}>{a}</Txt></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🦅', title: 'Who killed the vultures?',
   intro: 'A true story from India: millions of vultures kept the villages clean. Within a few years almost all of them were gone. Nobody had shot them! Follow the trail through the web of life.',
   look: { label: 'Follow the trail', steps: [['🌳', 'The home'], ['🕸️', 'The web'], ['🔟', 'The tenth'], ['💊', 'The trail'], ['♻️', 'The rest']] },

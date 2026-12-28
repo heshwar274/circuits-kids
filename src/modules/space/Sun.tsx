@@ -29,7 +29,7 @@ function Walk({ onDot }: { onDot: () => void }) {
   return (
     <>
       <Stage w={460} h={250} label={`The lamp is ${FAR[n]} metres away`}>
-        <Sky t={t} dark={0.35} h={250}><path d="M0 176H460V250H0Z" fill="#1f2a4d" /><path d="M150 250L224 176H236L310 250Z" fill="#33416e" /><g transform={`translate(230 ${mix(244, 178, ease(k, 0, 4))}) scale(${2.4 * s})`}><Lamp x={0} y={0} on /></g>{k > 3.7 && <Star x={230} y={164} r={3} c="#ffe27a" t={t} />}<Pill x={90} y={34} w={136} fill="#ffd23f">{`${FAR[n]} metres`}</Pill></Sky>
+        <Sky t={t} dark={0.35} h={250}><path d="M0 176H460V250H0Z" fill="#1f2a4d" /><path d="M150 250L224 176H236L310 250Z" fill="#33416e" /><g transform={`translate(230 ${mix(244, 178, ease(k, 0, 4))}) scale(${2.4 * s})`}><Lamp x={0} y={0} on /></g>{k > 3.7 && <Star x={230} y={164} r={3} c="#ffe27a" t={t} />}<Pill x={90} y={34} w={136} fill="#ffd23f">{FAR[n] === 1 ? '1 metre' : `${FAR[n]} metres`}</Pill></Sky>
       </Stage>
       {n < 4 && <Go disabled={k < n} onClick={() => { click(); setN(n + 1); if (n === 3) { setTimeout(cheer, 900); setTimeout(onDot, 2200) } }}>🚶 Go farther away</Go>}
     </>

@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Amoeba, Dna, Dog, Flower, Hydra, Mould, Planaria, Scope, Womb, Yard } from './art'
+import { MEETS } from './meet'
 import { FATIMA, INK, NEEL, PUPS } from './cast'
 
 // 🐶 Class 10, Chapter 7: Moti has four puppies. All look like her, and no two are the same. Why?
@@ -17,6 +18,7 @@ const packs = (what: 'c' | 'p' | 't') => what === 'c' ? <g><rect x={-18} y={-18}
 const Pups = ({ t, y = 246, s = 0.62 }: { t: number; y?: number; s?: number }) => <g>{PUPS.map(([c, d], i) => <Dog key={i} x={84 + i * 96} y={y} s={s} c={c} spot={d} t={t + i} />)}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🐶', title: 'Four puppies',
   intro: 'In the night Moti has had four puppies! Neel looks closely: all look like their mother, and yet no two are the same. How can that be?',
   look: { label: 'Understand new life', steps: [['📖', 'The plan'], ['✂️', 'One parent'], ['🌸', 'Two parents'], ['🌱', 'Growing up'], ['💙', 'Healthy']] },

@@ -1,3 +1,5 @@
+import { Grip } from '../game/RealParts'
+import { RANI } from './cast'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Paint } from '../art/Nature'
@@ -14,6 +16,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { HolesClip } from './clips'
 import { Husk, RotiStrip, Yard } from './parts'
+import { MEETS } from './meet'
 
 // 🥣 Level 2, one idea: a sieve sorts by size. Choose the holes, shake and see what falls; then say what stays on top in three more sieves.
 
@@ -49,7 +52,7 @@ function Shake({ onRight }: { onRight: () => void }) {
           <path d="M140 188Q146 236 180 238H280Q314 236 320 188Z" fill="url(#i2-steel)" /><ellipse cx={230} cy={188} rx={90} ry={14} fill="#aab6c4" />{flour > 0 && <path d={`M${230 - 84 * flour} 190Q230 ${190 - 48 * flour} ${230 + 84 * flour} 190Q230 204 ${230 - 84 * flour} 190Z`} fill="#fffaf0" />}
           {junk > 0 && [[196, 176], [250, 170], [226, 164], [272, 180]].map(([a, b], i) => i / 4 < junk && (i % 2 ? <circle key={a} cx={a} cy={b} r={6} fill="#7d8896" /> : <Husk key={a} x={a} y={b} a={i * 50} s={1.8} />))}
           {busy && Array.from({ length: 22 }, (_, i) => { const f = (t * 1.5 + ((i * 0.618) % 1)) % 1; return id !== 'fine' && <circle key={i} cx={160 + ((i * 0.75) % 1) * 140 + sh} cy={mix(112, 180, f)} r={3} fill="#fffaf0" /> })}
-          <g transform={`translate(${230 + sh} 96)`}><path d={`M${-84 * (1 - flour * 0.75)} -2Q0 ${-46 * (1 - flour * 0.8)} ${84 * (1 - flour * 0.75)} -2Z`} fill="#fffaf0" />{[[-50, -10], [-14, -22], [30, -18], [58, -8]].map(([a, b], i) => (i / 4 >= junk) && <circle key={a} cx={a} cy={mix(b, -8, flour)} r={8} fill="#7d8896" />)}{[[-34, -16], [8, -28], [46, -14], [-64, -6]].map(([a, b], i) => i / 4 >= junk && <Husk key={a} x={a} y={mix(b, -7, flour)} a={i * 40} s={2} />)}<rect x={-104} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><rect x={92} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><path d="M-94 6H94" stroke="#64748b" strokeWidth="5" strokeDasharray={v ? `${Math.max(4, 14 - v.gap * 0.6)} ${v.gap}` : '10 4'} /></g>
+          <g transform={`translate(${230 + sh} 96)`}><path d={`M${-84 * (1 - flour * 0.75)} -2Q0 ${-46 * (1 - flour * 0.8)} ${84 * (1 - flour * 0.75)} -2Z`} fill="#fffaf0" />{[[-50, -10], [-14, -22], [30, -18], [58, -8]].map(([a, b], i) => (i / 4 >= junk) && <circle key={a} cx={a} cy={mix(b, -8, flour)} r={8} fill="#7d8896" />)}{[[-34, -16], [8, -28], [46, -14], [-64, -6]].map(([a, b], i) => i / 4 >= junk && <Husk key={a} x={a} y={mix(b, -7, flour)} a={i * 40} s={2} />)}<rect x={-104} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><rect x={92} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><path d="M-94 6H94" stroke="#64748b" strokeWidth="5" strokeDasharray={v ? `${Math.max(4, 14 - v.gap * 0.6)} ${v.gap}` : '10 4'} /><Grip x={-99} y={-4} a={172} s={0.95} len={150} sleeve={RANI.jersey} skin={RANI.skin} /><Grip x={99} y={-4} a={8} s={0.95} len={150} sleeve={RANI.jersey} skin={RANI.skin} /></g>
         </Yard>
       </Stage>
       <Cards disabled={busy || (id === 'mid' && s >= 3)} items={SIEVES.map((x) => ({ id: x.id, name: x.name, on: id === x.id, art: <Mesh gap={x.gap} /> }))} onPick={(x) => { click(); setId(x); setS(0) }} />
@@ -71,7 +74,7 @@ export default function Flour({ onDone }: LevelProps) {
   return (
     <>
       <RotiStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'Watch the holes from very near.' : 'Stones and husk are in the flour. Which sieve cleans it?') : q.todo} hint={step === 0 ? 'The flour must fall through, but nothing else.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.sieve }} step={step} steps={2} todo={step === 0 ? (clip ? 'Watch the holes from very near.' : 'Stones and husk are in the flour. Which sieve cleans it?') : q.todo} hint={step === 0 ? 'The flour must fall through, but nothing else.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Shake onRight={() => setClip(true)} />}
         {step === 0 && clip && <HolesClip onEnd={() => finish(0)} />}
         {step === 1 && (

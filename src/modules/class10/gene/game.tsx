@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Bed, Chromo, Garden, Pea, PeaPlant, Pod, Rain, Square } from './art'
+import { MEETS } from './meet'
 import { HELPER, MENDEL, PODS } from './cast'
 
 // 🌱 Class 10, Chapter 8: the true story of the monk who counted peas for eight years, and nobody listened. What did he see?
@@ -14,6 +15,7 @@ const plant = (h: number, x = 0) => <PeaPlant x={x} y={24} h={h} s={0.72} />
 const xx = (a: 'X' | 'Y', b: 'X' | 'Y') => <g><Chromo x={-14} y={0} kind={a} s={0.65} /><Chromo x={14} y={0} kind={b} s={0.65} /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🌱', title: 'The man who counted peas',
   intro: 'A true story, 160 years old: a monk counts peas in his garden, for eight years. He tells what he has found, and nobody listens. What did he see in the peas?',
   look: { label: 'Count with Gregor', steps: [['👪', 'From whom?'], ['🙈', 'The hidden'], ['🔢', '3 to 1'], ['🎲', 'Two at once'], ['👶', 'Boy, girl']] },

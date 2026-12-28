@@ -15,6 +15,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { LadderClip } from './clips'
 import { Bolt, MoonStrip } from './parts'
+import { MEETS } from './meet'
 
 // 🔢 Level 4, one idea: a number needs its unit. The test computer of the lander wants metres, the message says 2 kilometres. A wrong
 // number, and the lander falls in the test. Then: which unit fits to which thing?
@@ -41,7 +42,7 @@ function Test({ onSoft }: { onSoft: () => void }) {
       return setTimeout(onSoft, 900)
     }
     thud()
-    const why = pick === 2 ? 'The computer read 2 metres. It thought: we are down! It switched the engine off too early.' : 'The computer read 200 metres. It braked too late. One kilometre is 1000 metres.'
+    const why = pick === 2 ? 'The computer read 2 metres. It thought: we are down! It switched the engine off too early.' : 'The computer read 200 metres. It braked much too early, high above the ground. Then the fuel was empty. One kilometre is 1000 metres.'
     miss(why)
   })
   const k = good ? ease(s, 0, 3.6) : Math.min(1, (s / 2.2) ** 2)
@@ -93,7 +94,7 @@ export default function Units({ onDone }: LevelProps) {
   return (
     <>
       <MoonStrip at={3} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? TODO.clip : TODO.type) : q.todo} hint={step === 0 ? 'One kilometre is 1000 metres. So two kilometres are…' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.km, 1: MEETS.units }} step={step} steps={2} todo={step === 0 ? (clip ? TODO.clip : TODO.type) : q.todo} hint={step === 0 ? 'One kilometre is 1000 metres. So two kilometres are…' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && <Test onSoft={() => setClip(true)} />}
         {step === 0 && clip && <LadderClip onEnd={() => finish(0)} />}
         {step === 1 && (

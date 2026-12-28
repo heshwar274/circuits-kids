@@ -1,3 +1,4 @@
+import { Grip } from '../../game/RealParts'
 import { useState } from 'react'
 import { Paint } from '../../art/Nature'
 import { Magnet } from '../../art/Things'
@@ -52,6 +53,7 @@ function Needle({ part, onRubbed, onTurned }: { part: 'rub' | 'float'; onRubbed:
           <g>
             <path d="M110 158H342" stroke="#64748b" strokeWidth="9" strokeLinecap="round" /><path d="M342 153L372 158L342 163Z" fill="#64748b" /><path d="M112 156H330" stroke="#fff" strokeWidth="2.4" opacity="0.7" />
             <Magnet x={stroke ? mix(120, 350, k) : 120} y={stroke ? 116 - Math.max(0, k - 0.92) * 200 : 108 + Math.sin(t * 3) * 3} w={78} h={34} a={90} />
+            <Grip x={stroke ? mix(120, 350, k) : 120} y={(stroke ? 116 - Math.max(0, k - 0.92) * 200 : 108 + Math.sin(t * 3) * 3) - 30} a={-62} len={170} />
             <path d="M150 194H310M296 184L312 194L296 204" stroke="#f59e0b" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             {[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={170 + i * 30} cy={226} r={10} fill={rubs > i ? '#16a34a' : '#fff'} />)}
           </g>

@@ -5,6 +5,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Batt, Bulb, Car, Compass, Isle, Lemon, Lifter, Phone, Shed, Toaster } from './art'
 import { BABLU, LATA, NANA, turns } from './cast'
+import { MEETS } from './meet'
 
 // ⚡ Class 8, Chapter 4: a storm has left an island in the dark, and a car blocks the only road. One battery is left.
 // What a current can do: turn a compass, lift a car, make heat. And how to get and keep power.
@@ -16,6 +17,7 @@ const PLACE = 6 // the cable hides behind this place of the wall
 const Rain = ({ t }: { t: number }) => <g>{Array.from({ length: 40 }, (_, i) => { const y = (rnd(i, 2) * 264 + t * 340) % 264; return <path key={i} d={`M${rnd(i) * 460} ${y}l-7 18`} stroke="#bfdbfe" strokeWidth="2.4" opacity="0.7" /> })}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '⚡', title: 'One battery after the storm',
   intro: 'A storm has hit the island. No light, no warm food, and a car lies across the only road. One battery is left. What can it repair?',
   look: { label: 'What electricity can do', steps: [['🧭', 'Magnet'], ['🏗️', 'Lift'], ['🔥', 'Heat'], ['🍋', 'Cell'], ['🔋', 'Keep']] },
@@ -62,7 +64,7 @@ const GAME = modernGame({
             { todo: 'The electric iron: which effect does the work?', right: 'heat', wrong: 'What do you feel at its plate?' },
             { todo: 'The crane that lifted the car?', right: 'mag', wrong: 'It pulled, and it did not glow.' },
             { todo: 'The water kettle?', right: 'heat', wrong: 'What does it do with the water?' },
-          ], draw: (n, k, t) => <Shed>{n === 0 && <g transform="translate(230 130) scale(1.5)"><path d="M-60 24Q-56 -16 0 -18H50V24Z" fill="#3b82f6" /><path d="M-30 -18Q-20 -44 40 -38V-18" stroke="#1e3a8a" strokeWidth="9" fill="none" /><rect x={-62} y={22} width={114} height={8} rx={3} fill={k > 0 ? '#f97316' : '#94a3b8'} /></g>}{n === 1 && <g><Lifter x={230} y={70} n={16} on={k > 0} /><Car x={230} y={190} s={0.98} /></g>}{n === 2 && <g transform="translate(230 128)"><path d="M-44 -46H44L54 58H-54Z" fill="#e2e8f0" stroke="#64748b" strokeWidth="4" /><path d="M46 -30Q84 -20 58 34" stroke="#64748b" strokeWidth="9" fill="none" /><path d="M-40 44h80" stroke={k > 0 ? '#f97316' : '#94a3b8'} strokeWidth="9" />{k > 0 && [0, 1, 2].map((i) => <path key={i} d={`M${-24 + i * 24} ${-54 - ((t * 24 + i * 8) % 18)}q8 -10 0 -20`} stroke="#94a3b8" strokeWidth="5" fill="none" />)}</g>}</Shed> }] },
+          ], draw: (n, k, t) => <Shed>{n === 0 && <g transform="translate(230 130) scale(1.5)"><path d="M-60 24Q-56 -16 0 -18H50V24Z" fill="#3b82f6" /><path d="M-30 -18Q-20 -44 40 -38V-18" stroke="#1e3a8a" strokeWidth="9" fill="none" /><rect x={-62} y={22} width={114} height={8} rx={3} fill={k > 0 ? '#f97316' : '#94a3b8'} /></g>}{n === 1 && <g><path d="M230 0V50" stroke="#334155" strokeWidth="6" /><Lifter x={230} y={70} n={16} on={k > 0} /><Car x={230} y={190} s={0.98} /></g>}{n === 2 && <g transform="translate(230 128)"><path d="M-44 -46H44L54 58H-54Z" fill="#e2e8f0" stroke="#64748b" strokeWidth="4" /><path d="M46 -30Q84 -20 58 34" stroke="#64748b" strokeWidth="9" fill="none" /><path d="M-40 44h80" stroke={k > 0 ? '#f97316' : '#94a3b8'} strokeWidth="9" />{k > 0 && [0, 1, 2].map((i) => <path key={i} d={`M${-24 + i * 24} ${-54 - ((t * 24 + i * 8) % 18)}q8 -10 0 -20`} stroke="#94a3b8" strokeWidth="5" fill="none" />)}</g>}</Shed> }] },
       ],
       sum: { concept: 'Heating effect of current', short: 'A current heats a wire. Nichrome gets hotter than copper.', did: 'You repaired the toaster and sorted devices.', learnt: ['Heating coils: often nichrome.', 'Iron, kettle, toaster, geyser use it.', 'Too many plugs: cables get hot, danger of fire!'], real: 'A fuse uses this too: its wire melts before the house gets too hot.' },
     },

@@ -12,6 +12,7 @@ import { useScore } from '../score'
 import type { LevelProps } from '../types'
 import { ScaleClip } from './clips'
 import { Digital, NightStrip } from './parts'
+import { MEETS } from './meet'
 
 // 📈 Level 5, one idea: measure again and again, and draw it: the chart shows where the fever goes. Then the same fever in Fahrenheit.
 
@@ -64,7 +65,7 @@ export default function Chart({ onDone }: LevelProps) {
   return (
     <>
       <NightStrip at={4} />
-      <Coach step={step} steps={2} todo={step === 0 ? 'Measure Mini every hour! Tap the right place on the chart.' : clip ? 'The next clinic uses another scale. Watch!' : q.todo} hint={step === 0 ? 'Read the number on the thermometer and find it on the left side.' : q.wrong} patience={40} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.chart }} step={step} steps={2} todo={step === 0 ? 'Measure Mini every hour! Tap the right place on the chart.' : clip ? 'The next clinic uses another scale. Watch!' : q.todo} hint={step === 0 ? 'Read the number on the thermometer and find it on the left side.' : q.wrong} patience={40} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && <Draw onAll={() => finish(0)} />}
         {step === 1 && clip && <ScaleClip onEnd={() => setClip(false)} />}
         {step === 1 && !clip && (

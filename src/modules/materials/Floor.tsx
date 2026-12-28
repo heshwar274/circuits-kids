@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { Room } from '../art/Places'
 import Coach from '../game/Coach'
@@ -16,6 +17,7 @@ import { HardClip } from './clips'
 import { SchoolStrip } from './School'
 import { Thing } from './things'
 import type { Stuff } from './things'
+import { MEETS } from './meet'
 
 // 🔨 Level 2, one idea: a hard thing is not easy to scratch. Scratch four materials with a nail, take the hardest for the floor. Then
 // compare pairs, up to the hardest thing in nature.
@@ -58,7 +60,7 @@ function Scratch({ pick, onAll, onPick }: { pick: boolean; onAll: () => void; on
               <rect x={x} y={124} width={100} height={72} rx={8} fill={c} /><rect x={x} y={124} width={100} height={10} rx={5} fill="#fff" opacity="0.4" /><rect x={x} y={182} width={100} height={14} rx={6} fill="#000" opacity="0.1" />
               {k !== undefined && b.deep > 0 && <path d={`M${x + 16} 152L${nx} 152`} stroke={dark} strokeWidth={4 + b.deep * 8} strokeLinecap="round" />}
               {k !== undefined && b.id === 'chalk' && <path d={`M${x + 20} 190h${50 * k}`} stroke="#fff" strokeWidth="5" strokeDasharray="3 6" />}
-              {k !== undefined && k < 1 && <g transform={`translate(${nx} 152) rotate(24)`}><path d="M-4 -70H4V-10L0 0L-4 -10Z" fill="url(#i2-steel)" /><rect x={-10} y={-76} width={20} height={7} rx={2} fill="#64748b" />{b.id === 'stone' && <path d="M4 2l10 -5M4 -2l8 -10" stroke="#ffc02e" strokeWidth="2.6" strokeLinecap="round" />}</g>}
+              {k !== undefined && k < 1 && <g transform={`translate(${nx} 152) rotate(24)`}><path d="M-4 -70H4V-10L0 0L-4 -10Z" fill="url(#i2-steel)" /><rect x={-10} y={-76} width={20} height={7} rx={2} fill="#64748b" /><Grip x={0} y={-50} a={-80} s={0.9} len={120} />{b.id === 'stone' && <path d="M4 2l10 -5M4 -2l8 -10" stroke="#ffc02e" strokeWidth="2.6" strokeLinecap="round" />}</g>}
               <Txt x={x + 50} y={222} size={18}>{b.name}</Txt>
               {took && b.id === 'stone' && <><circle cx={x + 88} cy={122} r={14} fill="#16a34a" /><path d={`M${x + 81} 122l5 5l8 -9`} stroke="#fff" strokeWidth="3.4" fill="none" strokeLinecap="round" /></>}
               {!busy && !took && (pick || k === undefined) && <Hot x={x + 50} y={158} r={46} label={`${pick ? 'Take' : 'Scratch'} the ${b.name.toLowerCase()}`} onTap={() => tap(b.id)} />}
@@ -80,7 +82,7 @@ export default function Floor({ onDone }: LevelProps) {
   return (
     <>
       <SchoolStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[part] : 'Which one is harder? Tap it!'} hint={step === 0 ? 'Tap the dashed circles.' : 'The harder one can scratch the other one.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.hard }} step={step} steps={2} todo={step === 0 ? TODO[part] : 'Which one is harder? Tap it!'} hint={step === 0 ? 'Tap the dashed circles.' : 'The harder one can scratch the other one.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <Scratch pick={part === 'pick'} onAll={() => setPart('pick')} onPick={() => setTimeout(() => setPart('clip'), 1300)} />}
         {step === 0 && part === 'clip' && <HardClip onEnd={() => finish(0)} />}
         {step === 1 && !done && <Duel rounds={ROUNDS} bar="hardness" color="#7c3aed" onDone={() => finish(1)} />}

@@ -5,6 +5,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Cow, Drone, Graph, Hills, Hut, Jeep, MapPic } from './art'
+import { MEETS } from './meet'
 import { COW, DOLMA, NIMA, PEMA, stop } from './cast'
 import { HARD } from './hard'
 
@@ -18,6 +19,7 @@ const Strip = ({ children }: { children?: ReactNode }) => <g><Hills /><path d="M
 const Speedo = ({ x, y, v }: { x: number; y: number; v: number }) => <Pill x={x} y={y} w={104} fill="#fde68a">{`${v.toFixed(0)} m/s`}</Pill>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🚁', title: 'The medicine drone',
   intro: 'A landslide has cut off a village in the mountains. A small girl is ill, and no car gets through. But the health post has a drone. Can you bring the medicine?',
   look: { label: 'Fly like a pilot', steps: [['📍', 'Where?'], ['💨', 'Velocity'], ['🚀', 'Acceleration'], ['📈', 'Graphs'], ['🛑', 'Stopping']] },

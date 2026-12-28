@@ -15,6 +15,7 @@ import { ANITA, flipped } from './cast'
 import type { Pole } from './cast'
 import { PushClip } from './clips'
 import { Beam, Force, Pill, TrainOver, Upright, TrainStrip } from './Track'
+import { MEETS } from './meet'
 
 // 🧲 Level 1, one idea: same poles push, different poles pull. First a small train over one magnet on the table: turn the
 // magnet and let go. Then the big train over five magnets: every S must be turned round.
@@ -111,7 +112,7 @@ export default function Float({ onDone }: LevelProps) {
   return (
     <>
       <TrainStrip at={0} />
-      <Coach step={step} steps={2} todo={step === 0 ? FIRST[part] : TODO2[red ? 'go' : 'fix']} hint={step === 0 ? 'Tap the dashed circle or the green button.' : 'Blue S on top is wrong. Tap it.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.ends }} step={step} steps={2} todo={step === 0 ? FIRST[part] : TODO2[red ? 'go' : 'fix']} hint={step === 0 ? 'Tap the dashed circle or the green button.' : 'Blue S on top is wrong. Tap it.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <Table part={part} onDown={() => setPart('turn')} onTurn={() => setPart('again')} onUp={() => setPart('clip')} />}
         {step === 0 && part === 'clip' && <PushClip onEnd={() => finish(0)} />}
         {step === 1 && <Big onRed={() => setRed(true)} onUp={() => finish(1)} />}

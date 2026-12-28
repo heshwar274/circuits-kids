@@ -6,6 +6,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Boat, Hill, Lit, Phase, Sat, Sun } from './art'
 import { AAJI, GAURI, MONTH, nameOf, SOHAM } from './cast'
+import { MEETS } from './meet'
 
 // 🌙 Class 8, Chapter 11: a flood has washed away the calendar of the village. The food boat comes "at the next full Moon".
 // Can the sky tell the date? Phases, why they happen, when the Moon rises, calendars, leap years and satellites.
@@ -16,6 +17,7 @@ const num = (a: string) => <Txt x={0} y={9} size={24}>{a}</Txt>
 const Orbit = ({ p, t }: { p: number; t: number }) => { const a = Math.PI + p * 2 * Math.PI, x = 215 + Math.cos(a) * 92, y = 128 - Math.sin(a) * 92; return <Space t={t}><Sun x={-14} y={128} r={56} t={t} />{[40, 84, 172, 216].map((q) => <path key={q} d={`M54 ${q}h26m-8 -6l8 6l-8 6`} stroke="#fde047" strokeWidth="4" fill="none" />)}<circle cx={215} cy={128} r={92} fill="none" stroke="#64748b" strokeWidth="2.4" strokeDasharray="6 7" /><EarthBall x={215} y={128} r={24} /><Lit x={x} y={y} r={15} from={-1} /><path d={`M${215 + Math.cos(a) * 32} ${128 - Math.sin(a) * 32}L${215 + Math.cos(a) * 68} ${128 - Math.sin(a) * 68}`} stroke="#4ade80" strokeWidth="4" strokeDasharray="5 5" /><rect x={336} y={62} width={112} height={132} rx={14} fill="#111b3d" stroke="#94a3b8" strokeWidth="3" /><Txt x={392} y={84} size={15} fill="#cbd5e1">you see</Txt><Phase x={392} y={138} r={38} p={p} /></Space> }
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🌙', title: 'The village without a calendar',
   intro: 'A flood has washed everything away: phones, clocks, calendars. The food boat comes “at the next full Moon”. When is that? Can the sky tell us?',
   look: { label: 'Read the sky', steps: [['🌓', 'Phases'], ['💡', 'Why?'], ['🕖', 'Rising'], ['📅', 'Calendar'], ['🛰️', 'Leap day']] },

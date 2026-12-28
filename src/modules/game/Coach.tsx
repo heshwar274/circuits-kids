@@ -4,6 +4,8 @@ import { canSpeak } from '../../narrator'
 import { spokenRule } from '../../voiceLines'
 import { isResting, useHearMiss, useScore } from '../score'
 import { useVoice } from '../voice'
+import { Meet } from './Meet'
+import type { MeetPart } from './Meet'
 
 // 🗣️ The coach of a mission level, made for students who do not read: they start playing at once.
 // - The task is one short line, and it is SPOKEN as soon as it appears.
@@ -24,10 +26,14 @@ type Props = {
   onNext: () => void
   last: string // said on the button of the last step
   patience?: number // seconds before the hint: more for a step that needs trying out
+  meet?: Record<number, MeetPart> // step → what the student meets BEFORE it is asked (the rule in Meet.tsx)
   children: ReactNode
 }
 
-export default function Coach({ step, steps, todo, hint, result, onNext, last, patience = STUCK, children }: Props) {
+export default function Coach({ step, steps, todo: task, hint, result, onNext, last, patience = STUCK, meet, children }: Props) {
+  const [met, setMet] = useState<number[]>([]) // the steps whose glimpse was seen
+  const glimpse = result || met.includes(step) ? undefined : meet?.[step]
+  const todo = glimpse?.todo ?? task
   const { say, quiet, toggle } = useVoice()
   const { help } = useScore()
   const [stuck, setStuck] = useState(false)
@@ -53,7 +59,7 @@ export default function Coach({ step, steps, todo, hint, result, onNext, last, p
 
   // stuck: after a while, say it again with a hint
   useEffect(() => {
-    if (result) return
+    if (result || glimpse) return
     let left = patience
     const t = setInterval(() => {
       if (isResting() || --left > 0) return // only the time in which there is something to do counts
@@ -67,7 +73,7 @@ export default function Coach({ step, steps, todo, hint, result, onNext, last, p
       setStuck(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todo, result, step])
+  }, [todo, result, step, !glimpse])
 
   return (
     <div className="space-y-3">
@@ -90,7 +96,7 @@ export default function Coach({ step, steps, todo, hint, result, onNext, last, p
           {stuck && <p className="mt-1 text-lg font-bold">💡 {hint}</p>}
         </div>
       )}
-      {children}
+      {glimpse ? <Meet key={`meet${step}`} p={glimpse} onOk={() => setMet([...met, step])} /> : children}
       {result && (
         <div role="status" data-with className="space-y-2 rounded-2xl bg-white p-4">
           <p className="rounded-2xl bg-violet-100 px-4 py-3 text-center text-2xl font-extrabold text-violet-800 sm:text-3xl">{result.rule}</p>

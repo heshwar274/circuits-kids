@@ -5,6 +5,7 @@ import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Amoeba, AnimalCell, Clinic, Cup, Lens, Mould, Nerve, Onion, PlantCell, Rod, Scope, Square, Virus, Yeast } from './art'
 import { ASHA, CHACHA, GITA, VEER } from './cast'
+import { MEETS } from './meet'
 
 // 🦠 Class 8, Chapter 2: after the festival of Chandpur five people are ill. What did they all do yesterday? A drop of sharbat goes
 // under the microscope: cells, their parts, their shapes, the kinds of tiny living things, and the ones that help us.
@@ -13,6 +14,7 @@ const FIVE = [[70, CHACHA, 'I sold sweets and drank sharbat.'], [150, GITA, 'I d
 const Dough = ({ k }: { k: number }) => <g><path d="M160 90H300L284 190H176Z" fill="#cbd5e1" /><path d={`M${166} ${150 - k * 10}Q230 ${128 - k * 92} ${294} ${150 - k * 10}L284 188H176Z`} fill="#f3dba7" stroke="#d6b06a" strokeWidth="3" />{Array.from({ length: 14 }, (_, i) => <circle key={i} cx={186 + rnd(i) * 88} cy={176 - rnd(i, 2) * (24 + k * 54)} r={k * (3 + rnd(i, 3) * 6)} fill="#fff8e1" stroke="#d6b06a" strokeWidth="1.6" />)}</g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🦠', title: 'The secret of the drop',
   intro: 'Yesterday Chandpur had a wonderful festival. This morning five people are ill! What did they all do yesterday? The answer is too small for your eyes.',
   look: { label: 'The way to the secret', steps: [['🔬', 'Look'], ['🏭', 'Inside'], ['🧬', 'Shape'], ['👥', 'Who?'], ['🥣', 'Helpers']] },

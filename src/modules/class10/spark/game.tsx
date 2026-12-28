@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Bulb, Heater, Loop, Meter, Room, Village, Wire } from './art'
+import { MEETS } from './meet'
 import { ABI, DORJE, PEMA, R } from './cast'
 import { HARD } from './hard'
 
@@ -16,6 +17,7 @@ const bar = (w: number, h: number, c = '#c2703a') => <rect x={-w / 2} y={-h / 2}
 const Lamps = ({ par, out, t }: { par: boolean; out: boolean; t: number }) => { const X = [170, 270, 370]; return <g><rect width={460} height={264} fill="#172033" /><rect x={36} y={80} width={52} height={60} rx={6} fill="#16a34a" /><Txt x={62} y={116} size={17} fill="#fff">12 V</Txt>{par ? <g stroke="#c2703a" strokeWidth="7" fill="none"><path d="M62 80V34H370M62 140V186H370" />{X.map((x) => <path key={x} d={`M${x} 34V186`} />)}</g> : <path d="M62 80V44H410V176H62V140" stroke="#c2703a" strokeWidth="7" fill="none" />}{X.map((x, i) => <Bulb key={x} x={x} y={par ? 106 : 44} lit={out && (i === 1 || !par) ? 0 : par ? 0.9 : 0.35} broken={out && i === 1} s={0.95} />)}{!(out && !par) && Array.from({ length: 6 }, (_, i) => <circle key={i} cx={mix(62, par ? 170 : 410, (t * 0.4 + i / 6) % 1)} cy={par ? 34 : 176} r={5} fill="#fde047" />)}</g> }
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '💡', title: 'The first lamp in the village',
   intro: 'High in the mountains Pema reads by an oil lamp. Then the first electric cable comes! All dance under the bright lamp. Suddenly: ping! Dark. Why did it break?',
   look: { label: 'Tame the current', steps: [['🌊', 'The push'], ['📏', 'The law'], ['🧵', 'The wire'], ['🔀', 'The ways'], ['🧾', 'The bill']] },
@@ -45,7 +47,7 @@ const GAME = modernGame({
       emoji: '📏', title: 'The law of the lamp', idea: 'Ohm’s law', story: 'Dorje reads the writing on a new lamp: “12 V, 3 A”. Its thin wire brakes the current: resistance, 4 ohm. “But the box in our village gives 24 volt …!”',
       steps: [
         { rule: 'V = I × R', saw: 'With 12 V exactly 3 A flowed. With 16 V it was too much, ping!', means: 'Ohm’s law: V = I × R (at constant temperature). 12 V ÷ 4 Ω = 3 A.', parts: [
-          { kind: 'drag', todo: `The lamp has ${R} Ω and needs exactly 3 A. Which voltage do you set?`, hint: 'V = I × R', label: 'Volt', from: [90, 236], to: [370, 236], min: 4, max: 20, step: 4, start: 4, go: '💡 Switch on', secs: 3, h: 256, show: (v) => `${v} V`, judge: (v) => (v === 12 ? '' : v < 12 ? `Only ${v / R} A: the light is too weak to read.` : `${v / R} A: too much! The thin wire melts. Ping!`), draw: (v, s, t) => { const on = s > 0, dead = on && v > 12 && s > 1.4; return <Loop v={v} i={on && !dead ? v / R : 0} t={t} lit={on ? v / 14 : 0} broken={dead}><Meter x={230} y={100} v={on && !dead ? v / R : 0} max={6} unit="A" /></Loop> } }] },
+          { kind: 'drag', todo: `The lamp has ${R} Ω and needs exactly 3 A. Which voltage do you set?`, hint: 'V = I × R', label: 'Volt', from: [90, 236], to: [370, 236], min: 4, max: 20, step: 4, start: 4, go: '💡 Switch on', secs: 3, h: 256, show: (v) => `${v} V`, judge: (v) => (v === 12 ? '' : v < 12 ? `Only ${v / R} A: the light is too weak to read.` : `${v / R} A: too much! The thin wire melts. Ping!`), draw: (v, s, t) => { const on = s > 0, dead = on && v > 12 && s > 1.4; return <Loop v={v} i={on && !dead ? v / R : 0} t={t} lit={on ? v / 14 : 0} broken={dead}><Meter x={230} y={160} v={on && !dead ? v / R : 0} max={6} unit="A" /></Loop> } }] },
         { rule: 'A straight line', saw: 'Double voltage, double current: the points lay on one straight line through zero.', means: 'The V–I graph of a normal wire is a straight line through zero. The steeper V against I, the bigger R.', parts: [
           { kind: 'quiz', items: [{ id: 'same', name: 'It stays the same', art: big('=', 32) }, { id: 'dbl', name: 'It doubles', art: big('× 2', 22) }, { id: 'half', name: 'It halves', art: big('÷ 2', 22) }], rounds: [{ todo: 'You double the voltage from 6 V to 12 V. The resistance stays. What does the current do?', right: 'dbl', wrong: 'I = V ÷ R. Twice the push!' }], draw: (_, k) => <g><rect width={460} height={264} fill="#f8fafc" /><path d="M90 20V180H420" stroke="#1f2937" strokeWidth="5" fill="none" /><Txt x={60} y={36} size={18}>V</Txt><Txt x={430} y={200} size={18}>I</Txt>{[1, 2, 3, 4].map((i) => k > i * 0.2 - 0.1 && <circle key={i} cx={90 + i * 72} cy={180 - i * 36} r={9} fill="#dc2626" />)}<path d={`M90 180L${mix(90, 400, k)} ${mix(180, 25, k)}`} stroke="#2563eb" strokeWidth="5" /></g> }] },
       ],

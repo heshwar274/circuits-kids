@@ -18,6 +18,7 @@ import { MuscleView } from './Body'
 import { ProteinClip } from './clips'
 import { player } from './team'
 import { TeamStrip } from './TeamStrip'
+import { MEETS } from './meet'
 
 // 💪 Level 2, one idea: protein builds and repairs the body. The violet test finds the protein foods, the clip shows how
 // they close a torn muscle; then the student packs a lunch box and watches Meera's muscle for a week.
@@ -70,7 +71,7 @@ export default function Muscle({ onDone }: LevelProps) {
   return (
     <>
       <TeamStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[part] : running ? 'One week goes by. Watch her muscle!' : 'Pack three foods that heal her arm.'} hint={step === 0 ? 'Tap the dashed circles.' : 'Take seeds, nuts and milk. Leave the packets.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.protein }} step={step} steps={2} todo={step === 0 ? TODO[part] : running ? 'One week goes by. Watch her muscle!' : 'Pack three foods that heal her arm.'} hint={step === 0 ? 'Tap the dashed circles.' : 'Take seeds, nuts and milk. Leave the packets.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <DropLab label="Four foods and the liquid for the protein test" liquid="Protein test" bottle="#38a3e8" samples={SAMPLES} wrong="The drop on the apple stayed blue. It has nearly no protein." onTested={() => setPart('find')} onFound={() => setTimeout(() => setPart('clip'), 1500)} />}
         {step === 0 && part === 'clip' && <ProteinClip onEnd={() => finish(0)} />}
         {step === 1 && (

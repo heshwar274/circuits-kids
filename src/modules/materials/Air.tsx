@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { Room } from '../art/Places'
 import Coach from '../game/Coach'
@@ -14,6 +15,7 @@ import { AirClip } from './clips'
 import { SchoolStrip } from './School'
 import { Thing } from './things'
 import type { Stuff } from './things'
+import { MEETS } from './meet'
 
 // 🎈 Level 5, one idea: matter takes up space and has weight. The "empty" glass is full of air: the paper in it stays dry under water.
 // The clip weighs a balloon. Then: matter or not?
@@ -43,7 +45,7 @@ function Glass({ onDown, onOut, down }: { down: boolean; onDown: () => void; onO
       <Stage w={460} h={262} label={go === 2 ? 'The paper in the glass is dry' : down ? 'The glass is under water. Inside is air' : 'A glass upside down over a bowl of water, with paper in it'}>
         <Room floor={226} shelf={false}>
           <path d="M96 104V214Q96 230 114 230H346Q364 230 364 214V104" fill="#dff1fb" opacity="0.7" /><path d={`M98 ${132 - k * 10}H362V214Q362 228 346 228H114Q98 228 98 214Z`} fill="#4fb4e8" opacity="0.75" />
-          <g transform={`translate(230 ${y})`}><path d="M-50 0H50L58 92H-58Z" fill={k > 0.3 ? '#f4fbff' : '#eef7fc'} opacity="0.92" />{k > 0.85 && <path d="M-56.6 78H56.6L58 92H-58Z" fill="#4fb4e8" opacity="0.8" />}<path d="M-50 0H50L58 92H-58Z" fill="none" stroke="#7fb0cc" strokeWidth="4" /><path d="M-28 6Q-34 34 -10 38Q18 44 28 26Q36 8 20 5Z" fill="#fff" stroke="#c4ccd6" strokeWidth="2" /><path d="M-14 12L4 30M6 10L20 24" stroke="#c4ccd6" strokeWidth="2" /><path d="M-38 12L-44 76" stroke="#fff" strokeWidth="6" opacity="0.7" strokeLinecap="round" /></g>
+          <g transform={`translate(230 ${y})`}><path d="M-50 0H50L58 92H-58Z" fill={k > 0.3 ? '#f4fbff' : '#eef7fc'} opacity="0.92" />{k > 0.85 && <path d="M-56.6 78H56.6L58 92H-58Z" fill="#4fb4e8" opacity="0.8" />}<path d="M-50 0H50L58 92H-58Z" fill="none" stroke="#7fb0cc" strokeWidth="4" /><path d="M-28 6Q-34 34 -10 38Q18 44 28 26Q36 8 20 5Z" fill="#fff" stroke="#c4ccd6" strokeWidth="2" /><path d="M-14 12L4 30M6 10L20 24" stroke="#c4ccd6" strokeWidth="2" /><path d="M-38 12L-44 76" stroke="#fff" strokeWidth="6" opacity="0.7" strokeLinecap="round" /><Grip x={0} y={-4} a={-84} len={170} /></g>
           <path d={`M98 ${132 - k * 10}H362`} stroke="#fff" strokeWidth="3" opacity="0.7" /><path d="M96 104V214Q96 230 114 230H346Q364 230 364 214V104" fill="none" stroke="#7fb0cc" strokeWidth="5" />
           {go === 1 && s > 1.6 && <Pill x={406} y={150} w={66}>air</Pill>}{go === 1 && s > 1.6 && <path d="M372 150H296" stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />}
           {go === 2 && s > 1.6 && <Pill x={398} y={70} w={92} fill="#16a34a" ink="#fff">Dry!</Pill>}
@@ -71,7 +73,7 @@ export default function Air({ onDone }: LevelProps) {
   return (
     <>
       <SchoolStrip at={4} />
-      <Coach step={step} steps={2} todo={step === 0 ? TODO[part] : q.todo} hint={step === 0 ? 'Tap the green button.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.matter }} step={step} steps={2} todo={step === 0 ? TODO[part] : q.todo} hint={step === 0 ? 'Tap the green button.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && part !== 'clip' && <Glass down={part === 'down'} onDown={() => setPart('down')} onOut={() => setPart('clip')} />}
         {step === 0 && part === 'clip' && <AirClip onEnd={() => finish(0)} />}
         {step === 1 && (

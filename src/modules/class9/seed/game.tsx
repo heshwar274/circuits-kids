@@ -5,6 +5,7 @@ import { Pill } from '../../game/ui'
 import { Tree } from '../../art/Nature'
 import { Bloom, Bread, Cut, Garden, Gourd, Potato, Rose, Soil, Womb, Yeast } from './art'
 import { AMMA, AMMU, PAATI, SIZE } from './cast'
+import { MEETS } from './meet'
 import { Txt } from '../../kit'
 import { Grip } from '../../game/RealParts'
 
@@ -19,6 +20,7 @@ const twig = <g><path d="M-14 20L10 -18" stroke="#7c4a1d" strokeWidth="5" /><ell
 const Boat = ({ k, id }: { k: number; id: string }) => <Soil>{id === 'peel' ? <path d="M204 190Q230 168 256 186" stroke={k > 0.5 ? '#5b3a1e' : '#a8763f'} strokeWidth={k > 0.5 ? 4 : 7} fill="none" strokeLinecap="round" /> : <Potato x={230} y={184} eyes={id === 'eye'} s={0.95} rot={id === 'eye' ? 0 : k} />}{id === 'eye' && k > 0 && <g><path d={`M230 168V${mix(168, 70, k)}`} stroke="#57a94c" strokeWidth="6" />{[0, 1, 2, 3].map((i) => k > 0.3 + i * 0.15 && <ellipse key={i} cx={230 + (i % 2 ? 18 : -18)} cy={mix(168, 70, k) + 8 + i * 13} rx={16} ry={8} fill="#6abf5b" transform={`rotate(${i % 2 ? -24 : 24} ${230 + (i % 2 ? 18 : -18)} ${mix(168, 70, k) + 8 + i * 13})`} />)}{k > 0.7 && [[150, 200], [310, 204], [180, 236], [286, 236]].map(([x, y]) => <Potato key={x} x={x} y={y} s={(k - 0.7) * 2} />)}</g>}{id !== 'eye' && id && k > 0.5 && <Pill x={230} y={226} w={120} fill="#fecaca">{id === 'peel' ? 'it dries out' : 'it rots'}</Pill>}</Soil>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🌻', title: 'The garden with three plants',
   intro: 'Grandmother’s garden was full of colours. Then came a year without rain. Only three plants are left. How can three become a whole garden again?',
   look: { label: 'Make life from life', steps: [['🍞', 'Alone'], ['🥔', 'From a piece'], ['🐝', 'The flower'], ['🌱', 'The seed'], ['👶', 'The human']] },

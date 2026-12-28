@@ -4,6 +4,7 @@ import { modernGame } from '../../game/modern'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
 import { Bench, Coil, Compass, Crane, EndOn, Field, Force, Hall, Hand, House, Motor, Plain } from './art'
+import { MEETS } from './meet'
 import { angleAt, HANS, KARL, LENE, TARA } from './cast'
 
 // 🧲 Class 10, Chapter 12: true story, 1820. A wire, a battery, and by chance a compass beside it. The needle jumps! Who moved it?
@@ -15,6 +16,7 @@ const arrow = (d: number) => <path transform={`rotate(${d})`} d="M-20 0H18m-10 -
 const Table = ({ on, t }: { on: number; t: number }) => <g><rect x={150} y={170} width={190} height={12} fill="#5f4630" /><path d="M166 182V240M324 182V240" stroke="#5f4630" strokeWidth="9" /><rect x={166} y={134} width={34} height={36} rx={4} fill="#a16207" /><path d="M200 146H318V170" stroke="#c2703a" strokeWidth="5" fill="none" /><Compass x={268} y={150} a={-90 + on * 60 + Math.sin(t * 9) * on * 5} s={0.8} /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🧲', title: 'The needle that jumped',
   intro: 'Copenhagen, 1820, a true story: a teacher shows his students a battery and a wire. By chance a compass lies beside it, and its needle jumps! There is no magnet. Who moved it?',
   look: { label: 'Follow the needle', steps: [['🧭', 'The field'], ['➰', 'The wire'], ['🏗️', 'The coil'], ['⚙️', 'The force'], ['🏠', 'At home']] },
@@ -95,7 +97,7 @@ const GAME = modernGame({
       { text: 'The metal case of a hair dryer has a fault. Where should the current go?', right: 'ea', wrong: 'Which way is safe for you?', cols: 2, items: [{ id: 'you', name: 'Through your hand', art: big('✋', 28) }, { id: 'ea', name: 'Into the earth, by the green wire', art: dot('#16a34a') }], draw: (k, t) => <House>{k > 0 && [0, 1, 2, 3].map((i) => <circle key={i} cx={280 - ((t * 90 + i * 70) % 280)} cy={138} r={7} fill="#fde047" />)}</House> },
       { text: 'Which part of a fan turns current into motion?', right: 'mo', wrong: 'A loop of wire in a field, that turns …', cols: 2, items: [{ id: 'mo', name: 'A motor', art: big('⚙️', 26) }, { id: 'fu', name: 'A fuse', art: <g><rect x={-22} y={-9} width={44} height={18} rx={6} fill="#fff" stroke="#475569" strokeWidth="3" /><path d="M-14 0H14" stroke="#f97316" strokeWidth="2.4" /></g> }], draw: (k, t) => <Motor a={k > 0 ? t * 4 : 0.5} on={k > 0} /> },
     ],
-    tale: [{ text: 'In July 1820 he writes to all of Europe: “The current moves the needle!”', go: '🚇 And today?', cheer: true, draw: (s, t) => <Hall><Table on={1} t={t} /><Buddy p={HANS} x={90} y={246} s={1.5} t={t} wave />{[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${mix(130, 200 + i * 80, ease(s, 0.3 + i * 0.3, 2 + i * 0.3))} ${mix(150, 40 + (i % 2) * 34, ease(s, 0.3 + i * 0.3, 2 + i * 0.3))})`}><rect x={-20} y={-13} width={40} height={26} fill="#fff" stroke="#8a6a44" strokeWidth="2.4" /><path d="M-20 -13L0 4L20 -13" stroke="#8a6a44" strokeWidth="2.4" fill="none" /></g>)}</Hall> }, { text: 'Every motor in the world began with this little needle. Tara’s crane, too!', go: '🧲 And today, with me?', cheer: true, draw: (s, t) => <Crane turns={500} on lift={ease(s, 0.3, 2)}><Buddy p={TARA} x={80} y={246} s={1.45} t={t} wave /><Bubble x={96} y={60} text="Up it goes!" w={128} /></Crane> }],
+    tale: [{ text: 'In July 1820 he writes to all of Europe: “The current moves the needle!”', go: '🚇 And today?', cheer: true, draw: (s, t) => <Hall><Table on={1} t={t} /><Buddy p={HANS} x={90} y={246} s={1.5} t={t} wave />{[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${196 + i * 4} ${166 - i * 5})`} opacity={ease(s, 0.4 + i * 0.6, 0.8 + i * 0.6)}><rect x={-20} y={-13} width={40} height={26} fill="#fff" stroke="#8a6a44" strokeWidth="2.4" /><path d="M-20 -13L0 4L20 -13" stroke="#8a6a44" strokeWidth="2.4" fill="none" /></g>)}</Hall> }, { text: 'Every motor in the world began with this little needle. Tara’s crane, too!', go: '🧲 And today, with me?', cheer: true, draw: (s, t) => <Crane turns={500} on lift={ease(s, 0.3, 2)}><Buddy p={TARA} x={80} y={246} s={1.45} t={t} wave /><Bubble x={96} y={60} text="Up it goes!" w={128} /></Crane> }],
     same: { title: 'The needle and you', text: 'The invisible field is all around you.', heads: ['🧲 In the story', '🙂 With you'], rows: [['Needle by the magnet', 'Magnet on the fridge'], ['Needle by the wire', 'Compass app at a loudspeaker'], ['Crane without a hook', 'The doorbell, a relay click'], ['Loop that turns', 'Fan, mixer, scooter'], ['Green wire, fuse', 'Third pin of the plug']], go: '🧲 I see the field!' },
     sum: { concept: 'Magnetic effects of current', short: 'Current makes a field, and a field pushes current.', did: 'You went from a needle to a crane.', learnt: ['Field lines', 'Right-hand rule', 'Solenoid and electromagnet', 'Fleming’s left hand, motor', 'Live, neutral, earth, fuse'], real: 'A lucky chance, but only because he looked closely and asked: why?' },
   },

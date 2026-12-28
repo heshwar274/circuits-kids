@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Buddy } from '../art/Creatures'
@@ -45,7 +46,7 @@ function Try({ onRight }: { onRight: () => void }) {
     <>
       <Stage w={460} h={250} label={way === 'sun' ? 'The water gets less and white salt stays' : way === 'filter' ? 'The water runs through the cloth and is still salty' : 'Salty water in a glass'}>
         <Yard floor={210}><circle cx={398} cy={44} r={24} fill="#ffd23f" /><Buddy p={RANI} x={70} y={242} s={1.4} t={t} feel={way && s > 3.4 && way !== 'sun' ? 'sad' : 'think'} />
-          {way === 'filter' ? <g><path d="M196 74H324L272 130V150H248V130Z" fill="#fff" stroke="#cbd5e1" strokeWidth="4" />{k < 1 && <path d="M260 34V120M260 152V190" stroke="#8fd6f7" strokeWidth="8" strokeDasharray="12 7" strokeDashoffset={-t * 70} />}<Jar x={260} y={236} w={110} h={76} clear={1} full={k * 0.8} />{s > 3 && <Pill x={390} y={190} w={122} fill="#e11d48" ink="#fff">still salty</Pill>}</g>
+          {way === 'filter' ? <g><path d="M196 74H324L272 130V150H248V130Z" fill="#fff" stroke="#cbd5e1" strokeWidth="4" />{k < 1 && <path d="M260 34V120M260 152V190" stroke="#8fd6f7" strokeWidth="8" strokeDasharray="12 7" strokeDashoffset={-t * 70} />}<g transform={`translate(292 ${k < 1 ? 30 : 8}) rotate(${k < 1 ? -72 : 0})`}><path d="M-20 -24L-15 24H15L20 -24Z" fill="#8fd6f7" opacity="0.85" stroke="#6b94aa" strokeWidth="3" /></g><Grip x={300} y={k < 1 ? 34 : 12} a={-14} s={0.85} len={190} /><Jar x={260} y={236} w={110} h={76} clear={1} full={k * 0.8} />{s > 3 && <Pill x={390} y={190} w={122} fill="#e11d48" ink="#fff">still salty</Pill>}</g>
             : <g><Jar x={260} y={232} w={way === 'sun' ? 190 : 120} h={way === 'sun' ? 74 : 150} clear={1} full={way === 'sun' ? 0.8 * (1 - k) : 0.8} />{way === 'sun' && <><Crystals x={262} y={228} w={160} k={ease(s, 1.6, 3.4)} />{k < 1 && [0, 1, 2, 3, 4, 5].map((i) => { const f = (t * 0.5 + i / 6) % 1; return <path key={i} d={`M${190 + i * 28} ${mix(160, 40, f)}q6 -8 0 -15`} stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" opacity={1 - f} /> })}{s > 3 && <Pill x={262} y={120} w={84}>salt!</Pill>}</>}{way === 'wait' && s > 3 && <Pill x={394} y={150} w={122} fill="#e11d48" ink="#fff">nothing</Pill>}</g>}
         </Yard>
       </Stage>

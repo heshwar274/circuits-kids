@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import { DADI } from './cast'
 import { Buddy } from '../art/Creatures'
@@ -15,6 +16,7 @@ import type { LevelProps } from '../types'
 import { MozClip } from './clips'
 import { Frog, Garden, GardenStrip, Mosquito } from './parts'
 import type { Stage4 } from './parts'
+import { MEETS } from './meet'
 
 // 🦟 Level 5, one idea: many animals change their body while they grow up (life cycle). The clip shows where mosquitoes come from; so the
 // student empties every bit of still water. Then the frog's four faces in the right order.
@@ -32,7 +34,7 @@ function Empty({ onAll }: { onAll: () => void }) {
   return (
     <Stage w={460} h={262} label={`Dadi's garden. ${n} of 5 places are empty`}>
       <Garden floor={170}><Buddy p={DADI} x={220} y={176} s={1} t={t} feel={n === 5 ? 'happy' : 'sad'} wave={n === 5} />
-        {SPOTS.map((p, i) => { const k = i in out ? ease(out[i], 0, 0.8) : 0; return <g key={p.name}><g transform={`translate(${p.x} ${p.y}) rotate(${Math.sin(k * Math.PI) * -30})`}><Spot i={i} k={k} /></g>{k > 0 && k < 1 && <path d={`M${p.x - 22} ${p.y}q-20 6 -22 26`} stroke="#6cc3ef" strokeWidth="9" fill="none" strokeLinecap="round" />}{!(i in out) ? <Hot x={p.x} y={p.y - 8} r={36} label={`Empty the ${p.name}`} onTap={() => { click(); setOut({ ...out, [i]: 0 }); if (n === 4) { cheer(); setTimeout(onAll, 1800) } else beep() }} /> : null}</g> })}
+        {SPOTS.map((p, i) => { const k = i in out ? ease(out[i], 0, 0.8) : 0; return <g key={p.name}><g transform={`translate(${p.x} ${p.y}) rotate(${Math.sin(k * Math.PI) * -30})`}><Spot i={i} k={k} /></g>{k > 0 && k < 1 && <path d={`M${p.x - 22} ${p.y}q-20 6 -22 26`} stroke="#6cc3ef" strokeWidth="9" fill="none" strokeLinecap="round" />}{k > 0 && k < 1 && <Grip x={p.x + 24} y={p.y - 14} a={-52} s={0.7} len={170} />}{!(i in out) ? <Hot x={p.x} y={p.y - 8} r={36} label={`Empty the ${p.name}`} onTap={() => { click(); setOut({ ...out, [i]: 0 }); if (n === 4) { cheer(); setTimeout(onAll, 1800) } else beep() }} /> : null}</g> })}
         {Array.from({ length: 10 - n * 2 }, (_, i) => <Mosquito key={i} x={60 + ((i * 97) % 350)} y={50 + ((i * 53) % 90)} t={t + i} s={0.8} />)}<Pill x={62} y={28} w={92}>{`${n} of 5`}</Pill></Garden>
     </Stage>
   )
@@ -53,7 +55,7 @@ export default function Mosquitoes({ onDone }: LevelProps) {
   return (
     <>
       <GardenStrip at={4} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'So many mosquitoes! Where do they come from? Watch!' : 'They need still water. Find it all and empty it!') : ROUNDS[r.n].todo} hint={step === 0 ? 'Tap the dashed circles.' : ROUNDS[r.n].wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.frog }} step={step} steps={2} todo={step === 0 ? (clip ? 'So many mosquitoes! Where do they come from? Watch!' : 'They need still water. Find it all and empty it!') : ROUNDS[r.n].todo} hint={step === 0 ? 'Tap the dashed circles.' : ROUNDS[r.n].wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && clip && <MozClip onEnd={() => setClip(false)} />}
         {step === 0 && !clip && <Empty onAll={() => finish(0)} />}
         {step === 1 && (

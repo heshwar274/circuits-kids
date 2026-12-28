@@ -2,7 +2,7 @@ import { mix } from '../../game/ease'
 import type { Hard } from '../../game/ModernParts'
 import { Pill } from '../../game/ui'
 import { Txt } from '../../kit'
-import { Bulb, Heater, Loop, Room, Village } from './art'
+import { Bulb, Heater, Loop, Room } from './art'
 import { Dark, Mixed, Lines, Pull, Bill } from './hardArt'
 
 // 🎓 The harder steps of “The first lamp in the village” (Class 10): cases with linked steps, the result of one step is needed in the next.
@@ -40,7 +40,7 @@ export const HARD: Hard = {
     ] },
   ],
   choices: [
-    { text: 'Two lamps for 220 V, one with 40 W and one with 100 W, are put in SERIES. Which one shines brighter?', right: 'f', wrong: 'Same current in both! So the one with the bigger resistance, R = V² ÷ P, gets more power.', cols: 2, items: [{ id: 'f', name: 'The 40 W lamp', art: word('40 W') }, { id: 'h', name: 'The 100 W lamp', art: word('100 W', 17) }], draw: (k) => <Dark><path d="M20 180V104H440V180" stroke="#c2703a" strokeWidth="7" fill="none" /><Bulb x={150} y={90} s={1.2} lit={k * 1.1} /><Bulb x={310} y={90} s={1.2} lit={k * 0.35} /><Pill x={150} y={160} w={70}>40 W</Pill><Pill x={310} y={160} w={76}>100 W</Pill></Dark> },
-    { text: 'Two equal heaters on one battery: first in series, then in parallel. How much more heat per second in PARALLEL?', right: 'q', wrong: 'Series: 2R. Parallel: R ÷ 2. Then P = V² ÷ R.', items: [{ id: 's', name: 'The same', art: word('=', 30) }, { id: 'd', name: 'Twice as much', art: word('× 2') }, { id: 'q', name: 'Four times as much', art: word('× 4') }], draw: (k, t) => <Village t={t} lights={k}><g transform="translate(100 40) scale(0.56)"><Heater k={k} t={t} /></g></Village> },
+    { text: 'Two lamps for 220 V, one with 40 W and one with 100 W, are put in SERIES. Which one shines brighter?', right: 'f', wrong: 'Same current in both! So the one with the bigger resistance, R = V² ÷ P, gets more power.', cols: 2, items: [{ id: 'f', name: 'The 40 W lamp', art: word('40 W') }, { id: 'h', name: 'The 100 W lamp', art: word('100 W', 17) }], draw: (k) => <Dark><path d="M190 214H40V104H420V214H270" stroke="#c2703a" strokeWidth="7" fill="none" /><rect x={186} y={196} width={88} height={36} rx={6} fill="#16a34a" stroke="#0f172a" strokeWidth="2" /><Pill x={230} y={214} w={72}>220 V</Pill><Bulb x={150} y={90} s={1.2} lit={k * 1.1} /><Bulb x={310} y={90} s={1.2} lit={k * 0.35} /><Pill x={150} y={160} w={70}>40 W</Pill><Pill x={310} y={160} w={76}>100 W</Pill></Dark> },
+    { text: 'Two equal heaters on one battery: first in series, then in parallel. How much more heat per second in PARALLEL?', right: 'q', wrong: 'Series: 2R. Parallel: R ÷ 2. Then P = V² ÷ R.', items: [{ id: 's', name: 'The same', art: word('=', 30) }, { id: 'd', name: 'Twice as much', art: word('× 2') }, { id: 'q', name: 'Four times as much', art: word('× 4') }], draw: (k, t) => <Dark><g fill="none" stroke="#c2703a" strokeWidth="5"><path d="M34 60H206V170H34Z" /><path d="M254 60H426V170H254ZM340 60V170" /></g>{[[78, 60, 0.35], [162, 60, 0.35], [340, 115, 1], [426, 115, 1]].map(([x, y, q]) => <g key={`${x}`}><rect x={x - 22} y={y - 12} width={44} height={24} rx={4} fill={k > 0 ? (q === 1 ? '#f97316' : '#9a3412') : '#64748b'} stroke="#0f172a" strokeWidth="2" />{k > 0.3 && [0, 1, 2, 3].slice(0, q === 1 ? 4 : 1).map((i) => <path key={i} d={`M${x - 14 + i * 9} ${y - 18 - ((t * 16 + i * 7) % 16)}q-4 -5 0 -9`} stroke="#fdba74" strokeWidth="3" fill="none" />)}</g>)}{[120, 297].map((x) => <g key={x}><rect x={x - 16} y={156} width={32} height={28} rx={4} fill="#16a34a" /><path d={`M${x - 6} 170H${x + 6}M${x} 164V176`} stroke="#fff" strokeWidth="3" /></g>)}<Pill x={120} y={216} w={130}>series: R + R</Pill><Pill x={340} y={216} w={150}>parallel: ½ R</Pill></Dark> },
   ],
 }

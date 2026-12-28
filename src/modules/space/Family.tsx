@@ -12,6 +12,7 @@ import type { LevelProps } from '../types'
 import { PLANETS } from './cast'
 import { CometClip } from './clips'
 import { Comet, Planet, Sky, SkyStrip, SunBall } from './parts'
+import { MEETS } from './meet'
 
 // 🪐 Level 5, one idea: eight planets go around the Sun. Find planets by what is special about them; then rocks and comets.
 
@@ -69,7 +70,7 @@ export default function Family({ onDone }: LevelProps) {
   return (
     <>
       <SkyStrip at={4} />
-      <Coach step={step} steps={2} todo={step === 0 ? FIND[Math.min(n, 4)].todo : clip ? 'Not only planets go around the Sun. Watch!' : 'Tap the ring of rocks. Then tap the right tail of the comet!'} hint={step === 0 ? FIND[Math.min(n, 4)].wrong : 'The rocks are between Mars and Jupiter. The Sun blows the tail away.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 0: MEETS.planets }} step={step} steps={2} todo={step === 0 ? FIND[Math.min(n, 4)].todo : clip ? 'Not only planets go around the Sun. Watch!' : 'Tap the ring of rocks. Then tap the right tail of the comet!'} hint={step === 0 ? FIND[Math.min(n, 4)].wrong : 'The rocks are between Mars and Jupiter. The Sun blows the tail away.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && <Row n={Math.min(n, 4)} onHit={() => { if (n === 4) finish(0); else setN(n + 1) }} />}
         {step === 1 && clip && <CometClip onEnd={() => setClip(false)} />}
         {step === 1 && !clip && <Rocks onAll={() => finish(1)} />}

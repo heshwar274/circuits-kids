@@ -9,6 +9,7 @@ import { Grip } from '../../game/RealParts'
 import { Air, Astro, Jar, Moon, Spring, Stage } from './art'
 import { Bayan, Dayan, Drummer, Flute, Flutist, Hand, Singer } from './band'
 import { BINA, FARID, LEELA, V, wave } from './cast'
+import { MEETS } from './meet'
 import { Band, MoonTabla, OneString, SoftStrong } from './MusicRoom'
 
 // 🎶 Class 9, Chapter 10: the school band plays on the Moon, and nobody hears a thing. Where is the sound?
@@ -25,6 +26,7 @@ const bat = <g><path d="M0 -6Q-12 -20 -25 -10Q-16 -6 -14 4Q-6 0 0 12Q6 0 14 4Q16
 const elephant = <g fill="#78716c"><ellipse cx={-5} cy={0} rx={17} ry={12} /><circle cx={12} cy={-5} r={9} /><path d="M18 -4Q26 4 22 16" stroke="#78716c" strokeWidth="5" fill="none" /><rect x={-18} y={6} width={7} height={13} /><rect x={0} y={6} width={7} height={13} /></g>
 
 const GAME = modernGame({
+  meets: MEETS,
   emoji: '🎶', title: 'The silent concert',
   intro: 'A story of the future: the school band flies to the Moon! They play with all their might. But nobody hears anything, not even the tabla. Where is the sound?',
   look: { label: 'Find the sound', steps: [['🥁', 'Vibration'], ['🌊', 'The wave'], ['🎵', 'High, loud'], ['⏱️', 'How fast'], ['🏔️', 'Echo']] },

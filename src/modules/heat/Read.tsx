@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { useState } from 'react'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
@@ -11,6 +12,7 @@ import { Stage, Txt } from '../kit'
 import type { LevelProps } from '../types'
 import { ClimbClip } from './clips'
 import { Bowl, Clinic, Glass, NightStrip } from './parts'
+import { MEETS } from './meet'
 
 // 🌡️ Level 2, one idea: warm = up, cold = down, and how to read the small marks. Bring the bulb into ice and into warm water; then read
 // three patients: the whole number first, then the small marks.
@@ -49,11 +51,11 @@ export default function Read({ onDone }: LevelProps) {
   return (
     <>
       <NightStrip at={1} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'Why does the red line move? Watch!' : 'What does the red line do? Try the ice water and the warm water.') : q.todo} hint={step === 0 ? 'Tap both cards.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach meet={{ 1: MEETS.marks }} step={step} steps={2} todo={step === 0 ? (clip ? 'Why does the red line move? Watch!' : 'What does the red line do? Try the ice water and the warm water.') : q.todo} hint={step === 0 ? 'Tap both cards.' : q.wrong} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && !clip && (
           <>
             <Stage w={460} h={262} label={`The thermometer shows ${Math.round(at)} degrees`}>
-              <Clinic floor={214}><Glass x={230} y={196} h={140} lo={0} hi={50} every={5} big={2} at={at} w={24} />{d ? <Bowl x={230} y={190} w={132} c={d.c} ice={d.id === 'ice'} steam={d.id === 'warm'} t={t} /> : null}{s > 1.8 && d && <Pill x={360} y={110} w={134} fill={d.id === 'ice' ? '#38a3e8' : '#ff9d2e'}>{d.id === 'ice' ? '⬇ goes down' : '⬆ goes up'}</Pill>}</Clinic>
+              <Clinic floor={214}><Glass x={230} y={196} h={140} lo={0} hi={50} every={5} big={2} at={at} w={24} /><Grip x={230} y={50} a={-80} s={0.8} len={110} />{d ? <Bowl x={230} y={190} w={132} c={d.c} ice={d.id === 'ice'} steam={d.id === 'warm'} t={t} /> : null}{s > 1.8 && d && <Pill x={360} y={110} w={134} fill={d.id === 'ice' ? '#38a3e8' : '#ff9d2e'}>{d.id === 'ice' ? '⬇ goes down' : '⬆ goes up'}</Pill>}</Clinic>
             </Stage>
             <Cards cols={2} disabled={(!!dip && s < 1.8) || seen.length === 2} items={DIPS.map((x) => ({ id: x.id, name: x.name, on: seen.includes(x.id), art: <Bowl x={0} y={-10} w={58} c={x.c} ice={x.id === 'ice'} steam={x.id === 'warm'} /> }))} onPick={(id) => { click(); setFrom(at); setDip(id); setS(0) }} />
           </>

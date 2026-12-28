@@ -1,3 +1,4 @@
+import { Grip } from '../game/RealParts'
 import { Paint, Tree } from '../art/Nature'
 import Clip from '../game/Clip'
 import { ease, mix, rnd } from '../game/ease'
@@ -16,7 +17,7 @@ export function TreeClip({ onEnd }: P) {
       onEnd={onEnd}
       length={7}
       lines={[{ at: 0, text: 'You can cut a tree in 5 minutes.' }, { at: 2.6, text: 'A new tree needs 20 years to grow as big.' }]}
-      draw={(t) => { const fall = ease(t, 0.8, 1.8); const g = ease(t, 2.8, 6.6); return <g><Paint /><rect width={460} height={250} fill="url(#i2-day)" /><rect y={204} width={460} height={50} fill="url(#i2-green)" />{t < 2.6 ? <><Stump x={150} y={214} /><g transform={`rotate(${fall * 86} 150 208)`}><Tree x={150} y={208} grow={1.5} /></g><Pill x={350} y={60} w={128}>5 minutes</Pill></> : <><Stump x={150} y={214} /><Tree x={260} y={212} grow={mix(0.1, 1.5, g)} /><Pill x={90} y={60} w={128} fill="#ffd23f">{`${Math.round(g * 20)} years`}</Pill></>}</g> }}
+      draw={(t) => { const fall = ease(t, 0.8, 1.8); const g = ease(t, 2.8, 6.6); return <g><Paint /><rect width={460} height={250} fill="url(#i2-day)" /><rect y={204} width={460} height={50} fill="url(#i2-green)" />{t < 2.6 ? <><Stump x={150} y={214} /><g transform={`rotate(${fall * 86} 150 208)`}><Tree x={150} y={208} grow={1.5} /></g>{t < 1 && <g transform={`rotate(${-34 * Math.abs(Math.cos(t * 9))} 40 196)`}><path d="M62 196H140" stroke="#a8764a" strokeWidth="6" strokeLinecap="round" /><path d="M126 184Q148 190 146 210L128 206Z" fill="#94a3b8" /><Grip x={70} y={196} a={172} s={0.9} len={150} /></g>}<Pill x={350} y={60} w={128}>5 minutes</Pill></> : <><Stump x={150} y={214} /><Tree x={260} y={212} grow={mix(0.1, 1.5, g)} /><Pill x={90} y={60} w={128} fill="#ffd23f">{`${Math.round(g * 20)} years`}</Pill></>}</g> }}
     />
   )
 }
