@@ -95,7 +95,7 @@ function Turned({ done, onDone }: { done: boolean; onDone: () => void }) {
     <>
       <Try key={mine} mine={mine} car="S" onDone={see} />
       {!done && seen.length === 1 && seen[0] === mine && <Button onClick={() => setMine(mine === 'N' ? 'S' : 'N')}>🔄 Good! Now turn your magnet</Button>}
-      <Results title="Which ends looked at each other?" head={['My end', 'Car end', 'What happened']} rows={[row('N', 'N', true), row('S', 'N', true), row('N', 'S', seen.includes('N')), row('S', 'S', seen.includes('S'))]} />
+      <Results title="Which ends faced each other?" head={['My end', 'Car end', 'What happened']} rows={[row('N', 'N', true), row('S', 'N', true), row('N', 'S', seen.includes('N')), row('S', 'S', seen.includes('S'))]} />
     </>
   )
 }
@@ -163,7 +163,7 @@ export default function PushPull({ onGoal }: LabProps) {
     'The car has a magnet on it. Its N end looks at you. Pull your magnet towards the car, with N in front.',
     'Your magnet is turned round. Now S is in front. Pull it towards the car again.',
     'Now the car is turned: its S end looks at you. Try your N end, then your S end.',
-    parked ? 'Parked! Now get the car out of the garage again. Which end do you need?' : 'Put the car in the garage without touching it. Which end must look at the car: N or S?',
+    parked ? 'Parked! Now get the car out of the garage again. Which end do you need?' : 'Put the car in the garage without touching it. Which end must face the car: N or S?',
     'One of three grey bars is a magnet. Bring your N end to both ends of every bar.',
   ][step]
   return (

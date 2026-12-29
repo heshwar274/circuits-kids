@@ -81,7 +81,7 @@ export const CLASS_9: BookMission[] = [
     answers: ['nucleus', 'mitochondria', 'membrane'],
     why: 'Nuc/Mit/Mem?',
     items: [['Holds the DNA', 1], ['Gives energy', 2], ['Thin outer layer', 3], ['Control centre', 1], ['Guards the door', 3], ['Uses oxygen', 2]],
-    explore: ['Add the cell wall and the chloroplast with two more buttons.', 'Count the score.', 'Which parts does a plant cell have that an animal cell has not?'],
+    explore: ['Add the cell wall and the chloroplast with two more buttons.', 'Count the score.', 'Which parts does only a plant cell have?'],
     learn: [
       ['Small rooms with jobs', 'The nucleus holds the DNA, the building plan. Mitochondria release energy from food with the help of oxygen. The cell membrane surrounds the cell and controls what goes in and out.', 'lcd'],
       ['Plant cells have more', 'Plant cells also have a stiff cell wall outside the membrane, chloroplasts that make food with sunlight, and usually one big vacuole full of water.', 'parallel'],
@@ -209,7 +209,7 @@ export const CLASS_9: BookMission[] = [
     ],
     explore: ['Try × 2 instead of × 4. Now the driver has only one second. Is that enough?', 'Let the buzzer beep earlier and the red light come later: two steps of warning.', 'On a wet road a car needs about double the way to stop. What would you change in the code?'],
     learn: [
-      ['Not the distance, but the time', 'A car 50 cm away can be harmless, and one 2 metres away can be dangerous. It depends on how fast the gap shrinks. So the computer asks: will the gap be gone within 2 seconds?', 'sensorNumber'],
+      ['Not the distance, but the time', 'How fast does the gap get smaller? A car can be near and safe, or far away and dangerous. The computer asks: will the gap be gone in 2 seconds?', 'sensorNumber'],
       ['Today: cars that brake by themselves', 'A driver needs about one second until the foot is on the brake. In that second a car at 72 km/h drives 20 metres! Modern cars measure the gap with radar and brake on their own.', 'buzzer'],
     ],
     ask: ['The gap is 100 cm and shrinks by 60 cm every second. Is it gone within 2 seconds?', ['Yes, 2 × 60 = 120 is more than 100', 'No, 60 is less than 100', 'You cannot know'], 0, 'After 2 seconds the car has come 120 cm nearer, but there were only 100. Brake!'],
@@ -265,7 +265,7 @@ export const CLASS_9: BookMission[] = [
       muddy: (s) => word(s, 'clear', 'suspension') && now(s, 'lit') && nowIs(s, 'light') <= 3,
     },
     tests: [['Test clear, milky and muddy water', 'Press Start. Slide from 💧 (salt water) through the middle (milk in water) to 🥛 (very cloudy, muddy).', ['clean', 'milky', 'muddy']]],
-    explore: ['Let muddy water stand: how does the number change after an hour?', 'Shine a torch through water with a drop of milk in a dark room. Can you see the beam?', 'Add a red LED: "Do not drink".'],
+    explore: ['Let muddy water stand for an hour. Does the number get bigger or smaller?', 'Shine a torch through water with a drop of milk in a dark room. Can you see the beam?', 'Add a red LED: "Do not drink".'],
     learn: [
       ['Three kinds of mixtures', 'In a solution, like salt water, the bits are so small that light passes straight. In a colloid, like milk, bigger bits scatter the light. In a suspension, like muddy water, the bits are so big that they sink.', 'ldr'],
       ['The beam you can see', 'A colloid shows the path of a light beam: the Tyndall effect. You see it when the sun shines through mist. Our meter is a simple model. Clear water can still hold germs, so clear does not mean safe.', 'sensorNumber'],
@@ -459,7 +459,7 @@ export const CLASS_9: BookMission[] = [
     explore: ['What is left over when there are 100 g of oxygen?', 'Check carbon dioxide: 3 g of carbon need 8 g of oxygen.', 'Add a second knob for the hydrogen.'],
     learn: [
       ['Always the same ratio', 'Water from a river, from ice or from a lab: hydrogen and oxygen are always in the ratio 1 to 8 by mass. This is the law of constant proportions.', 'sensorNumber'],
-      ['Why 1 to 8?', 'One oxygen atom is about 16 times as heavy as one hydrogen atom. Water has two hydrogen atoms (2) for one oxygen atom (16). And 2 to 16 is the same as 1 to 8.', 'variable'],
+      ['Why is it always 1 part hydrogen to 8 parts oxygen?', 'One oxygen atom is about 16 times as heavy as one hydrogen atom. Water has two hydrogen atoms (2) for one oxygen atom (16). And 2 to 16 is the same as 1 to 8.', 'variable'],
     ],
     ask: ['How much oxygen joins with 2 g of hydrogen to make water?', ['16 g', '8 g', '2 g'], 0, '2 × 8 = 16 g. Together they make 18 g of water.'],
     play: [{ knob: 0.3 }, { knob: 0.78 }, { knob: 1 }],

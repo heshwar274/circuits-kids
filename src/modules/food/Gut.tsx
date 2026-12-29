@@ -6,7 +6,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import Duel from '../game/Duel'
 import type { Round } from '../game/Duel'
-import { cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Cards } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -62,7 +63,7 @@ export default function Gut({ onDone }: LevelProps) {
       miss(why)
       return
     }
-    click()
+    sfx('gulp')
     if (f.kind === 'fibre') setFibre(fibre + 1)
     else setWater(water + 1)
   }

@@ -15,9 +15,9 @@ const Use = ({ t }: { t: number }) => { const k = ease(t, 0.6, 5); return <Town 
 const Empty = ({ t }: { t: number }) => <Town t={t} trees={0} water={0} dry bare stone bucket={ease(t, 0.4, 2) - ease(t, 2.4, 4)}><Buddy p={GAURI} x={182} y={172} s={0.85} t={t} feel={t > 3.6 ? 'sad' : 'think'} /><Buddy p={IMRAN} x={280} y={172} s={0.85} t={t} feel={t > 3.6 ? 'sad' : 'think'} /><Tag x={182} y={196} name="Gauri" color="#b45309" w={66} /><Tag x={280} y={196} name="Imran" color={IMRAN.jersey} w={68} />{t > 3.8 && <Bubble x={230} y={56} text="Empty!" w={90} bad />}</Town>
 const Ask = ({ t }: { t: number }) => <Town t={t} trees={0} water={0} dry bare stone><Buddy p={RAGHU} x={126} y={172} s={0.9} t={t} feel="sad" /><Buddy p={GAURI} x={182} y={172} s={0.85} t={t} feel="sad" /><Buddy p={IMRAN} x={280} y={172} s={0.85} t={t} feel="think" />{t > 0.6 && <Bubble x={108} y={56} text="But I was never bad!" w={178} />}</Town>
 const STEPS: StoryStep[] = [
-  { text: 'Raghu leads a rich village. It has a forest, a full well, coal and good soil.', length: 4.8, at: [0, 1.6], go: '⏩ The years go by', sounds: [[2.6, cheer]], draw: (t) => <Rich t={t} /> },
-  { text: 'Every year they cut trees, burn coal and take water. Nobody counts.', length: 5.4, at: [0], go: '⏳ After 30 years', draw: (t) => <Use t={t} /> },
-  { text: 'Gauri and Imran let the bucket down. It comes up empty!', length: 5.2, at: [0, 2.4], go: '😟 What now?', sounds: [[4, thud]], draw: (t) => <Empty t={t} /> },
+  { sfx: 'birds@0.5', text: 'Raghu leads a rich village. It has a forest, a full well, coal and good soil.', length: 4.8, at: [0, 1.6], go: '⏩ The years go by', sounds: [[2.6, cheer]], draw: (t) => <Rich t={t} /> },
+  { sfx: 'grind@0.6+fire@2', text: 'Every year they cut trees, burn coal and take water. Nobody counts.', length: 5.4, at: [0], go: '⏳ After 30 years', draw: (t) => <Use t={t} /> },
+  { sfx: 'creak@0.6+tock@4', text: 'Gauri and Imran let the bucket down. It comes up empty!', length: 5.2, at: [0, 2.4], go: '😟 What now?', sounds: [[4, thud]], draw: (t) => <Empty t={t} /> },
   { text: 'No water, no trees, no coal. And nobody wanted that.', length: 4, at: [0, 2], go: 'What do you think? ➜', draw: (t) => <Ask t={t} /> },
 ]
 const WHO = [

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useFrames } from '../../components/MagnetParts'
-import { cheer, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
 import { mix } from '../game/ease'
 import { Go } from '../game/ui'
 import { Stage, Txt } from '../kit'
@@ -46,8 +46,8 @@ export default function Bat({ fuel, balls, need, onOver }: Props) {
     const r = d <= wide / 5 ? 6 : d <= wide / 2 ? 4 : d <= wide / 2 + 26 ? 1 : 0
     setRuns(runs + r)
     setShot({ r, age: 0 })
-    if (r >= 4) cheer()
-    else click()
+    if (r >= 4) { sfx('crack+applause@0.2') }
+    else sfx('tock')
   }
   const far = shot && shot.r > 0 ? Math.min(1, shot.age / 0.9) : 0
   return (

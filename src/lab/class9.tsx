@@ -216,7 +216,7 @@ export const LABS_9: BookMission[] = [
       ['Let go of the ball', 'the same muscle cannot do it. Who can?', (s, v) => !v.on && s.bend < 0.1 && s.cut === 0],
       ['Cut a tendon: what is lost?', 'hold the ball again, cut the back tendon and try to open the finger.', (s, v) => v.on && s.cut === 1 && s.back === 1],
     ],
-    explore: ['Hold both muscles together. When do you do that with your own arm?', 'Put a hand on your upper arm, bend and stretch. Which side gets thick when?', 'Build one: a straw with cuts, a thread inside, a paper hand.'],
+    explore: ['Pull both muscles at the same time. When does your own arm do that?', 'Put a hand on your upper arm, bend and stretch. Which side gets thick when?', 'Build one: a straw with cuts, a thread inside, a paper hand.'],
     learn: [
       ['A team of tissues', 'Muscle tissue gets shorter and pulls. Tendons tie muscle to bone, ligaments tie bone to bone. Nerve tissue gives the command. Only together they can move a finger.', { front: 1, bend: 0.6 }],
       ['Today: hands from a printer', 'Bionic hands feel the tiny electricity of the muscles in the arm and turn it into movement. Open groups share free plans, so a hand can be printed for very little money.', { bend: 1 }],
@@ -232,7 +232,7 @@ export const LABS_9: BookMission[] = [
     part: ['Finish line', '🏁', 'A strip at 100 metres. It closes the loop when YOUR car is the first to cross it.'],
     out: { kind: 'lamp', color: 'green', what: 'you win' },
     problem: 'Your rival drives at a steady 10 metres per second from the start. You start from rest, but you can speed up. Can you win? The graph knows it before the race is over.',
-    guess: ['on a graph of place and time, two lines cross. What happens at that moment?', ['The cars crash', 'One car is just overtaking the other', 'Both have the same speed'], 1, 'Where the lines cross, both are at the same place at the same time: overtaking. The steeper line is the faster car, and there your line is already steeper.'],
+    guess: ['the lines of two cars cross on the graph. What happens at that moment?', ['The cars crash', 'One car is just overtaking the other', 'Both have the same speed'], 1, 'Where the lines cross, both are at the same place at the same time: overtaking. The steeper line is the faster car, and there your line is already steeper.'],
     start: { a: 1, go: 0, was: 0, time: 0, win: 0, last: 1 },
     controls: [
       { kind: 'slide', key: 'a', label: '🚀 Your acceleration', min: 0.5, max: 6, step: 0.5, ends: ['lazy', 'rocket'] },
@@ -284,7 +284,7 @@ export const LABS_9: BookMission[] = [
       ['Win the race', 'how much acceleration do you need at least?', (_, v) => v.on],
       ['Overtake exactly at the half: 50 metres', 'the lines must cross at 50 m. Try it, or calculate it: place = 200 ÷ acceleration.', (s, v) => v.on && 200 / s.a >= 45 && 200 / s.a <= 55],
     ],
-    explore: ['What is the smallest acceleration that still wins?', 'What does a flat part of such a graph mean? What would a line going down mean?', 'Draw the graph of your way to school, with the stop at the shop.'],
+    explore: ['What is the smallest acceleration that still wins?', 'What does a flat part of the graph mean?', 'Draw the graph of your way to school, with the stop at the shop.'],
     learn: [
       ['The steeper, the faster', 'On a graph of place and time, the steepness is the speed. A straight line is steady motion. A curve that gets steeper means speeding up: the velocity changes. That is acceleration.', { a: 4, go: 1, was: 1, last: 4, time: 5.6 }],
       ['Today: every ride is a graph', 'Maps on your phone, metro trains and delivery apps draw such curves all the time. They tell when you arrive, and where the jam is: where the line is flat.', { a: 2.5, go: 1, was: 1, last: 2.5, time: 7 }],
@@ -602,7 +602,7 @@ export const LABS_9: BookMission[] = [
       ['Do the same with sugar', 'dissolve sugar instead. What is missing?', (s, v) => !v.on && s.what === 1 && s.water === 1],
       ['Free the ions without any water', 'back to salt, take the water away and find another way.', (s, v) => v.on && s.water === 0],
     ],
-    explore: ['Sodium gives one electron, chlorine takes one. So which one is plus, which one minus?', 'Why must you never touch electric things with wet hands? (Sweat is salty!)', 'Sports drinks contain “electrolytes”. Now you know what that means.'],
+    explore: ['Sodium gives one electron away, and chlorine takes it. Which one becomes plus, and which one minus?', 'Why must you never touch electric things with wet hands? (Sweat is salty!)', 'Sports drinks contain “electrolytes”. Now you know what that means.'],
     learn: [
       ['Two ways to hold together', 'In salt one atom gives an electron to the other: ions, held by opposite charges (ionic bond). In sugar and water the atoms share electrons (covalent bond). Only ions can carry a current.', { what: 0, water: 1 }],
       ['Today: ions in your pocket', 'In a phone battery, lithium ions swim from one side to the other, and back again when you charge it. Your nerves work with sodium ions, too.', { what: 0, hot: 1, heat: 1 }],
@@ -776,7 +776,7 @@ export const LABS_9: BookMission[] = [
       ['Solve case 1', 'ask for clues until only one suspect is left, then choose it.', (s, v) => v.on && s.thief === 0],
       ['Solve case 2 with only 2 clues', 'choose case 2. Which two clues together leave only one animal?', (s, v) => v.on && s.thief === 1 && asked(s) <= 2],
     ],
-    explore: ['Which first question throws out only one animal? Why is that a bad start?', 'Make a key for your classroom: how many questions until you know who it is?', 'Why is “it lives in the sea” not a good feature for classifying?'],
+    explore: ['Which question throws out only one animal? Would you ask it first?', 'Make a key for your classroom: how many questions until you know who it is?', 'Why is “it lives in the sea” not a good feature for classifying?'],
     learn: [
       ['Order in a million kinds', 'Scientists sort living things by features that show who is related: cells, body plan, backbone, how they feed their young. Kingdom, phylum, class … down to the species.', { asked: 5, thief: 0 }],
       ['Today: the family tree in the DNA', 'Computers compare DNA like long texts. So we learned that whales are related to hippos. Every year thousands of new species are found, many of them in India’s Western Ghats.', { asked: 6, thief: 1, last: 1, who: 2 }],

@@ -5,7 +5,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer } from '../game/sounds'
 import { Go } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -46,7 +47,7 @@ function Dip({ onIn, onOut, part }: { part: string; onIn: () => void; onOut: () 
           <Hand x={lx} y={y(left)} glow={left > 0.8 ? '#ff7a5e' : undefined} /><Hand x={rx} y={y(right)} flip glow={right > 0.8 ? '#5fb7ff' : undefined} />
           <path d={`M${X[1] - 60} 152Q${X[1]} 166 ${X[1] + 60} 152`} stroke="#fff" strokeWidth="3" fill="none" opacity="0.6" />
           <Txt x={X[0]} y={234} size={18}>warm</Txt><Txt x={X[1]} y={234} size={18}>?</Txt><Txt x={X[2]} y={234} size={18}>cold</Txt>
-          {!left && <Hot x={X[0]} y={132} r={46} label="Left hand into the warm water" onTap={() => { click(); setLeft(0.01) }} />}{!right && <Hot x={X[2]} y={132} r={46} label="Right hand into the cold water" onTap={() => { click(); setRight(0.01) }} />}
+          {!left && <Hot x={X[0]} y={132} r={46} label="Left hand into the warm water" onTap={() => { sfx('splash'); setLeft(0.01) }} />}{!right && <Hot x={X[2]} y={132} r={46} label="Right hand into the cold water" onTap={() => { sfx('splash'); setRight(0.01) }} />}
           {mid > 1.2 && <Bubble x={128} y={66} text="It is cold!" w={118} bad />}{mid > 2.4 && <Bubble x={334} y={66} text="It is warm!" w={122} />}
         </Clinic>
       </Stage>
@@ -72,7 +73,7 @@ function Measure({ onAll }: { onAll: () => void }) {
               {v !== undefined && <Glass x={x - 6} y={186} h={124} lo={0} hi={50} every={5} big={2} at={mix(20, TEMPS[i], ease(v, 0.3, 2))} w={18} />}{v !== undefined && <Grip x={x - 6} y={56} a={-84} s={0.7} len={110} />}
               <Bowl x={x} y={180} w={108} c={['#ffb38a', '#a9dcf2', '#5fb7ec'][i]} steam={i === 0 && v === undefined} ice={i === 2} t={t} />
               <rect x={x - 46} y={244} width={92} height={34} rx={17} fill={v !== undefined && v > 2 ? '#0f766e' : '#fff'} /><Txt x={x} y={267} size={19} fill={v !== undefined && v > 2 ? '#fff' : '#64748b'}>{v !== undefined && v > 2 ? `${TEMPS[i]} °C` : '?'}</Txt>
-              {v === undefined && <Hot x={x} y={170} r={48} label={`Measure bowl ${i + 1}`} onTap={() => { click(); setS({ ...s, [i]: 0 }) }} />}
+              {v === undefined && <Hot x={x} y={170} r={48} label={`Measure bowl ${i + 1}`} onTap={() => { sfx('drip'); setS({ ...s, [i]: 0 }) }} />}
             </g>
           )
         })}

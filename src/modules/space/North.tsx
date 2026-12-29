@@ -3,6 +3,7 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { cheer, click, thud } from '../game/sounds'
 import { Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
@@ -25,7 +26,7 @@ function Join({ onJoined }: { onJoined: () => void }) {
   const t = useClock()
   return (
     <Stage w={460} h={256} label={`${n} of 7 stars are joined`}>
-      <Sky t={t} dark={0.45}><Town y={236} lit={false} />{n === 7 && <path d="M100 98Q60 70 190 104L210 152Q236 172 270 160L280 106L190 104Z" fill="#7cc7f0" opacity="0.2" transform="translate(66 14)" />}<g transform="translate(66 14)"><path d={SEVEN.slice(0, n).map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + (n > 6 ? `L${SEVEN[3][0]} ${SEVEN[3][1]}` : '')} stroke="#7cc7f0" strokeWidth="4" fill="none" strokeLinejoin="round" />{SEVEN.map(([x, y], i) => <g key={x}><Star x={x} y={y} r={6} t={t} c={i < n ? '#ffe27a' : '#fff'} />{i === n && <Hot x={x} y={y} r={24} label={`Star ${i + 1}`} onTap={() => { click(); setN(i + 1); if (i === 6) { cheer(); setTimeout(onJoined, 1600) } }} />}</g>)}</g><Pill x={60} y={30} w={84}>{`${n} of 7`}</Pill>{n === 7 && <Pill x={350} y={30} w={128} fill="#ffd23f">Saptarishi!</Pill>}</Sky>
+      <Sky t={t} dark={0.45}><Town y={236} lit={false} />{n === 7 && <path d="M100 98Q60 70 190 104L210 152Q236 172 270 160L280 106L190 104Z" fill="#7cc7f0" opacity="0.2" transform="translate(66 14)" />}<g transform="translate(66 14)"><path d={SEVEN.slice(0, n).map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + (n > 6 ? `L${SEVEN[3][0]} ${SEVEN[3][1]}` : '')} stroke="#7cc7f0" strokeWidth="4" fill="none" strokeLinejoin="round" />{SEVEN.map(([x, y], i) => <g key={x}><Star x={x} y={y} r={6} t={t} c={i < n ? '#ffe27a' : '#fff'} />{i === n && <Hot x={x} y={y} r={24} label={`Star ${i + 1}`} onTap={() => { sfx('glow'); setN(i + 1); if (i === 6) { cheer(); setTimeout(onJoined, 1600) } }} />}</g>)}</g><Pill x={60} y={30} w={84}>{`${n} of 7`}</Pill>{n === 7 && <Pill x={350} y={30} w={128} fill="#ffd23f">Saptarishi!</Pill>}</Sky>
     </Stage>
   )
 }

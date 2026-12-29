@@ -81,7 +81,7 @@ export const LABS_7: BookMission[] = [
       ['Test all six pairs', 'work with a plan, so that you forget none.', (s) => s.seen === 63],
       ['Choose the right drawing', 'the table must fit the drawing completely.', (s) => s.map === 2],
     ],
-    explore: ['A–C is joined and C–D is joined. Did you still need to test A–D?', 'Make a real mystery box for a friend: foil strips under paper, four dots, a battery and a lamp.', 'How could you find out what is in a wrapped gift without opening it?'],
+    explore: ['A is joined to C, and C is joined to D. Do you still need to test A with D?', 'Make a real mystery box for a friend: foil strips under paper, four dots, a battery and a lamp.', 'How could you find out what is in a wrapped gift without opening it?'],
     learn: [
       ['Knowing without seeing', 'Nobody has ever seen the middle of the Earth. Scientists test from outside, write everything down and find the picture that fits all results. That is what you did with the box.', { pair: 1, seen: 63, map: 2 }],
       ['Today: looking inside safely', 'Doctors look into the body with X-rays and sound. Engineers test a computer chip the same way: two tiny needles touch two dots, millions of times.', { pair: 5, seen: 63 }],
@@ -327,7 +327,7 @@ export const LABS_7: BookMission[] = [
     part: ['Chain of friends', '📲', 'Five friends. Each one can pass a message on, or stop it.'],
     out: { kind: 'bell', what: 'ping! at the last phone' },
     problem: 'Somebody made a mean picture of Farah. It goes from phone to phone. Everybody thinks: “I only pass it on, it is not my fault.” Is that true?',
-    guess: ['how many of the five friends must say no, so that the picture does not reach the whole school?', ['All five', 'At least three', 'One is enough'], 2, 'A chain is broken when one link opens, just like a circuit. You do not need to be strong or popular. One person who does not pass it on is enough here.'],
+    guess: ['the mean picture goes from friend to friend. How many of the five must say no to stop it?', ['All five', 'At least three', 'One is enough'], 2, 'A chain is broken when one link opens, just like a circuit. You do not need to be strong or popular. One person who does not pass it on is enough here.'],
     start: { kind: 0, stop: 0, far: 0 },
     controls: [
       { kind: 'pick', key: 'stop', label: 'Who stops it and tells an adult?', options: ['Nobody', ...FRIENDS] },
@@ -369,7 +369,7 @@ export const LABS_7: BookMission[] = [
       ['Break the chain with one brave friend', 'choose somebody who stops the picture.', (s, v) => !v.on && s.kind === 0 && s.stop > 0],
       ['Send something kind to everybody', 'change the message and open the chain again.', (s, v) => v.on && s.kind === 1 && s.far > 5.5],
     ],
-    explore: ['Does it matter whether the first or the last friend stops it? Who sees it in each case?', 'What could you write to somebody who is being laughed at online? Write one sentence.', 'Think of an adult you would tell. Why that person?'],
+    explore: ['The first friend can stop the picture, or the last one. Who has seen it in each case?', 'What could you write to somebody who is being laughed at online? Write one sentence.', 'Think of an adult you would tell. Why that person?'],
     learn: [
       ['Feelings grow in these years too', 'In adolescence the body changes, and feelings get stronger. What others think matters a lot. So mean words hurt more than people think. It is right to talk about it.', { stop: 3, far: 3 }],
       ['Today: you decide what travels', 'A phone makes copies faster than anybody can delete them. Before you pass something on, ask: is it true, is it kind, would I want it about me? If not, it stops with you.', { kind: 1, far: 6 }],
@@ -494,7 +494,7 @@ export const LABS_7: BookMission[] = [
     part: ['Float switch', '🧴', 'A float in the lower bottle. When the water lifts it to the mark, it closes the loop.'],
     out: { kind: 'bell', what: 'time is up' },
     problem: 'No phone, no clock, no battery watch. A king’s guard must be changed on time. 1500 years ago people did it with water. Build a clock that rings after exactly 6 seconds.',
-    guess: ['the upper bottle is full. Does the last half run out as fast as the first half?', ['Yes, water is water', 'No, it gets slower', 'No, it gets faster'], 1, 'Deep water presses harder on the hole. As the level sinks, it drips slower and slower. So the marks of a good water clock are not the same distance apart.'],
+    guess: ['the upper bottle is full. The first half runs out. Does the last half run out just as fast?', ['Yes, water is water', 'No, it gets slower', 'No, it gets faster'], 1, 'Deep water presses harder on the hole. As the level sinks, it drips slower and slower. So the marks of a good water clock are not the same distance apart.'],
     start: { hole: 0.5, mark: 0.8, top: 1, low: 0, time: 0, rang: 0, again: 0, was: 0 },
     controls: [
       { kind: 'slide', key: 'hole', label: '⚫ Size of the hole', min: 0.1, max: 1, step: 0.05, ends: ['tiny', 'big'] },

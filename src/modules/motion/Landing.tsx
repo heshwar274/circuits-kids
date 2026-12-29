@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { EarthBall, Lander, MoonGround, Space } from '../art/Space'
 import { mix } from '../game/ease'
 import Same from '../game/Same'
-import { beep, cheer, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { Stage, Txt } from '../kit'
@@ -58,7 +59,7 @@ function Fly({ onOver }: { onOver: (soft: boolean) => void }) {
         <rect x={300} y={146} width={150} height={60} rx={14} fill={soft ? '#15803d' : '#be123c'} /><Txt x={375} y={166} size={15} fill="#fff">speed</Txt><Txt x={375} y={194} size={24} fill="#fff">{Math.floor(speed)}</Txt>
         {down && <Pill x={130} y={34} w={170} fill={soft ? '#16a34a' : '#e11d48'} ink="#fff">{soft ? 'Soft landing!' : 'Too fast!'}</Pill>}
       </Stage>
-      <Go disabled={down} onClick={() => { beep(); setOn(!on) }}>{on ? '✋ Engine off' : '🔥 Engine on'}</Go>
+      <Go disabled={down} onClick={() => { sfx(on ? 'switch' : 'rocket'); setOn(!on) }}>{on ? '✋ Engine off' : '🔥 Engine on'}</Go>
     </>
   )
 }

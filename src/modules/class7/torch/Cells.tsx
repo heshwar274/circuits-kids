@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Hot from '../../game/Hot'
-import { cheer, click, thud } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { cheer, thud } from '../../game/sounds'
 import { Go } from '../../game/ui'
 import { useClock } from '../../game/useClock'
 import { Stage } from '../../kit'
@@ -23,7 +24,7 @@ export default function Cells({ onOk }: { onOk: () => void }) {
     miss(right[0] === right[1] ? 'Both cells look backwards now. In this torch the + cap must point to the lamp.' : 'Two equal ends touch. So the cells push against each other! + must meet −.')
   })
   const on = good && test > 0.5 ? 1 : 0
-  const turn = (i: number) => { click(); setRight(right.map((v, j) => (j === i ? !v : v))) }
+  const turn = (i: number) => { sfx('click'); setRight(right.map((v, j) => (j === i ? !v : v))) }
   return (
     <>
       <Stage w={460} h={250} label={`The open torch. Cell 1: plus to the ${right[0] ? 'right' : 'left'}. Cell 2: plus to the ${right[1] ? 'right' : 'left'}`}>
@@ -31,7 +32,7 @@ export default function Cells({ onOk }: { onOk: () => void }) {
           {right.map((v, i) => <Cell key={i} x={146 + i * 100} y={140} s={1.12} turn={v ? 0 : 180} />)}</Cave>
         {test < 0 && right.map((_, i) => <Hot key={i} x={146 + i * 100} y={140} r={40} label={`Turn cell ${i + 1}`} onTap={() => turn(i)} />)}
       </Stage>
-      <Go disabled={test >= 0} onClick={() => { click(); setTest(0) }}>🔦 Switch it on</Go>
+      <Go disabled={test >= 0} onClick={() => { sfx('switch'); setTest(0) }}>🔦 Switch it on</Go>
     </>
   )
 }

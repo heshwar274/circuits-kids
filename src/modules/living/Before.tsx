@@ -126,16 +126,16 @@ function Back({ t }: { t: number }) {
 }
 
 const STEPS: StoryStep[] = [
-  { text: 'Welcome to our green island!', length: 4.6, go: '👋 Who lives here?', draw: (t) => <Arrive t={t} /> },
+  { sfx: 'waves@0.4', text: 'Welcome to our green island!', length: 4.6, go: '👋 Who lives here?', draw: (t) => <Arrive t={t} /> },
   { text: 'Rohan, Priya, Bablu and Asha live here.', length: 4.4, go: '🐐 Who else?', draw: (t) => <Friends t={t} /> },
-  { text: 'Many animals and many plants live here too.', length: 4.2, go: '🚜 One day…', draw: (t) => <Animals t={t} /> },
-  { text: 'Big machines come. They pull out nearly all the trees.', length: 6.4, go: '🔍 Look under the ground', sounds: [1, 2, 3, 4, 5].map((s): [number, () => void] => [s, thud]), draw: (t) => <Cutting t={t} /> },
+  { sfx: 'birds@0.6', text: 'Many animals and many plants live here too.', length: 4.2, go: '🚜 One day…', draw: (t) => <Animals t={t} /> },
+  { sfx: 'engine@0.2+creak@2.4+engine@4', text: 'Big machines come. They pull out nearly all the trees.', length: 6.4, go: '🔍 Look under the ground', sounds: [1, 2, 3, 4, 5].map((s): [number, () => void] => [s, thud]), draw: (t) => <Cutting t={t} /> },
   { text: 'Look! Now only a few roots hold the soil.', length: 4.4, go: '📱 A phone rings!', draw: (t) => <Few t={t} /> },
-  { text: 'A big storm is coming! Everybody must leave.', length: 4, go: '🚢 Take everybody away', sounds: [[0.1, beep], [1.4, beep]], draw: (t) => <Alarm t={t} /> },
-  { text: 'A ship and a helicopter help. Everybody is safe!', length: 6.6, go: '🌩️ Then the night comes', sounds: [[5.6, cheer]], draw: (t) => <Leaving t={t} /> },
-  { text: 'The storm takes the last plants. The sea takes the soil.', length: 6, go: '🌅 The next morning', sounds: [[1.4, thud], [3.2, thud], [5, thud]], draw: (t) => <Storm t={t} /> },
-  { text: 'The island is empty.', length: 3.6, go: '🚢 Go and help', draw: (t) => <Bare t={t} /> },
-  { text: 'You come back with the four friends. You have a bag of seeds!', length: 4.8, go: 'What now? ➜', draw: (t) => <Back t={t} /> },
+  { sfx: 'thunder@2.2', text: 'A big storm is coming! Everybody must leave.', length: 4, go: '🚢 Take everybody away', sounds: [[0.1, beep], [1.4, beep]], draw: (t) => <Alarm t={t} /> },
+  { sfx: 'horn@1+drone@2.6', text: 'A ship and a helicopter help. Everybody is safe!', length: 6.6, go: '🌩️ Then the night comes', sounds: [[5.6, cheer]], draw: (t) => <Leaving t={t} /> },
+  { sfx: 'storm@0.3+waves@3.4', text: 'The storm takes the last plants. The sea takes the soil.', length: 6, go: '🌅 The next morning', sounds: [[1.4, thud], [3.2, thud], [5, thud]], draw: (t) => <Storm t={t} /> },
+  { sfx: 'wind@0.4', text: 'The island is empty.', length: 3.6, go: '🚢 Go and help', draw: (t) => <Bare t={t} /> },
+  { sfx: 'waves@0.6', text: 'You come back with the four friends. You have a bag of seeds!', length: 4.8, go: 'What now? ➜', draw: (t) => <Back t={t} /> },
 ]
 const FIRST = [
   { id: 'animals', emoji: '🐐', name: 'The animals' },

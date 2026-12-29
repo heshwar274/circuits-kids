@@ -5,7 +5,8 @@ import { Buddy } from '../art/Creatures'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import Hot from '../game/Hot'
-import { cheer, scrape } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -37,7 +38,7 @@ function Churn({ onButter }: { onButter: () => void }) {
         <path d="M180 116Q160 180 194 238H306Q340 180 320 116Z" fill="#c26a3a" opacity="0.4" /><path d="M176 150Q172 200 197 234H303Q328 200 324 150Z" fill="#fdfaf0" opacity="0.72" />{Array.from({ length: Math.round(k * 16) }, (_, i) => <circle key={i} cx={196 + ((i * 0.618) % 1) * 108} cy={150 - (i % 3) * 7 + Math.sin(t * 4 + i) * 2} r={9} fill="#ffd95a" />)}<path d="M180 116Q160 180 194 238H306Q340 180 320 116" fill="none" stroke="#a5532a" strokeWidth="6" />
         <path d={`M250 70Q300 ${70 + spin * 8} ${366 + spin * 22} 84M250 78Q306 ${90 - spin * 8} ${366 - spin * 22} 110`} stroke="#f1d3a4" strokeWidth="5" fill="none" /><rect x={362 + spin * 22} y={74} width={14} height={20} rx={5} fill="#8a5a33" /><rect x={362 - spin * 22} y={100} width={14} height={20} rx={5} fill="#8a5a33" />
         <Grip x={370 + spin * 22} y={84} a={-8} s={0.85} len={150} /><Grip x={370 - spin * 22} y={111} a={12} s={0.85} len={150} />
-        <Pill x={404} y={30} w={90}>{`${n} of ${PULLS}`}</Pill>{n < PULLS && turn >= n * 200 - 60 && <Hot x={370} y={98} r={42} label="Pull the rope" onTap={() => { scrape(); setN(n + 1); if (n === PULLS - 1) { cheer(); setTimeout(onButter, 1500) } }} />}</Yard>
+        <Pill x={404} y={30} w={90}>{`${n} of ${PULLS}`}</Pill>{n < PULLS && turn >= n * 200 - 60 && <Hot x={370} y={98} r={42} label="Pull the rope" onTap={() => { sfx('splash'); setN(n + 1); if (n === PULLS - 1) { cheer(); setTimeout(onButter, 1500) } }} />}</Yard>
     </Stage>
   )
 }

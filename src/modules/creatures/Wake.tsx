@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
+import { sfx } from '../game/sfx'
 import { beep, cheer, click, thud } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
@@ -46,7 +47,7 @@ function Week({ onGreen }: { onGreen: () => void }) {
         {place === 'cold' ? <g><rect width={460} height={210} fill="#dfe9f2" /><rect x={60} y={6} width={340} height={220} rx={14} fill="#f8fbfe" stroke="#b6c6d6" strokeWidth="6" /><path d="M66 70H394" stroke="#b6c6d6" strokeWidth="4" />{[110, 180, 340].map((x) => <path key={x} d="M0 -10V10M-9 -5L9 5M-9 5L9 -5" stroke="#7cc7f0" strokeWidth="3" transform={`translate(${x} 40)`} />)}<Pot x={230} y={200} s={1.3} wet={water === 'wet'} flood={water === 'flood'} /></g> : <Garden><Pot x={230} y={200} s={1.3} wet={water === 'wet'} flood={water === 'flood'} />{good && s >= 0 && [-18, 4, 22].map((a, i) => <Sprout key={a} x={230 + a} y={122} k={ease(s, 1.2 + i * 0.2, 3.4)} s={0.72} />)}</Garden>}
         {s >= 0 && <Pill x={62} y={104} w={88} fill="#ffd23f">{`day ${day}`}</Pill>}
       </Stage>
-      <Cards disabled={lock} items={WATER.map((w) => ({ ...w, on: water === w.id }))} onPick={(id) => { click(); setWater(id); setS(-1) }} />
+      <Cards disabled={lock} items={WATER.map((w) => ({ ...w, on: water === w.id }))} onPick={(id) => { sfx(id === 'dry' || id === 'none' ? 'put' : 'pour'); setWater(id); setS(-1) }} />
       <Cards cols={2} disabled={lock} items={PLACE.map((w) => ({ ...w, on: place === w.id }))} onPick={(id) => { click(); setPlace(id); setS(-1) }} />
       <Go disabled={!water || !place || s >= 0} onClick={() => setS(0)}>⏩ Wait one week</Go>
     </>

@@ -4,6 +4,7 @@ import { splitSentences } from '../../narrator'
 import { Stage } from '../kit'
 import { useVoice } from '../voice'
 import type { AskOption } from './Ask'
+import { playSfx } from './sfx'
 import { click } from './sounds'
 import { useTelling } from './telling'
 
@@ -19,6 +20,7 @@ export type StoryStep = {
   go: string // the button: what the student does next
   draw: (t: number) => ReactNode // t: seconds in this step (it runs on after `length`)
   sounds?: [at: number, play: () => void][]
+  sfx?: string // the real sounds of the picture (sfx.ts): 'crash@1.5' = after 1.5 seconds
 }
 export type StoryProps = { canSkip: boolean; onEnd: () => void }
 type Props = StoryProps & {
@@ -37,7 +39,11 @@ export default function Story({ title, steps, ask, canSkip, onEnd }: Props) {
   const asking = !!ask && at === steps.length
   const step = steps[Math.min(at, steps.length - 1)]
   const text = !asking ? step.text : guess ? ask.thenSay : ask.text
-  const { t, heard, play } = useTelling((from, to) => !asking && step.sounds?.forEach(([when, sound]) => from < when && to >= when && sound()))
+  const { t, heard, play } = useTelling((from, to) => {
+    if (asking) return
+    step.sounds?.forEach(([when, sound]) => from < when && to >= when && sound())
+    playSfx(step.sfx, from, to)
+  })
   const ready = begun && heard && t >= step.length
   const start = () => {
     click()

@@ -18,7 +18,7 @@ export const MISSIONS3B: Mission[] = [
     code: `// The upside-down lamp: copy the button onto the LED.
 `,
     explore: [
-      'Use 👣 Step mode and read the yellow note: what does digitalRead(2) say, pressed and not pressed?',
+      'Use 👣 Step mode and read the yellow note. What does digitalRead(2) say while you press the button?',
       'Can you guess how to make it the right way round? (The next lesson shows you!)',
       'Move the button wire to pin 3. Which numbers in your code must change?',
     ],
@@ -102,7 +102,7 @@ void loop() {
 }
 `,
     explore: [
-      'Put the bug back and hold the button. Does the flicker stop while you press? Why?',
+      'Put the bug back and hold the button. Does the light still flicker while you press?',
       'Try 👣 Step mode with the bug: read the yellow note for digitalRead.',
     ],
     steps: [
@@ -150,7 +150,7 @@ void loop() {
     explore: [
       'Swap HIGH and LOW inside the { }. What happens now?',
       'Make the LED blink while the button is held: add delays inside the if part.',
-      'Use != HIGH instead of == LOW. Does it still work? Why?',
+      'Write != HIGH in place of == LOW. Does the code still work?',
     ],
     steps: [
       {
@@ -218,7 +218,7 @@ void loop() {
     code: `// Night light: ON in the dark, OFF in the sun.
 `,
     explore: [
-      'Change 300 to 600. Does the light come on earlier or later as it gets dark?',
+      'Change 300 to 600. Does the light come on earlier in the evening, or later?',
       'Make it blink in the dark instead of staying on.',
       'After the Serial lesson, print the light number. What is it in full sun?',
     ],
@@ -482,7 +482,7 @@ void loop() {
 }
 `,
     explore: [
-      'Put the bug back and use 👣 Step mode: watch the 📦 box called i. Which way does it go?',
+      'Put the bug back and use 👣 Step mode. Watch the 📦 box called i. Does its number go up or down?',
       'Can you make a countdown that really counts DOWN? Start at i = 5, keep going while i > 0, and use i--.',
     ],
     steps: [

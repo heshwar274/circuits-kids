@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useFrames } from '../../components/MagnetParts'
 import { ease, mix } from '../game/ease'
-import { beep, cheer } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer } from '../game/sounds'
 import { Stage, Txt } from '../kit'
 import Console from './Console'
 import ControlRoom from './ControlRoom'
@@ -56,7 +57,7 @@ export default function WakeUp({ onOver }: { best?: number; onOver: () => void }
           )}
         </Stage>
       </Console>
-      {t < 0 && <button onClick={() => { beep(); setT(0) }} className="min-h-14 w-full rounded-full bg-emerald-600 px-6 py-2 text-xl font-extrabold text-white shadow active:scale-95">📡 Send: “Drive on and take a photo!”</button>}
+      {t < 0 && <button onClick={() => { sfx('radio+send@0.7'); setT(0) }} className="min-h-14 w-full rounded-full bg-emerald-600 px-6 py-2 text-xl font-extrabold text-white shadow active:scale-95">📡 Send: “Drive on and take a photo!”</button>}
     </div>
   )
 }

@@ -82,7 +82,7 @@ export const VOLTAGE_CURRENT: LessonData = {
       explain: 'The battery pushes the electrons round, just like a pump pushes water.',
     },
     {
-      question: 'You swap a 3 V battery for a 9 V battery. What happens to the current?',
+      question: 'You take out the 3 V battery and put in a 9 V battery. What happens to the current?',
       options: ['It goes up', 'It goes down', 'It stays the same'],
       answer: 0,
       explain: 'More push (voltage) means more flow (current).',
@@ -230,7 +230,7 @@ export const SERIES_PARALLEL: LessonData = {
     },
     {
       title: 'In parallel, resistance goes DOWN',
-      text: 'Here is one 1 kΩ resistor. What if we give the electrons a second lane, side by side?',
+      text: 'The electrons have only one lane with a 1 kΩ resistor. What happens when we give them a second lane?',
       scene: 'addParallel',
       action: {
         prompt: 'Tap the empty lane to add a second resistor in parallel.',
@@ -280,7 +280,7 @@ export const SERIES_PARALLEL: LessonData = {
       explain: 'Each light has its own lane, so the others keep working.',
     },
     {
-      question: 'An LED has one resistor. You add a second resistor side by side with it (in parallel). The LED gets…',
+      question: 'An LED has one resistor. You add a second resistor side by side with it. How does the LED change?',
       options: ['Brighter', 'Dimmer', 'No change'],
       answer: 0,
       explain: 'Parallel lowers the total resistance, so more current flows and the LED gets brighter.',
@@ -345,19 +345,19 @@ export const SWITCHES: LessonData = {
   ],
   quiz: [
     {
-      question: 'A switch is "closed". Is the light on or off?',
+      question: 'A switch is "closed". Is the light on or off now?',
       options: ['On', 'Off'],
       answer: 0,
       explain: 'Closed means the gap is closed, so the loop is complete and the light is ON.',
     },
     {
-      question: 'Two switches are in series. Switch A is ON, switch B is OFF. The bulb is…',
+      question: 'Two switches are in one row. A is ON, and B is OFF. Does the bulb light up?',
       options: ['On', 'Off'],
       answer: 1,
       explain: 'In series both must be on (AND). B makes a gap, so nothing flows.',
     },
     {
-      question: 'Two switches are in parallel. Only switch B is ON. The bulb is…',
+      question: 'Two switches are side by side, each in its own lane. Only B is ON. Does the bulb light up?',
       options: ['On', 'Off'],
       answer: 0,
       explain: 'In parallel either switch is enough (OR). B gives the electrons a road.',
@@ -424,7 +424,7 @@ export const MULTIMETER: LessonData = {
       explain: 'The voltages add up to the battery: 9 − 2 = 7 V.',
     },
     {
-      question: 'You put the red probe on battery − and the black on battery +. The meter shows…',
+      question: 'The red probe is on battery −, and the black probe is on battery +. What does the meter show?',
       options: ['9 V', '0 V', '−9 V'],
       answer: 2,
       explain: 'Swapping the probes flips the sign: the meter shows −9 V.',
@@ -484,13 +484,13 @@ export const POTENTIOMETERS: LessonData = {
       explain: 'Two end legs and the wiper in the middle.',
     },
     {
-      question: 'The wiper is exactly half way along a 9 V divider. What voltage does it give?',
+      question: 'The wiper is exactly in the middle, and the battery has 9 V. How many volts does the middle give?',
       options: ['9 V', '4.5 V', '0 V'],
       answer: 1,
       explain: 'Half way along the track gives half the voltage: 4.5 V.',
     },
     {
-      question: 'Why keep a fixed resistor in a dimmer circuit?',
+      question: 'Why do we also need a fixed resistor in the dimmer?',
       options: ['To make it look nice', 'So the LED cannot burn at the end of the knob', 'To make the battery last forever'],
       answer: 1,
       explain: 'At the end of the knob the pot is nearly 0 Ω, so the fixed resistor keeps the current safe.',
@@ -546,7 +546,7 @@ export const SENSORS: LessonData = {
       explain: 'More light makes the LDR conduct better, so its resistance goes down.',
     },
     {
-      question: 'An LED is in series with an LDR. It gets dark. The LED gets…',
+      question: 'An LED and a light sensor are in one row. It gets dark. How does the LED change?',
       options: ['Brighter', 'Dimmer'],
       answer: 1,
       explain: 'In the dark the LDR resistance goes up, so less current flows and the LED gets dimmer.',
@@ -580,7 +580,7 @@ export const BUTTONS: LessonData = {
       },
     },
     {
-      title: 'Which one when?',
+      title: 'Push button or switch: which one do you take?',
       text: 'Use a switch when something should stay on, like a lamp. Use a button when something should only happen while you press, like a doorbell.',
       scene: 'switchVsButton',
     },

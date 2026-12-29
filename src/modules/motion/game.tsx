@@ -47,7 +47,7 @@ const MOON: Game = {
       ['🧵', 'Measure a bangle or your wrist with a thread and a scale.'],
       ['📏', 'Check where the zero of your ruler is, and keep your eye straight above.'],
       ['🛣️', 'Look for km on a road sign; change it into metres in your head.'],
-      ['🚌', 'In a bus: what is still, and what moves, compared with you?'],
+      ['🚌', 'Sit in a bus. What stays still beside you? What moves past you?'],
     ],
     spot: ['Something measured in cm', 'Something measured in km', 'A curvy thing to measure with a thread', 'Something in linear motion', 'Something in circular motion', 'Something that moves to and fro'],
   },

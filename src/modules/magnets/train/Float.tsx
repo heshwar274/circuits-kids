@@ -4,7 +4,8 @@ import { Country, Room } from '../../art/Places'
 import Coach from '../../game/Coach'
 import type { Result } from '../../game/Coach'
 import Hot from '../../game/Hot'
-import { cheer, click, thud } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { cheer, thud } from '../../game/sounds'
 import { Go } from '../../game/ui'
 import { useClock } from '../../game/useClock'
 import { useSteps } from '../../game/useSteps'
@@ -40,7 +41,7 @@ function useHeight(goal: number, start: number, free: boolean) {
     v.current += ((goal - y) * 60 - v.current * 5) * d
     let n = y + v.current * d
     if (n <= 0) {
-      if (v.current < -60) thud()
+      if (v.current < -60) sfx('clang')
       n = 0
       v.current = 0
     }
@@ -67,7 +68,7 @@ function Table({ part, onDown, onTurn, onUp }: { part: 'drop' | 'turn' | 'again'
           <TrainOver x={270} y={131} gap={Math.max(1, y)} s={0.72} t={t} />
           {free && y > 6 && <Force x={270} y={122} up={top === 'N'} t={t} />}
           {!free && <path d="M200 0V20M340 0V20" stroke="#64748b" strokeWidth="3" />}
-          {part === 'turn' && <Hot x={270} y={162} r={42} label="Turn the magnet round" onTap={() => { click(); setFree(false); onTurn() }} />}
+          {part === 'turn' && <Hot x={270} y={162} r={42} label="Turn the magnet round" onTap={() => { sfx('clack'); setFree(false); onTurn() }} />}
         </Room>
       </Stage>
       {part !== 'turn' && !free && <Go onClick={go}>✋ Let it go</Go>}
@@ -86,7 +87,7 @@ function Big({ onRed, onUp }: { onRed: () => void; onUp: () => void }) {
       thud()
       return miss('That magnet had N on top already. N under the train and N on the track push.')
     }
-    click()
+    sfx('clack')
     const now = tops.map((p, k) => (k === i ? flipped(p) : p))
     setTops(now)
     if (now.every((p) => p === 'N')) onRed()

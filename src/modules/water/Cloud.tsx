@@ -6,7 +6,8 @@ import { Room } from '../art/Places'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -49,7 +50,7 @@ function Juice({ ask, onWiped, onRight }: { ask: boolean; onWiped: () => void; o
           {s > 2.2 && <Pill x={382} y={84} w={122}>wet, not red</Pill>}
         </Room>
       </Stage>
-      {!ask && !s && <Go onClick={() => { click(); setS(0.01) }}>🧻 Wipe the glass</Go>}
+      {!ask && !s && <Go onClick={() => { sfx('squeak'); setS(0.01) }}>🧻 Wipe the glass</Go>}
       {ask && <Cards ask={{ right: 'air' }} disabled={ok} items={[{ id: 'through', name: 'Through the glass', art: <g><path d="M-14 -24L-10 24H12L16 -24Z" fill="#fecdd3" stroke="#e11d48" strokeWidth="3" /><path d="M4 0H30M22 -8L30 0L22 8" stroke="#e11d48" strokeWidth="5" fill="none" strokeLinecap="round" /></g> }, { id: 'air', name: 'Out of the air', on: ok, art: <Bindu x={0} y={0} s={0.8} as="vapour" /> }, { id: 'ice', name: 'From the ice', art: <Bindu x={0} y={0} s={0.8} as="ice" /> }]} onPick={(id) => { if (id !== 'air') { thud(); return miss(wrong[id]) } cheer(); setOk(true); setTimeout(onRight, 1100) }} />}
     </>
   )
@@ -75,7 +76,7 @@ function Rise({ onCloud }: { onCloud: () => void }) {
         <Bindu x={220} y={mix(214, 128, Math.min(1, y / 1.4))} s={1.2} t={t} as={cloud > 0.6 ? 'water' : 'vapour'} feel={y >= 3 ? 'happy' : 'wow'} />
         <Pill x={70} y={36} w={110} fill={deg < 10 ? '#38a3e8' : '#ff9d2e'}>{`${deg} °C`}</Pill>
       </Stage>
-      <Go disabled={y < at || at === 3} onClick={() => { beep(); setAt(at + 1) }}>⬆️ Fly higher</Go>
+      <Go disabled={y < at || at === 3} onClick={() => { sfx('wind'); setAt(at + 1) }}>⬆️ Fly higher</Go>
     </>
   )
 }

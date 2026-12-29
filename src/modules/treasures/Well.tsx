@@ -4,6 +4,7 @@ import type { Result } from '../game/Coach'
 import { Paint } from '../art/Nature'
 import { ease, mix, rnd } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { beep, cheer, click, thud } from '../game/sounds'
 import { Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
@@ -31,7 +32,7 @@ function Two({ onRight }: { onRight: () => void }) {
     setS(s + dt)
   })
   const k = ease(s, 0.8, 4)
-  const pick = (soil: boolean) => { beep(); setS(0.01); if (!soil) { thud(); miss('Look: on the concrete the rain cannot go down. It runs into the drain.') } }
+  const pick = (soil: boolean) => { sfx('rain'); setS(0.01); if (!soil) { thud(); miss('Look: on the concrete the rain cannot go down. It runs into the drain.') } }
   return (
     <Stage w={460} h={262} label="Two courtyards in the rain, one of soil and one of concrete">
       <Paint /><rect width={460} height={262} fill="url(#i2-grey)" />{s > 0 && <Rain t={t} h={112} />}

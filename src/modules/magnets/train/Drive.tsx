@@ -4,7 +4,8 @@ import Coach from '../../game/Coach'
 import type { Result } from '../../game/Coach'
 import { ease, mix } from '../../game/ease'
 import Hot from '../../game/Hot'
-import { beep, cheer, click, thud } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { beep, cheer, thud } from '../../game/sounds'
 import { Go } from '../../game/ui'
 import { useClock } from '../../game/useClock'
 import { useSteps } from '../../game/useSteps'
@@ -52,7 +53,7 @@ function Two({ onMoves }: { onMoves: () => void }) {
         <Country front={<><Pill x={62} y={34} w={96}>behind</Pill><Pill x={398} y={34} w={96}>in front</Pill></>}>
           <Beam y={174} h={80} /><TrainOver x={x} y={172} gap={8 + Math.sin(t * 3)} s={0.78} t={t} people={2} />
           <Upright x={62} y={208} top={back} s={1.25} /><Upright x={398} y={208} top={front} s={1.25} />
-          {!run && <><Hot x={62} y={208} r={42} label={`Turn the magnet behind: now ${back} on top`} onTap={() => { click(); setBack(flipped(back)) }} /><Hot x={398} y={208} r={42} label={`Turn the magnet in front: now ${front} on top`} onTap={() => { click(); setFront(flipped(front)) }} /></>}
+          {!run && <><Hot x={62} y={208} r={42} label={`Turn the magnet behind: now ${back} on top`} onTap={() => { sfx('clack'); setBack(flipped(back)) }} /><Hot x={398} y={208} r={42} label={`Turn the magnet in front: now ${front} on top`} onTap={() => { sfx('clack'); setFront(flipped(front)) }} /></>}
         </Country>
       </Stage>
       <Go disabled={run > 0} onClick={go}>🚦 Go!</Go>

@@ -294,7 +294,7 @@ export const LABS_6: BookMission[] = [
     },
     tests: [
       ['Make one ring float', 'turn over one of the rings.', (s) => s.h2 + s.h3 > 25],
-      ['Make both rings float: the contact closes', 'each ring must show the same pole as its neighbour. Think: which ring must be turned over, and which not?', (_, v) => v.on],
+      ['Make both rings float: the contact closes', 'each ring must show the same pole as its neighbour. Which ring must you turn over?', (_, v) => v.on],
       ['Press it down and let it jump back', 'hold the top ring down until the light goes out.', (s, v) => !v.on && s.push === 1 && s.f2 === 1 && s.f3 === 0],
     ],
     explore: ['Turn over both rings. Why does only one gap open?', 'Two bar magnets and some tape: how can you find out which ends are the same poles?', 'What would happen without the stick? Try it with two ring magnets.'],
@@ -346,7 +346,7 @@ export const LABS_6: BookMission[] = [
     },
     tests: [
       ['Light the lamp through a line you drew', 'try the pen first, then the pencil.', (s, v) => v.on && s.tool === 1],
-      ['Draw a line exactly 8 cm long', 'the first 3 cm of the ruler are broken off, so the line starts at 3. Where must it end?', (s, v) => v.on && s.tool === 1 && s.end - 3 === 8],
+      ['Draw a line exactly 8 cm long', 'the first 3 cm of the ruler are broken off, so your line starts at 3. At which number must it end?', (s, v) => v.on && s.tool === 1 && s.end - 3 === 8],
       ['Make the lamp as weak as you can', 'make the pencil line longer.', (s, v) => v.on && s.end >= 14],
     ],
     explore: ['Try the wax crayon. Wax is a very good insulator: no light at any length.', 'A broken ruler is still useful: take the number at the end minus the number at the start. Measure your pencil like that.', 'Measure the same table with your handspan and with a friend’s. Why do the numbers differ, and what do we use instead?'],

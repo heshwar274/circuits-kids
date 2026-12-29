@@ -8,7 +8,7 @@ import DropLab from '../game/DropLab'
 import type { Sample } from '../game/DropLab'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
-import { click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
 import { Cards, Go } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -44,7 +44,7 @@ function KabirsBox({ onOpen }: { onOpen: () => void }) {
       <Buddy p={player('kabir')} x={62} y={244} s={1.45} t={t} feel="tired" />
       <Tiffin x={286} y={164} s={1.12} lid={k}>{k > 0.9 && <Txt x={0} y={10} size={22} fill="#64748b">empty!</Txt>}</Tiffin>
       {k > 0.9 && <g opacity={ease(since, 1, 1.5)}><rect x={134} y={8} width={300} height={82} rx={14} fill="#fff" /><Txt x={284} y={28} size={16}>Last season</Txt>{LAST.map(([id, x]) => <Food key={id} id={id} x={284 + x * 0.92} y={57} s={0.78} />)}</g>}
-      {!open && <Hot x={286} y={164} r={70} label="Open the lunch box" onTap={() => { click(); thud(); setOpen(true); setTimeout(onOpen, 1600) }} />}
+      {!open && <Hot x={286} y={164} r={70} label="Open the lunch box" onTap={() => { sfx('click'); setOpen(true); setTimeout(onOpen, 1600) }} />}
     </Stage>
   )
 }
@@ -88,7 +88,7 @@ export default function Energy({ onDone }: LevelProps) {
         {step === 0 && part === 'clip' && <EnergyClip onEnd={() => finish(0)} />}
         {step === 1 && !play && (
           <>
-            <Cards items={BREAKFAST.map(([id, name]) => ({ id, name, art: name === 'Nothing' ? <circle r={24} cy={-2} fill="none" stroke="#94a3b8" strokeWidth="5" strokeDasharray="8 7" /> : <Food id={id} x={0} y={-2} />, on: ate.includes(id) }))} onPick={(id) => { click(); toggle(id) }} />
+            <Cards items={BREAKFAST.map(([id, name]) => ({ id, name, art: name === 'Nothing' ? <circle r={24} cy={-2} fill="none" stroke="#94a3b8" strokeWidth="5" strokeDasharray="8 7" /> : <Food id={id} x={0} y={-2} />, on: ate.includes(id) }))} onPick={(id) => { sfx('crunch'); toggle(id) }} />
             <Go disabled={!ate.length} onClick={() => setPlay(true)}>🏏 Play with this breakfast</Go>
           </>
         )}

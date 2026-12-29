@@ -4,7 +4,8 @@ import { Animal, Buddy } from '../art/Creatures'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { beep, cheer, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -43,7 +44,7 @@ function Count({ onDone }: { onDone: () => void }) {
         </Garden>
       </Stage>
       {s < 0 && <Go onClick={() => setS(0)}>▶️ Start the clock</Go>}
-      {s >= 0 && !over && <Go onClick={() => { if (t - last < 0.9) return; setLast(t); click(); setN(n + 1) }}>💨 One breath</Go>}
+      {s >= 0 && !over && <Go onClick={() => { if (t - last < 0.9) return; setLast(t); sfx('breath'); setN(n + 1) }}>💨 One breath</Go>}
       {over && run < 0 && n > 0 && <Go onClick={() => setRun(0)}>🏃 Now Jai runs!</Go>}
       {over && n === 0 && <Go onClick={() => setS(0)}>🔁 Count again, tap at each breath</Go>}
     </>

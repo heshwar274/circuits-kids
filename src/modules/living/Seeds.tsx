@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useFrames } from '../../components/MagnetParts'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { cheer, click, thud } from '../game/sounds'
 import { Stage, Txt } from '../kit'
 import { useScore } from '../score'
@@ -38,8 +39,8 @@ export function First({ onEmpty, onSeeds }: { onEmpty: () => void; onSeeds: () =
         </Island>
       </Stage>
       <div className="grid grid-cols-2 gap-2">
-        <button disabled={walk >= 0} onClick={() => { click(); setWalk(0) }} className={BIG}><span className="block text-3xl">🐐</span>The goat first</button>
-        <button disabled={busy} onClick={() => { click(); onSeeds() }} className={BIG}><span className="block text-3xl">🌱</span>The seeds first</button>
+        <button disabled={walk >= 0} onClick={() => { sfx('goat+crunch@0.9'); setWalk(0) }} className={BIG}><span className="block text-3xl">🐐</span>The goat first</button>
+        <button disabled={busy} onClick={() => { sfx('sand'); onSeeds() }} className={BIG}><span className="block text-3xl">🌱</span>The seeds first</button>
       </div>
     </>
   )
@@ -76,7 +77,7 @@ export function Grow({ onSown, onGrown, onFelt }: { onSown: () => void; onGrown:
   })
   const sow = (i: number) => {
     if (sown.includes(i)) return
-    click()
+    sfx('dig')
     setSown([...sown, i])
     if (sown.length === 2) onSown()
   }
@@ -102,7 +103,7 @@ export function Grow({ onSown, onGrown, onFelt }: { onSown: () => void; onGrown:
             : <Hot key={s.id} x={X[i]} y={G - 24} r={34} label={`Feel stem ${i + 1}`} onTap={() => feel(s.id)} />)}
         </Meadow>
       </Stage>
-      {sown.length === 3 && g === 0 && !growing && <button onClick={() => { click(); setGrowing(true) }} className="min-h-14 w-full rounded-full bg-emerald-600 px-6 py-2 text-xl font-extrabold text-white shadow active:scale-95">💧 Water them for 10 years</button>}
+      {sown.length === 3 && g === 0 && !growing && <button onClick={() => { sfx('pour'); setGrowing(true) }} className="min-h-14 w-full rounded-full bg-emerald-600 px-6 py-2 text-xl font-extrabold text-white shadow active:scale-95">💧 Water them for 10 years</button>}
     </>
   )
 }
@@ -146,7 +147,7 @@ export function Wishes({ wish, onRight }: { wish: number; onRight: () => void })
   const bird = <Animal id="bird" x={x} y={y} s={1.25} t={t} walk={moving} flip={to >= 0 && X[to] < sx} />
   return (
     <>
-      <Stage w={460} h={250} label="A herb, a shrub and a tree. Who needs which one?">
+      <Stage w={460} h={250} label="A herb, a shrub and a tree. Which animal needs which plant?">
         <Meadow g={G} h={250}>
           {wish === 1 && right && bird}
           <Three g={1} t={t} />
@@ -155,7 +156,7 @@ export function Wishes({ wish, onRight }: { wish: number; onRight: () => void })
           {wish === 1 && !right && bird}
           {wish === 2 && [0, 1].map((i) => <Buddy key={i} p={crew(i ? 'priya' : 'bablu')} x={x + i * 38} y={y} s={0.72} t={t} walk={moving} feel={right ? 'happy' : 'sad'} />)}
           {right && <Bubble x={Math.max(100, Math.min(360, x + 10))} y={wish === 1 ? 112 : wish === 2 ? 64 : 126} text={['Yummy!', 'Nobody sees me!', 'Cool shade!'][wish]} w={[110, 170, 140][wish]} />}
-          {to < 0 && X.map((px, i) => <Hot key={px} x={px} y={G - [26, 34, 74][i]} r={36} label={`The ${STEMS[i].name.toLowerCase()}`} onTap={() => { click(); setTo(i); setK(0) }} />)}
+          {to < 0 && X.map((px, i) => <Hot key={px} x={px} y={G - [26, 34, 74][i]} r={36} label={`The ${STEMS[i].name.toLowerCase()}`} onTap={() => { sfx('steps'); setTo(i); setK(0) }} />)}
         </Meadow>
       </Stage>
     </>

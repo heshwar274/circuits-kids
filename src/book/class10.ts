@@ -204,7 +204,7 @@ export const CLASS_10: BookMission[] = [
     explore: ['Close the gas with a servo by itself.', 'Show on a screen how long the stove burned.', 'Look at a gas flame: when is it blue, and when is it yellow?'],
     learn: [
       ['Carbon burns', 'Cooking gas is made of carbon and hydrogen. With enough oxygen it burns with a blue flame and makes carbon dioxide and water. With too little oxygen the flame is yellow, sooty, and makes poisonous carbon monoxide.', 'heat'],
-      ['Why the alarm?', 'If the flame goes out, the gas keeps flowing and can explode. Many stoves have a flame sensor that closes the valve. Smell gas? Open the windows, touch no switch, tell an adult.', 'doorbell'],
+      ['Why do we need an alarm at the stove?', 'If the flame goes out, the gas keeps flowing and can explode. Many stoves have a flame sensor that closes the valve. Smell gas? Open the windows, touch no switch, tell an adult.', 'doorbell'],
     ],
     ask: ['What does a yellow, sooty flame tell you?', ['It gets too little oxygen', 'It is the hottest flame', 'It burns pure hydrogen'], 0, 'The burning is incomplete, so glowing soot makes it yellow.'],
     play: [{ secs: 0.5 }, { room: { flame: 1 } }, { room: { flame: 0 } }, { press: 'D3', secs: 0.4 }, { press: null }],
@@ -271,7 +271,7 @@ export const CLASS_10: BookMission[] = [
     explore: ['Count the drips. How much water is that in a day?', 'Water only at night, when less water evaporates.', 'Make a drip bottle: a small hole in the cap, upside down in a pot.'],
     learn: [
       ['How a plant drinks', 'Roots take in water and minerals. The water climbs through thin tubes called xylem, up to the leaves. There it evaporates through tiny openings, the stomata, and pulls more water up.', 'relay'],
-      ['Why drop by drop?', 'Plants need water for making food with light (photosynthesis). Too much at once only runs away. Drip watering brings it slowly to the roots and can save half of the water.', 'smartHome'],
+      ['Why do we water plants drop by drop?', 'Plants need water for making food with light (photosynthesis). Too much at once only runs away. Drip watering brings it slowly to the roots and can save half of the water.', 'smartHome'],
     ],
     ask: ['Which tubes carry water up the plant?', ['Xylem', 'Phloem', 'Stomata'], 0, 'Xylem carries water up. Phloem carries sugar from the leaves.'],
     play: [{ room: { moisture: 0.2 }, secs: 3 }, { room: { moisture: 0.8 }, secs: 2 }],
@@ -326,7 +326,7 @@ export const CLASS_10: BookMission[] = [
       back: (s) => ever(s, 'feel') && dark(s) && angle(s) >= 0 && angle(s) <= 10,
     },
     tests: [
-      ['First the arm moves, then the light comes on', 'Press Start with a cool hand, then slide above 40 °C. Watch closely: which comes first?', ['touch', 'jerk', 'feel']],
+      ['First the arm moves, then the light comes on', 'Press Start with a cool hand. Then slide the heat above 40 °C. What comes first, the pull or the message “ouch”?', ['touch', 'jerk', 'feel']],
       ['Cool again: the arm comes back', 'Slide below 40 °C.', ['back']],
     ],
     explore: ['Use a touch sensor for a needle prick.', 'Add a screen that says "Ouch!" together with the light.', 'Sit down and let a friend tap just below your kneecap. What does your leg do?'],
@@ -414,7 +414,7 @@ export const CLASS_10: BookMission[] = [
     },
     tests: [
       ['Some peas are tall, some are short', 'Press Start and hold the button. You cannot know what comes next!', ['tall', 'short']],
-      ['Plant 40 seeds', 'Keep holding until both numbers together make 40. Is tall about 3 times as many as short?', ['many']],
+      ['Plant 40 seeds', 'Hold the button until both numbers together make 40. Are there about 3 times as many tall plants as short ones?', ['many']],
     ],
     explore: ['Press Stop and play again. Do you get exactly the same numbers?', 'Make a cross of Tt and tt: then 2 of 4 are short.', 'Toss two coins 20 times. How often are both heads?'],
     learn: [

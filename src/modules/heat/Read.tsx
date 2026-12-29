@@ -3,7 +3,8 @@ import { useState } from 'react'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { beep, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -57,7 +58,7 @@ export default function Read({ onDone }: LevelProps) {
             <Stage w={460} h={262} label={`The thermometer shows ${Math.round(at)} degrees`}>
               <Clinic floor={214}><Glass x={230} y={196} h={140} lo={0} hi={50} every={5} big={2} at={at} w={24} /><Grip x={230} y={50} a={-80} s={0.8} len={110} />{d ? <Bowl x={230} y={190} w={132} c={d.c} ice={d.id === 'ice'} steam={d.id === 'warm'} t={t} /> : null}{s > 1.8 && d && <Pill x={360} y={110} w={134} fill={d.id === 'ice' ? '#38a3e8' : '#ff9d2e'}>{d.id === 'ice' ? '⬇ goes down' : '⬆ goes up'}</Pill>}</Clinic>
             </Stage>
-            <Cards cols={2} disabled={(!!dip && s < 1.8) || seen.length === 2} items={DIPS.map((x) => ({ id: x.id, name: x.name, on: seen.includes(x.id), art: <Bowl x={0} y={-10} w={58} c={x.c} ice={x.id === 'ice'} steam={x.id === 'warm'} /> }))} onPick={(id) => { click(); setFrom(at); setDip(id); setS(0) }} />
+            <Cards cols={2} disabled={(!!dip && s < 1.8) || seen.length === 2} items={DIPS.map((x) => ({ id: x.id, name: x.name, on: seen.includes(x.id), art: <Bowl x={0} y={-10} w={58} c={x.c} ice={x.id === 'ice'} steam={x.id === 'warm'} /> }))} onPick={(id) => { sfx('drip'); setFrom(at); setDip(id); setS(0) }} />
           </>
         )}
         {step === 0 && clip && <ClimbClip onEnd={() => finish(0)} />}

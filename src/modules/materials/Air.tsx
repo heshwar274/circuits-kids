@@ -4,7 +4,8 @@ import { Room } from '../art/Places'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { click, cheer } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -52,7 +53,7 @@ function Glass({ onDown, onOut, down }: { down: boolean; onDown: () => void; onO
           {go === 0 && <path d={`M330 ${46 + Math.sin(t * 4) * 5}v34m-11 -11l11 12l11 -12`} stroke="#f59e0b" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />}
         </Room>
       </Stage>
-      {go === 0 && <Go onClick={() => { click(); setGo(1); setS(0) }}>⬇️ Push it down</Go>}
+      {go === 0 && <Go onClick={() => { sfx('bubbles'); setGo(1); setS(0) }}>⬇️ Push it down</Go>}
       {go === 1 && down && <Go onClick={() => { setGo(2); setS(0) }}>⬆️ Take it out</Go>}
     </>
   )

@@ -6,7 +6,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -34,7 +35,7 @@ function Empty({ onAll }: { onAll: () => void }) {
   return (
     <Stage w={460} h={262} label={`Dadi's garden. ${n} of 5 places are empty`}>
       <Garden floor={170}><Buddy p={DADI} x={220} y={176} s={1} t={t} feel={n === 5 ? 'happy' : 'sad'} wave={n === 5} />
-        {SPOTS.map((p, i) => { const k = i in out ? ease(out[i], 0, 0.8) : 0; return <g key={p.name}><g transform={`translate(${p.x} ${p.y}) rotate(${Math.sin(k * Math.PI) * -30})`}><Spot i={i} k={k} /></g>{k > 0 && k < 1 && <path d={`M${p.x - 22} ${p.y}q-20 6 -22 26`} stroke="#6cc3ef" strokeWidth="9" fill="none" strokeLinecap="round" />}{k > 0 && k < 1 && <Grip x={p.x + 24} y={p.y - 14} a={-52} s={0.7} len={170} />}{!(i in out) ? <Hot x={p.x} y={p.y - 8} r={36} label={`Empty the ${p.name}`} onTap={() => { click(); setOut({ ...out, [i]: 0 }); if (n === 4) { cheer(); setTimeout(onAll, 1800) } else beep() }} /> : null}</g> })}
+        {SPOTS.map((p, i) => { const k = i in out ? ease(out[i], 0, 0.8) : 0; return <g key={p.name}><g transform={`translate(${p.x} ${p.y}) rotate(${Math.sin(k * Math.PI) * -30})`}><Spot i={i} k={k} /></g>{k > 0 && k < 1 && <path d={`M${p.x - 22} ${p.y}q-20 6 -22 26`} stroke="#6cc3ef" strokeWidth="9" fill="none" strokeLinecap="round" />}{k > 0 && k < 1 && <Grip x={p.x + 24} y={p.y - 14} a={-52} s={0.7} len={170} />}{!(i in out) ? <Hot x={p.x} y={p.y - 8} r={36} label={`Empty the ${p.name}`} onTap={() => { sfx('pour'); setOut({ ...out, [i]: 0 }); if (n === 4) { cheer(); setTimeout(onAll, 1800) } }} /> : null}</g> })}
         {Array.from({ length: 10 - n * 2 }, (_, i) => <Mosquito key={i} x={60 + ((i * 97) % 350)} y={50 + ((i * 53) % 90)} t={t + i} s={0.8} />)}<Pill x={62} y={28} w={92}>{`${n} of 5`}</Pill></Garden>
     </Stage>
   )

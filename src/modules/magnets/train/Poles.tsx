@@ -5,7 +5,8 @@ import Coach from '../../game/Coach'
 import type { Result } from '../../game/Coach'
 import { ease, mix } from '../../game/ease'
 import Hot from '../../game/Hot'
-import { beep, cheer, click, scrape } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { beep, cheer } from '../../game/sounds'
 import { useClock } from '../../game/useClock'
 import { useSteps } from '../../game/useSteps'
 import { Stage, Txt } from '../../kit'
@@ -39,7 +40,7 @@ function Hang({ onAll }: { onAll: () => void }) {
       <Magnet x={230} y={84} w={390} h={48} />
       {HOLDS.map((n, i) => {
         const s = since[i]
-        if (s === undefined) return <Hot key={i} x={x(i)} y={126} r={28} label={`Hang clips on place ${i + 1}`} onTap={() => { click(); beep(); setSince({ ...since, [i]: 0 }) }} />
+        if (s === undefined) return <Hot key={i} x={x(i)} y={126} r={28} label={`Hang clips on place ${i + 1}`} onTap={() => { sfx('clink'); setSince({ ...since, [i]: 0 }) }} />
         return <g key={i}>{Array.from({ length: n || 1 }, (_, k) => { const f = ease(s, k * 0.18, k * 0.18 + 0.3); const fall = n ? 0 : ease(s, 0.5, 1.1); return f > 0 && <Clip1 key={k} x={x(i) + Math.sin(t * 2 + k) * k * 0.7} y={mix(130, 108 + k * 18, f) + fall * 116} a={fall * 80} /> })}{s > 1.2 && <g><circle cx={x(i)} cy={234} r={18} fill={n > 4 ? '#16a34a' : '#fff'} /><Txt x={x(i)} y={241} size={20} fill={n > 4 ? '#fff' : '#334155'}>{n}</Txt></g>}</g>
       })}
     </Stage>
@@ -67,7 +68,7 @@ function Cut({ onFour }: { onFour: () => void }) {
     <Stage w={460} h={220} label={`The magnet in ${edges.length - 1} pieces. Every piece has N and S`}>
       <Paint /><rect width={460} height={220} fill="url(#i2-wall)" /><rect y={150} width={460} height={70} fill="#b98a58" /><rect y={150} width={460} height={6} fill="#dcb584" />
       {edges.slice(1).map((e, i) => { const a = edges[i]; const w = (e - a) * W; return <Magnet key={`${a}${e}`} x={230 - W / 2 + a * W + w / 2 + shift(i)} y={126} w={w - 2} h={50} /> })}
-      {[0, 1, 2].filter((c) => !cuts.includes(c)).map((c) => { const f = (c + 1) / 4; const piece = edges.findIndex((e, i) => f > e && f < edges[i + 1]); const x = 230 - W / 2 + f * W + shift(piece); return <g key={c}>{saw?.at === c ? <g transform={`translate(${x} ${70 + saw.s * 40}) rotate(${t * 700})`}><circle r={24} fill="url(#i2-steel)" />{Array.from({ length: 10 }, (_, i) => <path key={i} d="M-4 -23L0 -30L4 -23Z" fill="#7b8798" transform={`rotate(${i * 36})`} />)}<circle r={6} fill="#334155" /></g> : <><path d={`M${x} 92V160`} stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />{!saw && <Hot x={x} y={126} r={30} label={`Cut here, mark ${c + 1}`} onTap={() => { click(); scrape(); setSaw({ at: c, s: 0 }) }} />}</>}</g> })}
+      {[0, 1, 2].filter((c) => !cuts.includes(c)).map((c) => { const f = (c + 1) / 4; const piece = edges.findIndex((e, i) => f > e && f < edges[i + 1]); const x = 230 - W / 2 + f * W + shift(piece); return <g key={c}>{saw?.at === c ? <g transform={`translate(${x} ${70 + saw.s * 40}) rotate(${t * 700})`}><circle r={24} fill="url(#i2-steel)" />{Array.from({ length: 10 }, (_, i) => <path key={i} d="M-4 -23L0 -30L4 -23Z" fill="#7b8798" transform={`rotate(${i * 36})`} />)}<circle r={6} fill="#334155" /></g> : <><path d={`M${x} 92V160`} stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />{!saw && <Hot x={x} y={126} r={30} label={`Cut here, mark ${c + 1}`} onTap={() => { sfx('grind'); setSaw({ at: c, s: 0 }) }} />}</>}</g> })}
       <rect x={150} y={16} width={160} height={36} rx={18} fill="#1f2f49" /><Txt x={230} y={41} size={19} fill="#fff">{edges.length === 2 ? '1 magnet' : `${edges.length - 1} magnets`}</Txt>
     </Stage>
   )

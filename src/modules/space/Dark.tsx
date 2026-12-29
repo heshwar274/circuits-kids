@@ -4,7 +4,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, click, thud } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -29,7 +30,7 @@ function Lamps({ onDark }: { onDark: () => void }) {
   const t = useClock((dt) => { if (d < off.length / 5) setD(Math.min(off.length / 5, d + dt * 0.3)) })
   return (
     <Stage w={460} h={256} label={`${off.length} of 5 lamps are out. You can see about ${COUNT[off.length]} stars`}>
-      <Sky t={t} dark={d} glow><Town y={190} lit={off.length < 5} /><rect y={228} width={460} height={40} fill="#141c38" />{LAMPS.map((x, i) => <g key={x}><Lamp x={x} y={236} on={!off.includes(i)} />{!off.includes(i) && <Hot x={x} y={180} r={34} label={`Put out lamp ${i + 1}`} onTap={() => { click(); setOff([...off, i]); if (off.length === 4) { cheer(); setTimeout(onDark, 2000) } else beep() }} />}</g>)}<Pill x={230} y={32} w={136} fill="#ffd23f">{`${COUNT[off.length]} stars`}</Pill></Sky>
+      <Sky t={t} dark={d} glow><Town y={190} lit={off.length < 5} /><rect y={228} width={460} height={40} fill="#141c38" />{LAMPS.map((x, i) => <g key={x}><Lamp x={x} y={236} on={!off.includes(i)} />{!off.includes(i) && <Hot x={x} y={180} r={34} label={`Put out lamp ${i + 1}`} onTap={() => { sfx('switch'); setOff([...off, i]); if (off.length === 4) { cheer(); setTimeout(onDark, 2000) } }} />}</g>)}<Pill x={230} y={32} w={136} fill="#ffd23f">{`${COUNT[off.length]} stars`}</Pill></Sky>
     </Stage>
   )
 }

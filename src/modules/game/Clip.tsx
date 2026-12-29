@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Stage } from '../kit'
 import { useRest } from '../score'
+import { playSfx } from './sfx'
 import { useTelling } from './telling'
 
 // 🎬 A short "inside view" clip (10 to 20 s) that SHOWS how something works, instead of just saying it.
@@ -19,12 +20,13 @@ type Props = {
   h?: number
   draw: (t: number) => ReactNode
   onEnd?: () => void
+  sfx?: string // the real sounds of the film (sfx.ts): 'crash@1.5' = after 1.5 seconds
 }
 
-export default function Clip({ title, lines, length = 10, w = 460, h = 250, draw, onEnd }: Props) {
+export default function Clip({ title, lines, length = 10, w = 460, h = 250, draw, onEnd, sfx }: Props) {
   const [run, setRun] = useState(1) // counts the plays
   const ended = useRef(false)
-  const telling = useTelling()
+  const telling = useTelling((from, to) => playSfx(sfx, from, to))
   const { begun, heard, play } = telling
   const t = Math.min(length + 1.5, telling.t)
   useRest(t < length || !heard)

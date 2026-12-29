@@ -4,7 +4,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix, rnd } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer, thud } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -45,7 +46,7 @@ function Photo({ onFound }: { onFound: () => void }) {
         <Sky t={t} dark={0}><rect width={460} height={256} fill="#0a1230" />{all.map((q, i) => <g key={i}>{turn > 1 && <path d={arc(q.r, q.a, turn)} stroke={i % 5 ? '#9db4e6' : '#ffe2b0'} strokeWidth={i > 33 ? 3.4 : 2} fill="none" opacity="0.7" />}<circle cx={POLE.x + Math.cos(((q.a - turn) * Math.PI) / 180) * q.r} cy={POLE.y + Math.sin(((q.a - turn) * Math.PI) / 180) * q.r} r={q.s} fill="#fff" /></g>)}<Star x={POLE.x} y={POLE.y} r={5.4} t={t} c={found ? '#ffe27a' : '#fff'} /><Town y={226} lit={false} /><Pill x={80} y={30} w={122} fill="#ffd23f">{['8 pm', '10 pm', 'midnight', '2 am'][Math.min(3, Math.floor(turn / 30))]}</Pill>{found && <Pill x={230} y={136} w={106}>Pole star</Pill>}
           {s >= 4 && !found && TAP.map((q) => <Hot key={q.name} x={q.x} y={q.y} r={30} label={q.name} onTap={() => { if (q.wrong) { thud(); return miss(q.wrong) } cheer(); setFound(true); setTimeout(onFound, 1400) }} />)}</Sky>
       </Stage>
-      {!s && <Go onClick={() => { click(); setS(0.01) }}>📷 Take a photo, all night long</Go>}
+      {!s && <Go onClick={() => { sfx('camera'); setS(0.01) }}>📷 Take a photo, all night long</Go>}
     </>
   )
 }

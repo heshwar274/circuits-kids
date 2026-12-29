@@ -94,9 +94,9 @@ const STEPS: StoryStep[] = [
   { text: 'They are fast and strong. Four! Six! Nobody can stop them.', length: 4.8, at: [0, 1.2, 3.2, 4], go: '🏆 Play the final', sounds: [[1, click], [1.2, cheer], [3.4, click], [3.6, cheer]], draw: (t) => <Hits t={t} /> },
   { text: 'They win every match, and they win the cup!', length: 4, go: '🗓️ The holidays begin', sounds: [[1, cheer]], draw: (t) => <Winners t={t} /> },
   { text: 'Then come the long holidays. Eight weeks go by.', length: 6.6, at: [0, 2.6], go: '🏏 The new season starts', sounds: Array.from({ length: 7 }, (_, i): [number, () => void] => [0.78 * (i + 1), click]), draw: (t) => <Holidays t={t} /> },
-  { text: 'Now Kabir must stop in the middle. And Meera is too slow. Out!', length: 5.8, at: [0, 3, 4.4], go: '📋 See the result', sounds: [[4.4, thud]], draw: (t) => <Weak t={t} /> },
+  { sfx: 'breath@1+running@3.1', text: 'Now Kabir must stop in the middle. And Meera is too slow. Out!', length: 5.8, at: [0, 3, 4.4], go: '📋 See the result', sounds: [[4.4, thud]], draw: (t) => <Weak t={t} /> },
   { text: 'They lose. They lose again and again!', length: 3.8, at: [0, 1.2], go: '🤔 What is wrong?', sounds: [[0.4, beep], [1.3, beep], [2.2, beep]], draw: (t) => <Lost t={t} /> },
-  { text: 'They train every day. They sleep well. The bat is the same.', length: 4.2, at: [0, 1.1, 2.2], go: 'Then why? ➜', draw: (t) => <Checked t={t} /> },
+  { sfx: 'running@0.4', text: 'They train every day. They sleep well. The bat is the same.', length: 4.2, at: [0, 1.1, 2.2], go: 'Then why? ➜', draw: (t) => <Checked t={t} /> },
 ]
 const WHY = [
   { id: 'luck', emoji: '🍀', name: 'Bad luck' },

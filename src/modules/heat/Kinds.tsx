@@ -63,7 +63,7 @@ export default function Kinds({ onDone }: LevelProps) {
   return (
     <>
       <NightStrip at={3} />
-      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'The clinic has two thermometers. Watch!' : q.todo) : 'Mini gets a cool wet cloth. Which way measures the water right?'} hint={step === 0 ? q.wrong : 'The bulb must be in the water and must not touch the bowl.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
+      <Coach step={step} steps={2} todo={step === 0 ? (clip ? 'The clinic has two thermometers. Watch!' : q.todo) : 'Mini gets a cool wet cloth. How do you measure the water the right way?'} hint={step === 0 ? q.wrong : 'The bulb must be in the water and must not touch the bowl.'} result={done ? RESULTS[step] : null} last="⭐ Finish the level" onNext={next}>
         {step === 0 && clip && <TwoClip onEnd={() => setClip(false)} />}
         {step === 0 && !clip && (
           <>

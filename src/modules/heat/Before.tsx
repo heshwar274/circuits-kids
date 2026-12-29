@@ -33,8 +33,8 @@ const Phone = ({ t }: { t: number }) => (
   <Clinic><Bed x={24} y={238} t={t} s={1.05} hot /><Buddy p={ARIF} x={256} y={242} s={1.35} t={t} feel="think" /><Tag x={256} y={226} name="Arif" color={ARIF.jersey} w={58} /><Call x={374} y={150} p={SARA} t={t} w={158} />{t > 1.6 && <Bubble x={352} y={46} text="How hot is she, exactly?" w={208} />}<Txt x={374} y={232} size={17}>Doctor Sara</Txt></Clinic>
 )
 const STEPS: StoryStep[] = [
-  { text: 'It is late at night. Little Mini feels ill. Mum and Dad bring her to the clinic.', length: 4.8, at: [0, 1.4, 2.8], go: '👀 What came before?', draw: (t) => <Arrive t={t} /> },
-  { text: 'Mum was washing in cold water. Dad was sitting at the fire.', length: 4.4, at: [0, 2.2], go: '✋ Feel her head', draw: (t) => <Hands t={t} /> },
+  { sfx: 'steps@0.6', text: 'It is late at night. Little Mini feels ill. Mum and Dad bring her to the clinic.', length: 4.8, at: [0, 1.4, 2.8], go: '👀 What came before?', draw: (t) => <Arrive t={t} /> },
+  { sfx: 'pour@0.3+fire@2.2', text: 'Mum was washing in cold water. Dad was sitting at the fire.', length: 4.4, at: [0, 2.2], go: '✋ Feel her head', draw: (t) => <Hands t={t} /> },
   { text: 'Mum says: so hot! Dad says: no, cool! But it is the same Mini.', length: 5, at: [0, 2.2, 3.8], go: '📱 Call the doctor', draw: (t) => <Forehead t={t} /> },
   { text: 'Doctor Sara is far away. She asks Arif and you: how hot is Mini, exactly?', length: 4.8, at: [0, 1.6], go: 'What now? ➜', sounds: [[0.2, beep], [1, beep]], draw: (t) => <Phone t={t} /> },
 ]

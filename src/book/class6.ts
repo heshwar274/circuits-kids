@@ -20,7 +20,7 @@ export const CLASS_6: BookMission[] = [
   // ---------- 1. The Wonderful World of Science ----------
   book(6, {
     id: 'b6-brighter',
-    title: 'What makes it brighter?',
+    title: 'What makes the light brighter?',
     board: null,
     pieces: [oneLight],
     resistorValues: [330, 1000, 2200, 4700],
