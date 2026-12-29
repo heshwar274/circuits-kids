@@ -10,7 +10,7 @@ _Saved on 11 December 2026. Pick up from here._
 - [x] Real sounds in all classes (`src/modules/game/sfx.ts`): bell, wood, steel, coal, water, fire, thunder, train … In the game data: `sfx: 'bell'`
 - [x] After an experiment the picture stays, one sentence says what was seen (`see`), and the student taps Next. `npm run test:mix` checks both
 - [x] Class 7 metals: the student builds a pan, cooks an egg and touches the handle again and again (`PanLab.tsx`)
-- [x] Kore's voice for the 1,411 new sentences (30 December 2026)
+- [x] Kore's voice for the 1,598 new sentences (30 December 2026)
 - [x] 11 more things to build and test (part kind `make`, `src/modules/game/Make.tsx`): iron gate, warm house, window, wet deck, ink, what floats, beach, carts, helmet, wire, lamps
 - [x] The owner said on 30 December 2026: put it live. All changes are in Circuit_Kids_All_Changes.pdf on the Desktop
 - [ ] Copy it to the branches school-book and arduino-courses
