@@ -3,7 +3,7 @@ import type { Answer, BuildsApi, GamesApi, StaffClass, Student, StudentWork } fr
 import { LEVELS, howLevel } from '../howText'
 import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
-import { REPORT, canUse, hasBook } from '../access'
+import { REPORT, SEE_BOOK, SEE_BUILDS, canUse, hasBook } from '../access'
 import type { Access } from '../access'
 import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS, CHAPTER_ORDER } from '../path'
@@ -34,6 +34,7 @@ export function StudentProgress({
   games,
   place,
   forOwner = false,
+  sees,
   onClose,
 }: {
   student: Student
@@ -47,8 +48,11 @@ export function StudentProgress({
   games: GamesApi
   place?: string // instead of the name of the class
   forOwner?: boolean // 🔐 /admin: the chapters and the free builds are open at once, also when the book is closed now
+  sees?: string[] // 👁️ teacher page: the parts the owner ticked for this teacher
   onClose: () => void
 }) {
+  const withReport = sees ? sees.includes(REPORT) : canUse(access, REPORT) // 🔑 📄 only where the owner ticked it
+  const bookOpen = hasBook(access) && (!sees || sees.includes(SEE_BOOK))
   const [done, setDone] = useState<Map<string, number> | null>(null)
   const [how, setHow] = useState<Map<string, HowSum>>(new Map()) // how the code of each mission was written
   const [replay, setReplay] = useState<{ id: string; title: string } | null>(null)
@@ -57,10 +61,9 @@ export function StudentProgress({
   const [showGames, setShowGames] = useState(forOwner) // 📖 loaded when opened
   const open = studentSteps({ visible: cls?.visible, grade: student.grade, teacherWeek: cls?.course_week ?? null, done: done ? [...done.keys()] : [], access })
 
-  const [page, setPage] = useState<'report' | 'all'>(canUse(access, REPORT) ? 'report' : 'all') // 🔑 📄 only where the owner ticked it
+  const [page, setPage] = useState<'report' | 'all'>(withReport ? 'report' : 'all')
   const [book, setBook] = useState<BookRow[] | null | 'loading'>('loading') // 📖 null = not for this school
-  const withReport = canUse(access, REPORT)
-  const withBook = withReport && hasBook(access)
+  const withBook = withReport && bookOpen
   useEffect(() => {
     if (!withBook) return
     let alive = true
@@ -112,7 +115,7 @@ export function StudentProgress({
       </p>
       {error && <Message kind="error">{error}</Message>}
       {!done && !error && <p className="font-semibold text-slate-500">Loading…</p>}
-      {(hasBook(access) || forOwner) && (
+      {(bookOpen || forOwner) && (
         <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showGames} onToggle={(e) => setShowGames(e.currentTarget.open)}>
           <summary className="cursor-pointer font-extrabold text-slate-800">📖 {forOwner ? 'NCERT chapters' : 'My school book'} <span className="text-sm text-amber-700">⭐ {student.game_stars}</span></summary>
           {showGames && (
@@ -124,6 +127,7 @@ export function StudentProgress({
           )}
         </details>
       )}
+      {(!sees || sees.includes(SEE_BUILDS)) && (
       <details className="mb-3 rounded-xl p-3 ring-1 ring-slate-200" open={showBuilds} onToggle={(e) => setShowBuilds(e.currentTarget.open)}>
         <summary className="cursor-pointer font-extrabold text-slate-800">🎨 Free builds</summary>
         {showBuilds && (
@@ -132,6 +136,7 @@ export function StudentProgress({
           </div>
         )}
       </details>
+      )}
       {done && levels.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
           ✍️ Code written:
@@ -150,7 +155,7 @@ export function StudentProgress({
             const ch = CHAPTERS[ci]
             const items = chapterItems(ci)
             const count = items.filter((p) => done.has(p.id)).length
-            if (ch.grade && !count && (forOwner || !hasBook(access))) return null // 📖 this school does not have My school book
+            if (ch.grade && !count && (forOwner || !bookOpen)) return null // 📖 this school does not have My school book
             return (
               <details key={ch.from} open={(count > 0 && count < items.length) || items.some((p) => how.has(p.id))} className="rounded-xl p-3 ring-1 ring-slate-200">
                 <summary className="cursor-pointer font-extrabold text-slate-800">

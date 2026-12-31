@@ -102,6 +102,31 @@ check(open.access === null, 'a school without a choice opens everything')
 await alone.p('POST', 'account/class', { code: t.data.code })
 check((await alone.me()).class?.code === t.data.code && (await alone.me()).code === null, 'joining a class takes the place of the access code')
 
+// 👁️ what each teacher sees
+{
+  const made = await admin('POST', 'school', { name: `Sees ${stamp}`, contactName: 'Head', email: `sees${stamp}@example.com` })
+  const sid = (await admin('GET', 'schools')).data.schools.find((s) => s.join_code === made.data.joinCode).id
+  const ms = []
+  for (const x of ['a', 'b']) {
+    const email = `sees${x}${stamp}@example.com`
+    const a = await admin('POST', 'add-teacher', { schoolId: sid, name: `Ms ${x}`, email, className: 'Class 7' })
+    const p = person()
+    await p('POST', 'teacher/login', { email, password: a.data.password })
+    const tid = (await admin('GET', 'teachers')).data.teachers.find((t) => t.email === email)?.id
+    ms.push({ p, tid, sees: async () => (await p('GET', 'teacher/me')).data.teacher.sees })
+  }
+  const usual = ['see:demo', 'see:sessions', 'see:builds', 'see:book', 'see:course']
+  check(same(await ms[0].sees(), usual), 'a teacher without a choice sees the usual page, without new things', JSON.stringify(await ms[0].sees()))
+  await admin('POST', 'teacher-sees', { id: ms[0].tid, sees: ['new:films', 'see:demo', 'book:7:1', 'nonsense'] })
+  check(same(await ms[0].sees(), ['see:demo', 'new:films']), 'the ticks are for this teacher, and only real parts count')
+  check(same(await ms[1].sees(), usual), 'the other teacher of the school keeps the usual page')
+  check((await ms[0].p('POST', 'admin/teacher-sees', { id: ms[0].tid, sees: usual })).status === 401, 'a teacher cannot tick for themselves')
+  check((await admin('POST', 'teacher-sees', { id: ms[0].tid, sees: null })).status === 400, 'no list: nothing changes')
+  await admin('POST', 'teacher-sees', { id: ms[0].tid, sees: [], all: true })
+  check(same(await ms[0].sees(), []) && same(await ms[1].sees(), []), 'the same for all teachers of the school')
+  await admin('POST', 'school-delete', { id: sid })
+}
+
 // clean up
 await admin('POST', 'access-delete', { code })
 check(!(await admin('GET', 'access')).data.codes.some((c) => c.code === code), 'the code is deleted')

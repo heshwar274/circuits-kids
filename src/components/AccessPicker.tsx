@@ -107,7 +107,7 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
           <div className="grid gap-2 sm:grid-cols-2">
             {(['students', 'teachers'] as const).map((who) => (
               <div key={who} className="space-y-2 rounded-xl p-3 ring-1 ring-slate-200">
-                <p className="text-sm font-extrabold text-slate-600">{who === 'students' ? '👧 For students' : '👩‍🏫 For teachers (tick these for a school)'}</p>
+                <p className="text-sm font-extrabold text-slate-600">{who === 'students' ? '👧 For students' : '👩‍🏫 For all teachers of a school (or tick them for one teacher: 🏫 Schools & teachers → 👁️)'}</p>
                 {NEW_THINGS.filter((x) => x.for === who).map((x) => (
                   <label key={x.key} className="flex cursor-pointer items-start gap-2">
                     <input type="checkbox" checked={on.has(x.key)} onChange={(e) => set([x.key], e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-sky-600" />

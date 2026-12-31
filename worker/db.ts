@@ -250,6 +250,8 @@ const LATER_COLUMNS = [
   // 🔑 the owner's access code of a student; and what the owner opened for a school, NULL = everything
   'ALTER TABLE players ADD COLUMN access_code TEXT',
   'ALTER TABLE schools ADD COLUMN access TEXT',
+  // 👁️ the parts of the teacher page the owner ticked for this teacher, NULL = as the school has it
+  'ALTER TABLE teachers ADD COLUMN sees TEXT',
 ]
 
 let ready: Promise<void> | null = null

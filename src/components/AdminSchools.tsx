@@ -3,6 +3,7 @@ import { hasCourse } from '../access'
 import type { Access } from '../access'
 import { accessText } from '../accessText'
 import { AccessFields, AccessPopup } from './AccessPicker'
+import TeacherSees from './TeacherSees'
 import { OwnerSchools, adminManage } from '../cloud'
 import type { SchoolRow, StaffClass, StaffTeacher, TeachMode } from '../cloud'
 import { Card, LogoPicker, Message, PassOn, Seats, TeacherManager, btnDanger, btnMain, btnSoft, input } from './staff'
@@ -33,6 +34,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
   const [form, setForm] = useState({ name: '', contactName: '', email: '', seats: '' })
   const [mode, setMode] = useState<TeachMode>('own')
   const [access, setAccess] = useState<Access>(null) // 🔑 what the new school may open
+  const [seesFor, setSeesFor] = useState<StaffTeacher | null>(null) // 👁️ what this teacher sees
   const [accessFor, setAccessFor] = useState<SchoolRow | null>(null)
   const [newLogo, setNewLogo] = useState<string | null>(null)
   const [modeNote, setModeNote] = useState<{ id: string; ok: boolean; text: string } | null>(null) // shown in the school's own row
@@ -298,7 +300,21 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
         />
       )}
 
-      <TeacherManager api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} courseOpen={(t) => hasCourse(schools.find((s) => s.id === t.school_id)?.access)} />
+      {seesFor && (
+        <TeacherSees
+          teacher={seesFor}
+          access={schools.find((s) => s.id === seesFor.school_id)?.access ?? null}
+          save={async (sees, all) => {
+            const res = await OwnerSchools.setSees(adminKey, seesFor.id, sees, all)
+            if (!res.ok) return res.error
+            void load()
+            return null
+          }}
+          onClose={() => setSeesFor(null)}
+        />
+      )}
+
+      <TeacherManager onSees={setSeesFor} api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} courseOpen={(t) => hasCourse(schools.find((s) => s.id === t.school_id)?.access)} />
     </div>
   )
 }

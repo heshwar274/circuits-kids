@@ -208,8 +208,9 @@ export type StaffTeacher = {
   approved_at: number | null
   last_seen_at: number | null
   seats: number | null // student logins this teacher may use, null = no number set
+  sees: string[] | null // 👁️ the ticked parts of the teacher page, null = never ticked
 }
-export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null; teachMode: TeachMode; access: Access }; counts: StepCount[]; classes: StaffClass[]; students: Student[]; now: number }
+export type TeacherHome = { teacher: { name: string; email: string; school: string; seats: number | null; teachMode: TeachMode; access: Access; sees: string[] }; counts: StepCount[]; classes: StaffClass[]; students: Student[]; now: number }
 export type SchoolHome = {
   school: { name: string; contactName: string; email: string; joinCode: string; logo: string | null; seats: number | null; teachMode: TeachMode; access: Access }
   teachers: StaffTeacher[]
@@ -350,6 +351,7 @@ export const OwnerSchools = {
   builds: (key: string) => adminCall<{ max: number }>(key, 'GET', 'builds'), // saved Free Builds per student, for everybody
   setBuilds: (key: string, max: string, school?: string) => adminCall<{ ok: true }>(key, 'POST', 'builds', { max, school }), // '' for a school = the number for everybody
   setTeachMode: (key: string, id: string, teachMode: TeachMode) => adminCall<{ ok: true }>(key, 'POST', 'school-teach-mode', { id, teachMode }),
+  setSees: (key: string, id: string, sees: string[], all: boolean) => adminCall<{ ok: true }>(key, 'POST', 'teacher-sees', { id, sees, all }),
   setOn: (key: string, id: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'school-on', { id, on }),
   remove: (key: string, id: string) => adminCall<{ ok: true }>(key, 'POST', 'school-delete', { id }),
 }

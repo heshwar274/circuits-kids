@@ -30,6 +30,25 @@ export const NEW_THINGS = [
   { key: FILMS, emoji: '🎬', name: 'Chapter films', for: 'teachers', about: 'A whole chapter in one period: Chapters 1 to 3 of every class' },
   { key: PRO, emoji: '🚀', name: 'Beyond the book', for: 'teachers', about: '5 technologies for every chapter' },
 ] as const
+// 👁️ the parts of the teacher page: ticked for each teacher (/admin → Schools & teachers)
+export const SEE_DEMO = 'see:demo'
+export const SEE_SESSIONS = 'see:sessions'
+export const SEE_BUILDS = 'see:builds'
+export const SEE_BOOK = 'see:book'
+export const SEE_COURSE = 'see:course'
+const OLD_PARTS = [SEE_DEMO, SEE_SESSIONS, SEE_BUILDS, SEE_BOOK, SEE_COURSE]
+export const TEACHER_PARTS: { key: string; emoji: string; name: string; about: string }[] = [
+  { key: SEE_DEMO, emoji: '🧪', name: 'Show a mission', about: 'Any mission on the projector' },
+  { key: SEE_SESSIONS, emoji: '📽️', name: 'Teaching sessions', about: 'Only in schools with “Teach by teacher”' },
+  { key: SEE_BUILDS, emoji: '🎨', name: 'Free builds of students', about: 'Look at them, give stars and comments' },
+  { key: SEE_BOOK, emoji: '📖', name: 'School book: buttons and results', about: 'Only when the school has My school book' },
+  { key: SEE_COURSE, emoji: '🤖', name: 'Arduino course: weeks and results', about: 'Only when the school has the course' },
+  ...NEW_THINGS.filter((x) => x.for === 'teachers'),
+]
+// never ticked for this teacher (null): the page as it always was, with the new things of the school
+export const teacherSees = (sees: Access | undefined, school: Access): string[] =>
+  sees ?? [...OLD_PARTS, ...NEW_THINGS.filter((x) => x.for === 'teachers' && canUse(school, x.key)).map((x) => x.key)]
+
 export const bookKey = (grade: number, chapter: number) => `book:${grade}:${chapter}`
 export const courseKey = (grade: number, week: number) => `course:${grade}:${week}`
 

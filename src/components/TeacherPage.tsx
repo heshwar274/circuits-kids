@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { FILMS, GUIDES, PLANS, PRO, canUse, hasBook, hasCourse } from '../access'
+import { FILMS, GUIDES, PLANS, PRO, SEE_BOOK, SEE_BUILDS, SEE_COURSE, SEE_DEMO, SEE_SESSIONS, hasBook, hasCourse } from '../access'
 import { fitExtras } from '../extras'
 import { TeacherApi, teacherBuilds, teacherGames } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
@@ -170,6 +170,10 @@ export default function TeacherPage() {
     void load()
   }
   const teachFirst = teacher.teachMode === 'teacher'
+  // 👁️ the owner ticks what each teacher sees (access.ts)
+  const sees = (key: string) => teacher.sees.includes(key)
+  const showBook = hasBook(teacher.access) && sees(SEE_BOOK)
+  const showCourse = hasCourse(teacher.access) && sees(SEE_COURSE)
   return (
     <Shell
       title={`👩‍🏫 ${teacher.name}`}
@@ -225,7 +229,7 @@ export default function TeacherPage() {
         <p className="mb-3 text-sm font-semibold text-slate-500">
           Give each class its code. Students type it when they make their account, or later in ⚙️ My account. You will then see their progress here.
           {' '}
-          {teachFirst ? (
+          {teachFirst && sees(SEE_SESSIONS) ? (
             <>
               A new class starts with nothing open: teach a session below to open its lessons, or choose them yourself with <b>👁️ Lessons</b>.
             </>
@@ -234,7 +238,7 @@ export default function TeacherPage() {
               A new class starts with Chapter 1: tap <b>👁️ Lessons</b> to open more.
             </>
           )}{' '}
-          {hasCourse(data.teacher.access) && (
+          {showCourse && (
             <>
               <b>🤖 Arduino course</b>: two new missions a week for the class they study in (6 to 10). Choose how many weeks are open. It becomes the main path of the class, and Lessons are extra practice. <b>🚀 Quick start</b>: short weeks before it, for students who did not do the class before.
             </>
@@ -256,7 +260,7 @@ export default function TeacherPage() {
                 <button onClick={() => setLessonsFor(c)} className={btnSoft} title="Choose the missions and lessons this class sees">
                   👁️ Lessons: {openSteps(c.visible)?.size ?? LESSON_PATH.length} / {LESSON_PATH.length}
                 </button>
-                {hasBook(data.teacher.access) && (
+                {showBook && (
                 <>
                 <button onClick={() => setBooksFor(c)} className={btnSoft} title="Students see the school book of their own class. Open other books here">
                   📚 Books: own class{c.books.length > 0 && ` + ${c.books.join(', ')}`}
@@ -278,7 +282,7 @@ export default function TeacherPage() {
                 </button>
                 </>
                 )}
-                {hasCourse(data.teacher.access) && (
+                {showCourse && (
                 <>
                 <button
                   onClick={async () => {
@@ -299,10 +303,12 @@ export default function TeacherPage() {
                 )}
                 </>
                 )}
-                <button onClick={() => setBuildsFor(c)} className={btnSoft} title="See what this class made in Free Build, give stars and write comments">
-                  🎨 Free builds
-                </button>
-                {hasCourse(data.teacher.access) && <CourseWeeks
+                {sees(SEE_BUILDS) && (
+                  <button onClick={() => setBuildsFor(c)} className={btnSoft} title="See what this class made in Free Build, give stars and write comments">
+                    🎨 Free builds
+                  </button>
+                )}
+                {showCourse && <CourseWeeks
                   week={c.course_week}
                   save={async (week) => {
                     const res = await TeacherApi.setCourse(c.code, week)
@@ -328,7 +334,7 @@ export default function TeacherPage() {
         </div>
       </Card>
 
-      <Card
+      {sees(SEE_DEMO) && <Card
         title="🧪 Show a mission to the class"
         right={
           <button onClick={() => setPicking(true)} className={btnMain}>
@@ -339,23 +345,23 @@ export default function TeacherPage() {
         <p className="text-sm font-semibold text-slate-500">
           Open any mission on the projector while you teach: build it live with the class, or show it finished. Nothing is saved, and it does not open the mission for the students.
         </p>
-      </Card>
+      </Card>}
       {picking && (
         <Suspense fallback={null}>
           <MissionPicker onClose={() => setPicking(false)} />
         </Suspense>
       )}
 
-      {[GUIDES, PLANS, FILMS, PRO].some((k) => canUse(data.teacher.access, k)) && (
+      {[GUIDES, PLANS, FILMS, PRO].some(sees) && (
         <Suspense fallback={<Card title="🎓 Teach a chapter of the science book">Loading…</Card>}>
-          <ChapterGames classes={classes} access={data.teacher.access} />
+          <ChapterGames classes={classes} access={teacher.sees} />
         </Suspense>
       )}
 
-      {teachFirst && (
+      {teachFirst && sees(SEE_SESSIONS) && (
         <Suspense fallback={<Card title="📽️ Teaching sessions">Loading…</Card>}>
           <Sessions
-            courseOpen={hasCourse(data.teacher.access)}
+            courseOpen={showCourse}
             classes={classes}
             counts={counts}
             now={now}
@@ -370,7 +376,7 @@ export default function TeacherPage() {
       )}
 
       <StudentsTable
-        showBook={hasBook(data.teacher.access)}
+        showBook={showBook}
         students={students}
         classes={classes}
         now={now}
@@ -427,7 +433,7 @@ export default function TeacherPage() {
           <ClassQuick cls={quickFor} onClose={() => setQuickFor(null)} />
         </Suspense>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} school={{ school: data.teacher.school }} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} games={teacherGames} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress sees={teacher.sees} student={student} cls={classes.find((c) => c.code === student.class_code)} school={{ school: data.teacher.school }} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} games={teacherGames} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

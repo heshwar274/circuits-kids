@@ -386,6 +386,7 @@ export function TeacherManager({
   schools,
   courseOpen,
   onOpen,
+  onSees,
 }: {
   api: ManageApi
   teachers: StaffTeacher[]
@@ -395,6 +396,7 @@ export function TeacherManager({
   schools?: { id: string; name: string }[] // owner page: pick the school when adding a teacher
   courseOpen: (t: StaffTeacher) => boolean // 🤖 did the owner open an Arduino course for this teacher's school?
   onOpen?: (t: StaffTeacher) => void // school page: see this teacher's classes and students
+  onSees?: (t: StaffTeacher) => void // owner page: tick what this teacher sees
 }) {
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -516,6 +518,11 @@ export function TeacherManager({
                   {onOpen && (
                     <button onClick={() => onOpen(t)} className={btnMain}>
                       📊 Classes & students
+                    </button>
+                  )}
+                  {onSees && (
+                    <button onClick={() => onSees(t)} className={btnMain}>
+                      👁️ What this teacher sees
                     </button>
                   )}
                   <button
