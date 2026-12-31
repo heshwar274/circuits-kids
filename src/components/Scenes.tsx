@@ -16,6 +16,7 @@ import {
   CodeUploadScene,
   CodeVariableScene,
 } from './CodeScenes'
+import { LibIncludeScene, LibInstallScene, LibMatchScene, LibPhoneScene, LibUseScene, LibWhyScene } from './LibraryScenes'
 import type { ComponentType } from 'react'
 import { SensorGameScene } from './SensorGames'
 import {
@@ -399,6 +400,12 @@ const INTERACTIVE: Partial<Record<SceneName, ComponentType<InteractProps>>> = {
   codeCompare: CodeCompareScene,
   codeFor: CodeForScene,
   codeSerial: CodeSerialScene,
+  libWhy: LibWhyScene,
+  libInclude: LibIncludeScene,
+  libInstall: LibInstallScene,
+  libUse: LibUseScene,
+  libPhone: LibPhoneScene,
+  libMatch: LibMatchScene,
   magStick: MagStickScene,
   magField: MagFieldScene,
   magPoles: MagPolesScene,

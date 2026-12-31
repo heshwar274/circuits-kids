@@ -119,7 +119,7 @@ export function cleanDesign(v: unknown): Design | null {
 // ---------- who sees it: only students who finished half of Chapter 5 (Sensors & outputs) ----------
 // (the ids of that chapter: test:sensors checks that they are the same as in path.ts)
 export const CHAPTER_5 = [
-  'learn-variables', 'tune', 'learn-modules', 'learn-sensor-temp', 'hotalarm', 'learn-sensor-distance', 'parking', 'learn-sensor-pir', 'burglar', 'learn-sensor-servo',
+  'learn-variables', 'tune', 'learn-modules', 'learn-sensor-temp', 'hotalarm', 'learn-sensor-distance', 'parking', 'learn-sensor-pir', 'burglar', 'learn-libraries', 'learn-sensor-servo',
   'wave', 'learn-sensor-rgb', 'moodlamp', 'learn-sensor-display', 'message', 'learn-sensor-sound', 'clap', 'learn-relay', 'learn-sensor-soil', 'plant',
 ]
-export const mayInvent = (completed: string[]) => CHAPTER_5.filter((id) => completed.includes(id)).length >= CHAPTER_5.length / 2
+export const mayInvent = (completed: string[]) => CHAPTER_5.filter((id) => completed.includes(id)).length >= Math.floor(CHAPTER_5.length / 2)

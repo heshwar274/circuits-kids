@@ -16,7 +16,7 @@ const check = (ok: boolean, what: string) => {
 const at = (id: string) => PATH.findIndex((p) => p.id === id)
 const real = PATH.slice(at(CHAPTERS[4].from), at(CHAPTERS[5].from)).map((p) => p.id)
 check(real.join() === CHAPTER_5.join(), `the Chapter 5 list is right${real.join() === CHAPTER_5.join() ? '' : `: ${JSON.stringify(real)}`}`)
-const half = Math.ceil(real.length / 2)
+const half = Math.floor(real.length / 2) // (rounded down: a lesson added later must not close the lab for anybody)
 check(!mayInvent([]) && !mayInvent(real.slice(0, half - 1)) && mayInvent(real.slice(-half)), 'the lab opens at half of Chapter 5, not before')
 
 const all: Design[] = SENSOR_KINDS.flatMap((k) => KINDS[k].stuff.flatMap((s) => [0, 1, 2].flatMap((p) => HELPERS.map((r) => ({ k, m: s.id, p, r, t: 0 })))))

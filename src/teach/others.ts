@@ -423,7 +423,7 @@ const CHAPTER5: Short[] = [
   ],
   [
     'Servo motors and robot arms',
-    ['learn-sensor-servo', 'wave'],
+    ['learn-libraries', 'learn-sensor-servo', 'wave'],
     'A normal motor only spins. How does a robot stop its hand at exactly the right place?',
     [
       ['A motor that checks itself', 'A servo has a motor, gears, a position sensor and a small controller. It turns until the angle is right.'],
@@ -746,7 +746,7 @@ const CHAPTER7: Short[] = [
 const CHAPTER8: Short[] = [
   [
     'Connected to the internet',
-    ['learn-esp32', 'phonelight'],
+    ['learn-esp32', 'learn-libraries-esp32', 'phonelight'],
     'You switch on the light at home from another country. Which way does your command travel?',
     [
       ['Packets', 'The internet cuts messages into small packets. Each one finds its own way, and they are put together again at the end.'],

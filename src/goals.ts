@@ -20,7 +20,7 @@ export const GOALS: Goal[] = [
     your: 'your robot car',
     text: 'It sees walls and turns away',
     look: 'bg-orange-200 hover:bg-orange-100',
-    steps: [...START, 'fast-fan', ...BOARD, 'learn-sensor-servo', 'wave', 'learn-sensor-distance', 'parking', 'robotcar'],
+    steps: [...START, 'fast-fan', ...BOARD, 'learn-libraries', 'learn-sensor-servo', 'wave', 'learn-sensor-distance', 'parking', 'robotcar'],
   },
   {
     id: 'home',
@@ -38,7 +38,7 @@ export const GOALS: Goal[] = [
     your: 'your phone robot',
     text: 'Move a robot with a phone',
     look: 'bg-sky-200 hover:bg-sky-100',
-    steps: [...START, ...BOARD, 'learn-esp32', 'phonelight', 'btrobot'],
+    steps: [...START, ...BOARD, 'learn-esp32', 'learn-libraries-esp32', 'phonelight', 'btrobot'],
   },
 ]
 export const goalOf = (id: string | null | undefined) => GOALS.find((g) => g.id === id)

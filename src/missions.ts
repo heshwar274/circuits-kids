@@ -137,6 +137,13 @@ export type SceneName =
   | 'codeCompare' // pick == or =, < or >
   | 'codeFor' // step through a for loop that counts to 3
   | 'codeSerial' // print vs println in the Serial Monitor
+  // 📚 libraries
+  | 'libWhy' // the same job, without and with a library
+  | 'libInclude' // where does the include line go?
+  | 'libInstall' // built in, or install it
+  | 'libUse' // one line turns the servo
+  | 'libPhone' // WiFi connects, KidsPhone puts a switch on the phone
+  | 'libMatch' // which board is the library for?
   // 🧲 magnets
   | 'magStick' // find the things that stick to a magnet
   | 'magField' // drag a magnet: field lines and compasses follow

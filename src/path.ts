@@ -10,6 +10,7 @@ import { BOOK_MISSIONS } from './book'
 import { COURSES, COURSE_MISSIONS, coursePlace } from './course'
 import { QUICK_CHAPTERS, QUICK_TESTS, isQuickTest, quickPlace } from './course/quick'
 import { SENSOR_LESSON_BEFORE, SENSOR_LESSONS } from './lessonsSensors'
+import { LIBRARIES_ARDUINO, LIBRARIES_ESP32 } from './lessonsLibraries'
 import { SENSORS_REAL } from './missionsReal'
 import type { LessonData, Mission } from './missions'
 import { DELAY, FOR_CODE, IF_CODE, PINS_CODE, READ_CODE, SERIAL_CODE, SKETCH, VARIABLES_CODE } from './lessons3'
@@ -163,6 +164,7 @@ const MAIN_PATH: PathItem[] = [
   mission('weather'),
   // Chapter 6: ESP32 and the internet
   lesson('learn-esp32', ESP32),
+  lesson('learn-libraries-esp32', LIBRARIES_ESP32), // before the first ESP32 build
   mission('phonelight'),
   mission('dashboard'),
   mission('smartplant'),
@@ -172,7 +174,8 @@ const MAIN_PATH: PathItem[] = [
 // 🎮 every sensor gets its own little lesson, just before the first mission that uses it
 const withSensorLessons = MAIN_PATH.flatMap((item) => {
   const before = SENSOR_LESSON_BEFORE.filter(([, m]) => m === item.id).map(([id]) => lesson(`learn-sensor-${id}`, SENSOR_LESSONS[id]))
-  return [...before, item]
+  // 📚 the servo is the first part that needs a library
+  return [...(item.id === 'wave' ? [lesson('learn-libraries', LIBRARIES_ARDUINO)] : []), ...before, item]
 })
 
 // 📖 the missions made for the school books: one chapter per class, after the main path.
@@ -191,8 +194,12 @@ export const CHAPTER_STEPS = chapterSteps.length
 export const PATH: PathItem[] = [...chapterSteps, ...QUICK_TESTS.map((t) => mission(t.mission.id))]
 // how to connect wires and use a breadboard: also shown in My school book, but only where the owner and the teacher opened them
 export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', ...(EASY_START ? ['learn-gnd'] : []), 'learn-breadboard', 'first-breadboard']
-// 🌱 the extra steps of the easier start: a teacher's or the owner's list opens them together with this older step
-export const CAME_WITH: Record<string, string> = EASY_START ? { 'first-alarm': 'glow', 'fast-fan': 'learn-voltage-current', 'learn-gnd': 'learn-breadboard' } : {}
+// steps that came later (📚 the library lessons, 🌱 the easier start): a teacher's or the owner's list opens them together with this older step
+export const CAME_WITH: Record<string, string> = {
+  'learn-libraries': 'wave',
+  'learn-libraries-esp32': 'phonelight',
+  ...(EASY_START ? { 'first-alarm': 'glow', 'fast-fan': 'learn-voltage-current', 'learn-gnd': 'learn-breadboard' } : {}),
+}
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 

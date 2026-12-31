@@ -21,7 +21,7 @@ import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
 
 export type OpenSteps = Set<string> | null
 
-// the extra steps of the easier start (path.ts) open together with an older one
+// steps that came later (path.ts) open together with an older one
 function withNew(open: Set<string>) {
   for (const [id, older] of Object.entries(CAME_WITH)) if (open.has(older)) open.add(id)
   return open
