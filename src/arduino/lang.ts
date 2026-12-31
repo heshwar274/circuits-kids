@@ -147,7 +147,7 @@ export type Stmt =
   | { k: 'continue'; line: number }
 
 export type Func = { name: string; ret: VarType | 'void'; params: { name: string; type: VarType }[]; body: Stmt & { k: 'block' }; line: number }
-export type ObjectClass = 'Servo' | 'LCD' | 'DHT' | 'Remote' | 'Keypad' | 'Card' | 'Steps'
+export type ObjectClass = 'Servo' | 'LCD' | 'DHT' | 'Remote' | 'Keypad' | 'Card' | 'Steps' | 'Phone'
 
 export type Sketch = {
   globals: Stmt[] // variable and object declarations, in order
@@ -182,6 +182,7 @@ const CLASSES: Record<string, ObjectClass> = {
   KidsKeypad: 'Keypad',
   KidsCardReader: 'Card',
   KidsSteps: 'Steps',
+  KidsPhone: 'Phone',
 }
 // the word you type for each kind of object
 export const CLASS_WORD: Record<ObjectClass, string> = Object.fromEntries(Object.entries(CLASSES).map(([w, c]) => [c, w])) as Record<ObjectClass, string>
@@ -194,6 +195,7 @@ const CLASS_NEEDS: Record<ObjectClass, { include: RegExp; includeText: string; a
   Keypad: { include: /kidskeypad/i, includeText: '#include "KidsKeypad.h"', args: [0], example: 'KidsKeypad keypad;' },
   Card: { include: /kidscardreader/i, includeText: '#include "KidsCardReader.h"', args: [0], example: 'KidsCardReader reader;' },
   Steps: { include: /kidssteps/i, includeText: '#include "KidsSteps.h"', args: [0], example: 'KidsSteps steps;' },
+  Phone: { include: /kidsphone/i, includeText: '#include "KidsPhone.h"', args: [0], example: 'KidsPhone phone;' },
 }
 
 // ---------- parser ----------
@@ -290,8 +292,6 @@ class Parser {
         globals.push(this.objectDecl())
         continue
       }
-      if (t.t === 'id' && t.v === 'KidsPhone')
-        throw new Oops(t.line, 'The phone controls only work with 🧩 Blocks for now. Switch back to Blocks to use the phone.')
       if (t.t === 'id' && (t.v === 'IRrecv' || t.v === 'IrReceiver'))
         throw new Oops(t.line, 'For the IR remote, use the Circuit Kids helper:  #include "KidsRemote.h"  then  KidsRemote remote(11);  and  remote.button()  gives the button (1 … 9).')
       this.wrongCase()
@@ -637,6 +637,17 @@ export const METHODS: Record<string, Record<string, { args: number[]; example: s
     begin: { args: [0], example: 'steps.begin();' },
     count: { args: [0], example: 'steps.count()', returns: true },
   },
+  Phone: {
+    begin: { args: [1], example: 'phone.begin("my-esp32");' },
+    switchOn: { args: [1], example: 'phone.switchOn("Light")', returns: true },
+    held: { args: [1], example: 'phone.held("Forward")', returns: true },
+    slider: { args: [1], example: 'phone.slider("Speed")', returns: true },
+    show: { args: [2], example: 'phone.show("Temperature", 25);' },
+    notify: { args: [1], example: 'phone.notify("Water me!");' },
+  },
+  WiFi: {
+    begin: { args: [1, 2], example: 'WiFi.begin("MyHomeWiFi", "password");' },
+  },
 }
 
 export const CONSTANTS = ['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'DEC', 'HEX', 'BIN', 'DHT11', 'DHT22']
@@ -671,6 +682,9 @@ function suggest(word: string, known: string[]) {
 // Also notes which words the sketch uses, for missions and hints.
 // ======================================================================
 
+export type PhoneUse = { switches: string[]; holds: string[]; sliders: string[]; shows: string[]; notifies: boolean }
+export const usesPhone = (p: PhoneUse) => p.switches.length + p.holds.length + p.sliders.length + p.shows.length > 0 || p.notifies
+
 export type CodeInfo = {
   words: Set<string> // e.g. 'pinMode', 'Serial.println', 'if', 'for', 'int', '++', 'comment', 'myFunction'
   setupWords: Set<string> // words used inside setup()
@@ -683,6 +697,7 @@ export type CodeInfo = {
   statements: number // instructions inside setup and loop
   usesLcd: boolean
   classes: ObjectClass[] // the kinds of objects made (Servo, DHT…)
+  phone: PhoneUse // the controls and charts the code asks the phone for
 }
 
 export type Compiled =
@@ -761,9 +776,11 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
         return
       }
       case 'method': {
-        const cls = e.obj === 'Serial' ? 'Serial' : objects.get(e.obj)
+        const cls = e.obj === 'Serial' || e.obj === 'WiFi' ? e.obj : objects.get(e.obj)
         if (!cls) {
           if (e.obj.toLowerCase() === 'serial') throw new Oops(e.line, `Write Serial with a capital S: Serial.${e.name}(...)`)
+          if (e.obj.toLowerCase() === 'wifi') throw new Oops(e.line, `Capital letters matter: write WiFi.${e.name}(...)`)
+          if (e.obj === 'phone') throw new Oops(e.line, 'Make the phone first, at the top: KidsPhone phone;')
           throw new Oops(e.line, `I don't know "${e.obj}".${suggest(e.obj, ['Serial', ...objects.keys()])} Things like a Servo must be made first, at the top: Servo ${e.obj};`)
         }
         const m = METHODS[cls][e.name]
@@ -772,11 +789,23 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
           throw new Oops(e.line, `${e.obj} can't do "${e.name}".${suggest(e.name, can) || ` It can do: ${can.map((n) => `${e.obj}.${n}()`).join(', ')}.`}`)
         }
         if (!m.args.includes(e.args.length)) throw new Oops(e.line, `${e.obj}.${e.name} needs ${m.args[0]} thing${m.args[0] === 1 ? '' : 's'} in its brackets, like ${m.example}`)
+        if (cls === 'WiFi' && !info.libraries.some((l) => /^wifi\.h$/i.test(l))) throw new Oops(e.line, 'To use WiFi, add this at the very top:  #include <WiFi.h>')
         noteWord(`${cls}.${e.name}`)
+        if (cls === 'Phone') phoneCall(e)
         e.args.forEach((a) => expr(a, scopes))
         return
       }
     }
+  }
+
+  // the phone draws a switch, button, slider or chart for every name in the code, so the name must be written there
+  function phoneCall(e: Expr & { k: 'method' }) {
+    const first = e.args[0]
+    if (first.k !== 'str') throw new Oops(e.line, `Put the ${e.name === 'notify' ? 'message' : 'name'} in quotes " ", like ${METHODS.Phone[e.name].example}`)
+    if (e.args[1]?.k === 'str') throw new Oops(e.line, `${e.obj}.show sends a number to the phone, like ${METHODS.Phone.show.example} For words, use ${e.obj}.notify("...");`)
+    if (e.name === 'notify') info.phone.notifies = true
+    const list = { switchOn: info.phone.switches, held: info.phone.holds, slider: info.phone.sliders, show: info.phone.shows }[e.name]
+    if (list && !list.includes(first.v)) list.push(first.v)
   }
 
   function stmt(s: Stmt, scopes: Set<string>[], inLoop: boolean, func: Func | null) {
@@ -795,7 +824,7 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
         })
         return
       case 'object':
-        if (scopes.length > 1) throw new Oops(s.line, `Make the ${s.cls === 'LCD' ? 'screen' : 'servo'} at the top of the sketch, outside setup() and loop().`)
+        if (scopes.length > 1) throw new Oops(s.line, `Make the ${{ LCD: 'screen', Phone: 'phone' }[s.cls as string] ?? 'servo'} at the top of the sketch, outside setup() and loop().`)
         return
       case 'expr':
         expr(s.e, scopes)
@@ -900,6 +929,7 @@ export function compile(src: string, installed: string[] | null = null): Compile
     statements: 0,
     usesLcd: false,
     classes: [],
+    phone: { switches: [], holds: [], sliders: [], shows: [], notifies: false },
   }
   try {
     const toks = tokenize(src, comments)
@@ -908,7 +938,7 @@ export function compile(src: string, installed: string[] | null = null): Compile
     toks.forEach((t) => t.t === 'include' && info.libraries.push(t.v))
     // every #include must be a library that is built in, or installed in the player's space
     for (const t of toks) {
-      if (t.t !== 'include' || /^(arduino|kidsphone)\.h$/i.test(t.v)) continue
+      if (t.t !== 'include' || /^arduino\.h$/i.test(t.v)) continue
       const lib = libraryFor(t.v)
       if (!lib)
         return { ok: false, error: { line: t.line, msg: `I don't know a library called ${t.v}. Open the 📚 Libraries tab to see the libraries you can install.` }, info }

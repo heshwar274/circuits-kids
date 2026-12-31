@@ -14,6 +14,8 @@ import { useBuzzSound, useMuted } from './sound'
 import { Board, Display, Electromagnet, Motor, Pump, Relay, RgbLed, RobotCar, SensorModule, Servo, Transistor } from './components/MoreParts'
 import CodePanel from './components/CodePanel'
 import { CarArena, Phone } from './components/Gadgets'
+import RealPhone from './components/RealPhone'
+import { useRealPhone } from './phoneLink'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
 import type { HelpStep } from './components/CodeHelp'
@@ -42,7 +44,7 @@ import { BOARDS, isBoard, pinLabel } from './board'
 import type { BoardType } from './board'
 import { programToCode, scanProgram } from './program'
 import CodeEditor from './components/CodeEditor'
-import { compile } from './arduino/lang'
+import { compile, usesPhone } from './arduino/lang'
 import { computeFacts } from './facts'
 import { GUIDES, guideStage } from './guides'
 import { nextHelp } from './nextWire'
@@ -555,9 +557,25 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const boardPart = parts.find((p) => isBoard(p.type))
   const boardType = boardPart?.type as BoardType | undefined
   const phoneLink = current?.phone ?? 'wifi'
-  // the block program's needs (typed code can't use the phone)
+  // what the program needs: from the blocks, or from the typed code (the phone's controls appear as they are typed)
   const blockInfo = scanProgram(program)
-  const programInfo = lang === 'blocks' ? blockInfo : { ...blockInfo, usesPhone: false, usesLcd: !!runtime.view.info?.usesLcd, count: runtime.view.info?.statements ?? 0 }
+  const phoneUse = typed?.result.ok ? typed.result.info.phone : null
+  const typedPhone = { usesPhone: !!phoneUse && usesPhone(phoneUse), phoneSwitches: phoneUse?.switches ?? [], phoneHolds: phoneUse?.holds ?? [], phoneSliders: phoneUse?.sliders ?? [], phoneShows: phoneUse?.shows ?? [] }
+  const programInfo = lang === 'blocks' ? blockInfo : { ...blockInfo, ...typedPhone, usesLcd: !!runtime.view.info?.usesLcd, count: runtime.view.info?.statements ?? 0 }
+  // 📱 the same phone, on a real phone
+  const hasPhone = boardType === 'esp32' && programInfo.usesPhone
+  useRealPhone(
+    {
+      running: running && hasPhone,
+      switches: hasPhone ? programInfo.phoneSwitches : [],
+      holds: hasPhone ? programInfo.phoneHolds : [],
+      sliders: hasPhone ? programInfo.phoneSliders : [],
+      shows: runtime.out.phone,
+      notes: runtime.out.notes,
+      inputs: runtime.phone,
+    },
+    runtime.setPhoneInput,
+  )
   // which board pin (if any) a terminal is wired to
   const pinAt = (ref: TerminalRef) => {
     if (!boardPart) return undefined
@@ -2605,17 +2623,20 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             <SensorControls types={NEW_SENSORS.filter((t) => has(t))} words={current?.words} materials={current?.materials} cards={current?.cards} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
             {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
-              <Phone
-                link={phoneLink}
-                connected={running && programInfo.usesPhone}
-                switches={programInfo.phoneSwitches}
-                holds={programInfo.phoneHolds}
-                sliders={programInfo.phoneSliders}
-                shows={runtime.out.phone}
-                notes={runtime.out.notes}
-                inputs={runtime.phone}
-                onInput={runtime.setPhoneInput}
-              />
+              <div>
+                <Phone
+                  link={phoneLink}
+                  connected={running && programInfo.usesPhone}
+                  switches={programInfo.phoneSwitches}
+                  holds={programInfo.phoneHolds}
+                  sliders={programInfo.phoneSliders}
+                  shows={runtime.out.phone}
+                  notes={runtime.out.notes}
+                  inputs={runtime.phone}
+                  onInput={runtime.setPhoneInput}
+                />
+                {!phone && <RealPhone />}
+              </div>
             )}
           </div>
         )}
@@ -3139,7 +3160,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               onClose={() => setCodeOpen(false)}
               onTypeCode={() => {
                 // start the typed code from the blocks, so nothing is lost
-                if (code === EMPTY_SKETCH && blockInfo.count > 0 && !blockInfo.usesPhone) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
+                if (code === EMPTY_SKETCH && blockInfo.count > 0) setCode(programToCode(program, boardType ?? 'arduino', phoneLink))
                 setLang('code')
               }}
             />

@@ -1,5 +1,5 @@
 import { explainLine } from '../arduino/explain'
-import { compile } from '../arduino/lang'
+import { compile, usesPhone } from '../arduino/lang'
 import type { BoardType } from '../board'
 import { CHAPTERS, PATH } from '../path'
 import type { PathItem } from '../path'
@@ -37,7 +37,10 @@ function missionDemo(item: PathItem, board: BoardType): Demo | null {
 
 export const demoCode = (d: Demo, upTo = d.lines.length) => d.lines.slice(0, upTo).map(([code]) => code).join('\n')
 // the phone and Bluetooth programs need the full mission screen: here they are only shown
-export const canRun = (code: string) => compile(code).ok
+export const canRun = (code: string) => {
+  const c = compile(code)
+  return c.ok && !usesPhone(c.info.phone)
+}
 
 // the school-book missions of each class
 const BOOK_SESSIONS: Record<number, SessionText[]> = { 6: BOOK_6.map(make), 7: BOOK_7.map(make), 8: BOOK_8.map(make), 9: BOOK_9.map(make), 10: BOOK_10.map(make) }

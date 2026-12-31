@@ -55,7 +55,7 @@ export function carDistance(c: CarState) {
   return 200
 }
 
-function moveCar(c: CarState, left: number, right: number, dt: number): CarState {
+export function moveCar(c: CarState, left: number, right: number, dt: number): CarState {
   if (c.crashed) return c
   const v = ((left + right) / 2) * CAR_SPEED
   const w = ((right - left) * CAR_SPEED) / WHEEL_BASE

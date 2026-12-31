@@ -94,6 +94,12 @@ export const WORDS: Word[] = [
   { word: 'KidsKeypad', group: 'Libraries', meaning: 'Circuit Kids helper for the keypad (on SDA/SCL). code() gives the number typed, or 0.', example: '#include "KidsKeypad.h"\nKidsKeypad keypad;\n// in setup: keypad.begin();\nif (keypad.code() == 1234) { … }', complete: 'KidsKeypad keypad;' },
   { word: 'KidsCardReader', group: 'Libraries', meaning: 'Circuit Kids helper for the RFID card reader (on SDA/SCL). cardNumber() gives the card on it, or 0.', example: '#include "KidsCardReader.h"\nKidsCardReader reader;\n// in setup: reader.begin();\nif (reader.cardNumber() == 101) { … }', complete: 'KidsCardReader reader;' },
   { word: 'KidsSteps', group: 'Libraries', meaning: 'Circuit Kids helper for the step counter (MPU6050, on SDA/SCL). count() gives the steps so far.', example: '#include "KidsSteps.h"\nKidsSteps steps;\n// in setup: steps.begin();\nlcd.print(steps.count());', complete: 'KidsSteps steps;' },
+  { word: 'KidsPhone', group: 'Libraries', meaning: 'Circuit Kids helper for the phone (ESP32 only). Give it a name, begin() it, then use its switches, buttons, sliders and charts.', example: '#include <WiFi.h>\n#include "KidsPhone.h"\nKidsPhone phone;\n// in setup:\nWiFi.begin("MyHomeWiFi", "password");\nphone.begin("my-esp32");', complete: 'KidsPhone phone;' },
+  { word: 'switchOn', group: 'Libraries', meaning: 'Is this switch on the phone ON?', example: 'if (phone.switchOn("Light")) { … }', complete: 'switchOn("Light")' },
+  { word: 'held', group: 'Libraries', meaning: 'Is this button on the phone held down?', example: 'if (phone.held("Forward")) { … }', complete: 'held("Forward")' },
+  { word: 'slider', group: 'Libraries', meaning: 'Where a slider on the phone stands, 0 to 100.', example: 'int speed = phone.slider("Speed");', complete: 'slider("Speed")' },
+  { word: 'show', group: 'Libraries', meaning: 'Sends a number to a chart on the phone.', example: 'phone.show("Temperature", 25);', complete: 'show("Temperature", 25);' },
+  { word: 'notify', group: 'Libraries', meaning: 'Sends an alert to the phone.', example: 'phone.notify("Water me!");', complete: 'notify("Water me!");' },
   { word: 'pulseIn', group: 'Libraries', meaning: 'Measures how long a pin stays HIGH, in microseconds. Used with the HC-SR04 distance sensor.', example: 'long time = pulseIn(10, HIGH);', complete: 'pulseIn(10, HIGH)' },
 ]
 
@@ -158,4 +164,6 @@ export const FUNC_WORDS = new Set([
   'KidsKeypad',
   'KidsCardReader',
   'KidsSteps',
+  'KidsPhone',
+  'WiFi',
 ])

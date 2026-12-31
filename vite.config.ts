@@ -22,8 +22,12 @@ export default defineConfig(({ isSsrBuild }) => ({
       '/api': {
         target: SERVER,
         changeOrigin: true,
+        ws: true, // 📱 the link between the laptop and a real phone
         // the server only listens to its own pages: while testing, this page is one of them
-        configure: (proxy) => proxy.on('proxyReq', (req) => req.getHeader('origin') && req.setHeader('origin', SERVER)),
+        configure: (proxy) => {
+          proxy.on('proxyReq', (req) => req.getHeader('origin') && req.setHeader('origin', SERVER))
+          proxy.on('proxyReqWs', (req) => req.setHeader('origin', SERVER))
+        },
       },
     },
   },

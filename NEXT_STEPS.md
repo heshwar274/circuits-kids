@@ -4,6 +4,15 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 📱 A real phone controls the ESP32 on the screen (built 30 December 2026, NOT live)
+
+- [x] Typed phone code works in missions 124 to 127 (`npm run test:phone`)
+- [x] "Use my real phone" under the phone on the board: QR code or 6-number code, the phone opens `/phone`. It goes through the internet, not real Bluetooth, and the screen says so
+- [x] One phone per code, no names, nothing is saved. Files: `worker/phoneRoom.ts`, `src/phoneLink.ts`, `src/phoneRules.ts`, `src/components/PhonePage.tsx`, `RealPhone.tsx`, `src/qr.ts`. Check: `npm run test:phone-link` (needs the local server)
+- To try it with a phone on the same Wi-Fi: start the website with `VITE_PHONE_SITE=http://<this computer's address>:5173` and `npx vite --host`
+- [ ] The owner tries it with their own phone, then: put it live
+- [ ] Copy it to the branches school-book and arduino-courses
+
 ## 🔔 Simple questions, real sounds, nothing jumps away (LIVE 30 December 2026)
 
 - [x] 749 hard questions rewritten in all 63 chapters, 75 in the Arduino lessons, missions and labs. Rule: one short clear question

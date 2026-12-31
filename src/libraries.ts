@@ -105,6 +105,20 @@ export const LIBRARIES: Library[] = [
   },
   // ---------- built in: they come with the board ----------
   {
+    id: 'kids-phone',
+    name: 'KidsPhone',
+    by: 'Circuit Kids',
+    version: 'built in',
+    emoji: '📱',
+    headers: ['KidsPhone.h'],
+    about: 'Switches, buttons, sliders, charts and alerts on the phone, for the ESP32.',
+    forParts: 'The phone',
+    example: '#include <WiFi.h>\n#include "KidsPhone.h"\nKidsPhone phone;\n// in setup:\nWiFi.begin("MyHomeWiFi", "password");\nphone.begin("my-esp32");\n// in loop:\nif (phone.switchOn("Light")) { … }',
+    builtIn: true,
+    esp32: true,
+    helper: true,
+  },
+  {
     id: 'servo',
     name: 'Servo',
     by: 'Arduino',

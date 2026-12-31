@@ -25,8 +25,8 @@
       "images": { "uno": { "dockerfile": "./compiler/Dockerfile" } }
     }
   ],
-  "durable_objects": { "bindings": [{ "name": "COMPILER", "class_name": "Compiler" }] },
-  "migrations": [{ "tag": "compiler-1", "new_sqlite_classes": ["Compiler"] }],
+  "durable_objects": { "bindings": [{ "name": "COMPILER", "class_name": "Compiler" }, { "name": "PHONE", "class_name": "PhoneRoom" }] },
+  "migrations": [{ "tag": "compiler-1", "new_sqlite_classes": ["Compiler"] }, { "tag": "phone-1", "new_sqlite_classes": ["PhoneRoom"] }],
   "dev": { "enable_containers": false }, // here, compiler/server.mjs runs by itself
   // keep variables added in the Cloudflare dashboard when we push (otherwise each deploy removes them)
   "keep_vars": true,

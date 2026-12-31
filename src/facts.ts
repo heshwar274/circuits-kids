@@ -281,6 +281,11 @@ const AS_BLOCK: Record<string, string[]> = {
   'Keypad.code': ['code:v:keypad'],
   'Card.cardNumber': ['code:v:card'],
   'Steps.count': ['code:v:steps'],
+  'Phone.switchOn': ['code:c:phoneSwitch'],
+  'Phone.held': ['code:c:phoneHold'],
+  'Phone.slider': ['code:v:phoneSlider'],
+  'Phone.show': ['code:phoneShow'],
+  'Phone.notify': ['code:phoneNotify'],
   random: ['code:v:random'],
   millis: ['code:v:time'],
 }

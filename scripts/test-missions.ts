@@ -199,7 +199,7 @@ for (const b of BOOK_MISSIONS) {
     continue
   }
   played++
-  const modes: Mode[] = b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
+  const modes: Mode[] = b.program ? ['blocks', 'typed'] : ['none']
   for (const mode of modes) {
     const r = play(b, mode)
     if (m.lab) {
