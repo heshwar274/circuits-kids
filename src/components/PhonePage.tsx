@@ -205,6 +205,7 @@ export default function PhonePage() {
             <label htmlFor="code" className="text-2xl font-extrabold text-indigo-700">
               Type the code from the laptop
             </label>
+            <p className="mt-2 text-base font-bold text-slate-600">💻 + 📱 You need 2 devices: the lesson is open on the other one. There, tap “Use my real phone” to see the code.</p>
             <input
               id="code"
               value={code}

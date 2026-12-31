@@ -2639,7 +2639,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   inputs={runtime.phone}
                   onInput={runtime.setPhoneInput}
                 />
-                {!phone && <RealPhone />}
+                <RealPhone />
               </div>
             )}
           </div>
