@@ -6,7 +6,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, click, thud } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -64,7 +65,7 @@ function Race({ onDone }: { onDone: () => void }) {
     setS(s + dt)
   })
   const pick = (flat: boolean) => {
-    beep()
+    sfx('pour')
     setSay(flat ? 'flat' : 'deep')
     setS(0.01)
     if (!flat) miss('Look: in the deep pot only a little water touches the air and the sun.')

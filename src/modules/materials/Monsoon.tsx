@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Country } from '../art/Places'
 import { ease } from '../game/ease'
 import Same from '../game/Same'
-import { cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, click } from '../game/sounds'
 import { Cards, Go, Note, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { Stage } from '../kit'
@@ -45,7 +46,7 @@ export default function Monsoon({ onOver }: { best?: number; onOver: () => void 
   const weak = PARTS.filter((p) => plan[p.part] !== p.right)
   const t = useClock((dt) => {
     if (part !== 'storm') return
-    if (s < 1 && s + dt >= 1) thud()
+    if (s < 1 && s + dt >= 1) sfx('thunder+rain@0.8')
     setS(s + dt)
     if (s + dt < 5) return
     if (!weak.length) cheer()

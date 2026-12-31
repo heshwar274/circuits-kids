@@ -49,11 +49,11 @@ function PlanSheet({ t }: { t: number }) {
   )
 }
 const STEPS: StoryStep[] = [
-  { text: 'This is our village school. Anu, Raju and Neel learn here with Miss Rosy.', length: 4.4, at: [0, 1.6], go: '🌧️ The monsoon comes', draw: (t) => <Sunny t={t} /> },
-  { text: 'Now it rains and rains, for days.', length: 4.6, go: '👀 Look inside', sounds: [[2.1, thud], [4.4, thud]], draw: (t) => <Pour t={t} /> },
-  { text: 'Oh no! Water comes through the roof. All the books are wet.', length: 4.4, at: [0, 0.6, 2.6], go: '🏃 Everybody out', draw: (t) => <Inside t={t} /> },
-  { text: 'The walls get soft too. The school must close.', length: 4.2, at: [0, 2.2], go: '☀️ After the rain', sounds: [[1, thud]], draw: (t) => <Out t={t} /> },
-  { text: 'The village builds a new school. And you are the builder!', length: 4.4, at: [0, 2.4], go: 'What now? ➜', sounds: [[2.6, cheer]], draw: (t) => <PlanSheet t={t} /> },
+  { sfx: 'bell@0.5', text: 'This is our village school. Anu, Raju and Neel learn here with Miss Rosy.', length: 4.4, at: [0, 1.6], go: '🌧️ The monsoon comes', draw: (t) => <Sunny t={t} /> },
+  { sfx: 'rain@0.2+rain@2.4', text: 'Now it rains and rains, for days.', length: 4.6, go: '👀 Look inside', sounds: [[2.1, thud], [4.4, thud]], draw: (t) => <Pour t={t} /> },
+  { sfx: 'drops@0.5+drops@2.4', text: 'Oh no! Water comes through the roof. All the books are wet.', length: 4.4, at: [0, 0.6, 2.6], go: '🏃 Everybody out', draw: (t) => <Inside t={t} /> },
+  { sfx: 'rain@0.2', text: 'The walls get soft too. The school must close.', length: 4.2, at: [0, 2.2], go: '☀️ After the rain', sounds: [[1, thud]], draw: (t) => <Out t={t} /> },
+  { sfx: 'hammer@0.8', text: 'The village builds a new school. And you are the builder!', length: 4.4, at: [0, 2.4], go: 'What now? ➜', sounds: [[2.6, cheer]], draw: (t) => <PlanSheet t={t} /> },
 ]
 const HOW = [
   { id: 'cheap', emoji: '💰', name: 'Take the cheapest' },

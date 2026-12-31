@@ -6,7 +6,8 @@ import Coach from '../../game/Coach'
 import type { Result } from '../../game/Coach'
 import { ease, mix } from '../../game/ease'
 import Hot from '../../game/Hot'
-import { cheer, click, scrape, thud } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { cheer, click, thud } from '../../game/sounds'
 import { Go } from '../../game/ui'
 import { useClock } from '../../game/useClock'
 import { useSteps } from '../../game/useSteps'
@@ -65,7 +66,7 @@ function Needle({ part, onRubbed, onTurned }: { part: 'rub' | 'float'; onRubbed:
           </g>
         )}
       </Stage>
-      {part === 'rub' && rubs < 5 && <Go disabled={stroke > 0} onClick={() => { scrape(); setStroke(0.01) }}>🧲 Rub the needle</Go>}
+      {part === 'rub' && rubs < 5 && <Go disabled={stroke > 0} onClick={() => { sfx('scratch'); setStroke(0.01) }}>🧲 Rub the needle</Go>}
       {part === 'float' && !swim && <Go onClick={() => { setSwim(0.01); setTimeout(cheer, 2600) }}>🍃 Put it on the water</Go>}
     </>
   )

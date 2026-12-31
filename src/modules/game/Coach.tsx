@@ -26,11 +26,12 @@ type Props = {
   onNext: () => void
   last: string // said on the button of the last step
   patience?: number // seconds before the hint: more for a step that needs trying out
+  seen?: boolean // `todo` is not a task now: it says what was just seen, and a button goes on
   meet?: Record<number, MeetPart> // step → what the student meets BEFORE it is asked (the rule in Meet.tsx)
   children: ReactNode
 }
 
-export default function Coach({ step, steps, todo: task, hint, result, onNext, last, patience = STUCK, meet, children }: Props) {
+export default function Coach({ step, steps, todo: task, hint, result, onNext, last, patience = STUCK, seen, meet, children }: Props) {
   const [met, setMet] = useState<number[]>([]) // the steps whose glimpse was seen
   const glimpse = result || met.includes(step) ? undefined : meet?.[step]
   const todo = glimpse?.todo ?? task
@@ -59,7 +60,7 @@ export default function Coach({ step, steps, todo: task, hint, result, onNext, l
 
   // stuck: after a while, say it again with a hint
   useEffect(() => {
-    if (result || glimpse) return
+    if (result || glimpse || seen) return
     let left = patience
     const t = setInterval(() => {
       if (isResting() || --left > 0) return // only the time in which there is something to do counts
@@ -73,7 +74,7 @@ export default function Coach({ step, steps, todo: task, hint, result, onNext, l
       setStuck(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todo, result, step, !glimpse])
+  }, [todo, result, step, !glimpse, seen])
 
   return (
     <div className="space-y-3">
@@ -91,7 +92,7 @@ export default function Coach({ step, steps, todo: task, hint, result, onNext, l
       </div>
       {!result && (
         <div role="status" data-task={now} className={`rounded-2xl px-4 py-3 text-2xl font-extrabold text-slate-800 ${stuck ? 'animate-pulse bg-amber-300 ring-4 ring-amber-500' : 'bg-amber-200'}`}>
-          👉 {todo}
+          {seen ? '👀' : '👉'} {todo}
           {oops.at === now && !stuck && <p className="mt-2 rounded-xl bg-white px-3 py-2 text-lg font-bold text-rose-700">✋ {oops.why}</p>}
           {stuck && <p className="mt-1 text-lg font-bold">💡 {hint}</p>}
         </div>

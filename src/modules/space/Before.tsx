@@ -18,9 +18,9 @@ const Three = ({ t }: { t: number }) => <Night t={t}><People t={t} feel="think" 
 const Off = ({ t }: { t: number }) => <Night t={t} off={1.2}><People t={t} feel={t > 1.4 ? 'wow' : 'happy'} />{t > 1.4 && t < 3 && <Bubble x={230} y={70} text="Oh! No power!" w={136} bad />}</Night>
 const Full = ({ t }: { t: number }) => <Sky t={t} dark={1}><Town y={176} lit={false} />{LAMPS.map((x) => <Lamp key={x} x={x} y={196} on={false} />)}<Roof /><People t={t} feel="wow" />{t > 0.6 && <Pill x={230} y={40} w={232} fill="#ffd23f">thousands of stars!</Pill>}</Sky>
 const STEPS: StoryStep[] = [
-  { text: 'A hot evening in the town. Anaya, Kabir and Nani sit on the roof and count stars.', length: 4.8, at: [0, 1.6], go: '🌃 How many are there?', draw: (t) => <Three t={t} /> },
-  { text: 'Suddenly the power goes off. In the whole town!', length: 4.6, at: [0, 2.2], go: '👀 Look up!', sounds: [[1.2, thud]], draw: (t) => <Off t={t} /> },
-  { text: 'The sky is full of stars! Nani says: when I was a child, it was like this every night.', length: 5, at: [0, 1.8], go: 'How can that be? ➜', sounds: [[0.6, cheer]], draw: (t) => <Full t={t} /> },
+  { sfx: 'crickets@0.5', text: 'A hot evening in the town. Anaya, Kabir and Nani sit on the roof and count stars.', length: 4.8, at: [0, 1.6], go: '🌃 How many are there?', draw: (t) => <Three t={t} /> },
+  { sfx: 'switch@1.2', text: 'Suddenly the power goes off. In the whole town!', length: 4.6, at: [0, 2.2], go: '👀 Look up!', sounds: [[1.2, thud]], draw: (t) => <Off t={t} /> },
+  { sfx: 'crickets@1', text: 'The sky is full of stars! Nani says: when I was a child, it was like this every night.', length: 5, at: [0, 1.8], go: 'How can that be? ➜', sounds: [[0.6, cheer]], draw: (t) => <Full t={t} /> },
 ]
 const WHERE = [
   { id: 'came', emoji: '✨', name: 'They came just now' },

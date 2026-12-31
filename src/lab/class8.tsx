@@ -81,7 +81,7 @@ export const LABS_8: BookMission[] = [
     tests: [
       ['Cold water: nothing happens', 'keep it below 15 °C, with sugar, and wait 3 seconds.', (s, v) => !v.on && s.temp < 15 && s.sugar === 1 && s.waited > 3 && s.gas < 0.1],
       ['Let the yeast fill the balloon', 'find the water they like best. Think of your own body.', (s, v) => v.on && s.alive > 0.5],
-      ['Boil it, then give the best water again', 'make it boiling hot, go back to warm water and take an empty balloon only if you must. Does it ever grow again?', (s) => s.alive < 0.1 && s.temp < 50],
+      ['Boil it, then give the best water again', 'make the water boiling hot, then warm again. Does the balloon ever grow again?', (s) => s.alive < 0.1 && s.temp < 50],
     ],
     explore: ['Take the sugar away. What do the yeast cells do?', 'Why does bread dough rise faster in summer?', 'Curd is made by bacteria in warm milk. Why must the milk not be hot?'],
     learn: [
@@ -225,7 +225,7 @@ export const LABS_8: BookMission[] = [
     part: ['Hanging ball', '⚖️', 'A heavy metal ball on a string inside a metal ring. When the ball and the ring touch, the loop is closed.'],
     out: { kind: 'bell', what: 'earthquake!' },
     problem: 'In an earthquake, every second counts. Build an alarm that rings when the ground shakes hard, but sleeps on when only a truck drives by.',
-    guess: ['the ground suddenly jumps to the left. What does the heavy hanging ball do in the first moment?', ['It jumps left too', 'It stays where it is', 'It jumps right'], 1, 'No force pushes the ball sideways, so it stays in its place. The house moves, the ring moves, and the ring bumps into the ball!'],
+    guess: ['the ground jumps to the left. What does the heavy hanging ball do at first?', ['It jumps left too', 'It stays where it is', 'It jumps right'], 1, 'No force pushes the ball sideways, so it stays in its place. The house moves, the ring moves, and the ring bumps into the ball!'],
     start: { quake: 0, truck: 0, gap: 4, sway: 0 },
     controls: [
       { kind: 'slide', key: 'gap', label: '⭕ Size of the ring', min: 2, max: 40, step: 1, ends: ['narrow', 'wide'] },
@@ -566,7 +566,7 @@ export const LABS_8: BookMission[] = [
       ['Make the egg ring the bell', 'add salt, spoon by spoon.', (_, v) => v.on],
       ['Sink it again without taking salt out', 'you cannot take the salt out with a spoon. What else can you change?', (s, v) => !v.on && s.salt >= 5 && s.y < 0.2],
     ],
-    explore: ['What is the smallest number of spoons that works in half a glass? And in a full one?', 'Try it at home with a raw egg. An old egg floats even in plain water. Why?', 'A ship is made of steel, and steel is dense. What is inside the ship that makes it float?'],
+    explore: ['How many spoons of salt do you need for half a glass? And for a full glass?', 'Try it at home with a raw egg. An old egg floats even in plain water. Why?', 'A ship is made of steel, and steel is dense. What is inside the ship that makes it float?'],
     learn: [
       ['Solute, solvent, density', 'Salt (solute) dissolves in water (solvent). The particles of salt fit in between, so the same cup weighs more. Density is the mass of one millilitre.', { salt: 8, y: 1 }],
       ['Today: floating and sinking on purpose', 'Submarines let water into their tanks to dive and blow it out to rise. Ice is less dense than water: it floats, and fish can live in the water below.', { salt: 2 }],

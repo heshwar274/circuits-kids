@@ -65,7 +65,7 @@ export const SKETCH: LessonData = {
       explain: 'Like digitalWrite(13, HIGH); — the ; tells the board the instruction is finished.',
     },
     {
-      question: 'What does the board do with // my note ?',
+      question: 'Your code has the line // my note. What does the board do with it?',
       options: ['Runs it', 'Ignores it: it is a comment for people', 'Prints it'],
       answer: 1,
       explain: 'Comments help people understand the code. The board skips them.',
@@ -122,7 +122,7 @@ export const PINS_CODE: LessonData = {
       explain: 'OUTPUT lets the pin send power out. And the spelling must be exact: pinMode and OUTPUT.',
     },
     {
-      question: 'digitalWrite(13, LOW); makes pin 13 give…',
+      question: 'The code says digitalWrite(13, LOW); How many volts does pin 13 give?',
       options: ['5 volts', '0 volts', '13 volts'],
       answer: 1,
       explain: 'LOW means OFF: 0 volts. HIGH means ON: 5 volts on an Uno.',
@@ -269,7 +269,7 @@ export const READ_CODE: LessonData = {
       formula: 'pinMode(2, INPUT_PULLUP);',
     },
     {
-      title: 'Why not just INPUT?',
+      title: 'Why do we write INPUT_PULLUP and not only INPUT?',
       text: 'With plain INPUT and nothing holding the pin, it "floats". Electrical noise in the air makes it read HIGH, then LOW, then HIGH, at random, like a ghost pressing the button! INPUT_PULLUP keeps it steady.',
       scene: 'codeFloat',
       deeper: 'Real engineers sometimes use a resistor outside the board (a pull-down to GND, or a pull-up to 5V) with plain INPUT. INPUT_PULLUP uses the one already inside the Arduino, so you need fewer parts.',
@@ -289,7 +289,7 @@ export const READ_CODE: LessonData = {
       explain: 'The button joins pin 2 to GND, so it reads LOW. Pressed = LOW.',
     },
     {
-      question: 'A pin set to INPUT, joined to nothing, will…',
+      question: 'A pin is set to INPUT, but no wire goes to it. What will the pin do?',
       options: ['Always read LOW', 'Read HIGH or LOW at random', 'Turn into an OUTPUT'],
       answer: 1,
       explain: 'Nothing holds it, so it "floats" and picks up noise. That is why we use INPUT_PULLUP.',
@@ -349,7 +349,7 @@ export const IF_CODE: LessonData = {
       explain: 'Two equals signs == ask. One = puts 5 into the box x.',
     },
     {
-      question: 'analogRead(A0) gives 120 in the dark and 900 in the sun. Which turns the light on at night?',
+      question: 'The light sensor gives 120 in the dark and 900 in the sun. Which line switches the lamp on at night?',
       options: ['if (light > 300)', 'if (light < 300)', 'if (light == 300)'],
       answer: 1,
       explain: 'At night the number is small, smaller than 300.',
@@ -403,7 +403,7 @@ export const FOR_CODE: LessonData = {
       explain: 'i++ is short for i = i + 1.',
     },
     {
-      question: 'A for loop that blinks 3 times is inside setup(). How many blinks in total?',
+      question: 'A for loop blinks 3 times. It is inside setup(). How often does the LED blink in total?',
       options: ['3, once at the start', 'Forever', 'None'],
       answer: 0,
       explain: 'setup() runs only once, so the loop inside it runs once: 3 blinks.',

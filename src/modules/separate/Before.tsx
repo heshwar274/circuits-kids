@@ -32,7 +32,7 @@ const Mess = ({ t }: { t: number }) => (
 const STEPS: StoryStep[] = [
   { text: 'Kaka has a little shop. Rani and Bablu help him.', length: 4.2, at: [0, 1.8], go: '🎉 What is tomorrow?', draw: (t) => <Good t={t} /> },
   { text: 'Tomorrow is a big feast. The village needs a lot of roti!', length: 4, at: [0, 1.6], go: '🌙 In the night…', sounds: [[1, cheer]], draw: (t) => <Feast t={t} /> },
-  { text: 'In the night the river comes over. Water runs into the shop!', length: 4.8, at: [0, 2], go: '🌅 The next morning', sounds: [[1.4, thud], [3, thud]], draw: (t) => <Flood t={t} /> },
+  { sfx: 'rain@0.2+splash@1.8+waves@2.6', text: 'In the night the river comes over. Water runs into the shop!', length: 4.8, at: [0, 2], go: '🌅 The next morning', sounds: [[1.4, thud], [3, thud]], draw: (t) => <Flood t={t} /> },
   { text: 'Now it is all mixed! Straw, stones and mud are everywhere.', length: 4.8, at: [0], go: 'What now? ➜', draw: (t) => <Mess t={t} /> },
 ]
 const DO = [

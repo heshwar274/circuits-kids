@@ -55,8 +55,8 @@ function Heavy({ t }: { t: number }) {
 }
 const STEPS: StoryStep[] = [
   { text: 'This is Tara, and this is Dev. They want to visit Grandma, 300 kilometres away.', length: 4.6, at: [0, 2], go: '🚂 Take the old train', draw: (t) => <Friends t={t} /> },
-  { text: 'The old train is slow. The wheels rub on the rails. It is so loud!', length: 5, at: [0, 1.6, 3.2], go: '📱 Look what Tara found', sounds: [[1.8, scrape], [2.8, scrape], [3.8, scrape]], draw: (t) => <Slow t={t} /> },
-  { text: 'Wow! In Japan a train floats. It touches nothing!', length: 5.4, at: [0, 0.6, 2.8], go: '👷 Ask an engineer', sounds: [[2.4, cheer]], draw: (t) => <Japan t={t} /> },
+  { sfx: 'train@0.2+train@2.4', text: 'The old train is slow. The wheels rub on the rails. It is so loud!', length: 5, at: [0, 1.6, 3.2], go: '📱 Look what Tara found', sounds: [[1.8, scrape], [2.8, scrape], [3.8, scrape]], draw: (t) => <Slow t={t} /> },
+  { sfx: 'whoosh@1.2', text: 'Wow! In Japan a train floats. It touches nothing!', length: 5.4, at: [0, 0.6, 2.8], go: '👷 Ask an engineer', sounds: [[2.4, cheer]], draw: (t) => <Japan t={t} /> },
   { text: 'Engineer Anita is building one too. But it is as heavy as five elephants!', length: 5.6, at: [0, 2.6], go: 'What now? ➜', sounds: [[2.8, thud], [4, thud]], draw: (t) => <Heavy t={t} /> },
 ]
 const HOW = [

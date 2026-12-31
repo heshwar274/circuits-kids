@@ -5,6 +5,7 @@ import { Buddy } from '../art/Creatures'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
+import { sfx } from '../game/sfx'
 import { cheer, beep } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
@@ -55,7 +56,7 @@ function Boil({ onSafe }: { onSafe: () => void }) {
           {look && <g><path d="M170 120L236 92" stroke="#334155" strokeWidth="3" strokeDasharray="6 5" /><circle cx={324} cy={116} r={92} fill="#d9f2fd" stroke="#334155" strokeWidth="8" />{Array.from({ length: 7 }, (_, i) => { const a = i * 0.9; const mv = dead ? 0 : 1; return <Germ key={i} x={324 + Math.cos(a + t * 0.3 * mv) * (22 + i * 7)} y={116 + Math.sin(a * 1.7 + t * 0.4 * mv) * (18 + i * 6) + (dead ? 10 : 0)} t={dead ? 0 : t} dead={dead} s={0.95} /> })}</g>}
         </Yard>
       </Stage>
-      {!look ? <Go onClick={() => { beep(); setLook(true) }}>🔬 Look into the clear water</Go> : !heat ? <Go onClick={() => setHeat(0.01)}>🔥 Boil it</Go> : null}
+      {!look ? <Go onClick={() => { beep(); setLook(true) }}>🔬 Look into the clear water</Go> : !heat ? <Go onClick={() => { sfx('fire+bubbles@1.8+bubbles@3.6'); setHeat(0.01) }}>🔥 Boil it</Go> : null}
     </>
   )
 }

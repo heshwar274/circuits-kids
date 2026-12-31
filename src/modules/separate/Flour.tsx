@@ -6,7 +6,8 @@ import { Paint } from '../art/Nature'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { mix } from '../game/ease'
-import { cheer, click, scrape, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -33,7 +34,7 @@ function Shake({ onRight }: { onRight: () => void }) {
   const v = SIEVES.find((x) => x.id === id)
   const t = useClock((dt) => {
     if (!v || s >= 3) return
-    if (Math.floor(s / 0.6) !== Math.floor((s + dt) / 0.6)) scrape()
+    if (Math.floor(s / 0.6) !== Math.floor((s + dt) / 0.6)) sfx('sand')
     setS(s + dt)
     if (s + dt < 3) return
     if (id === 'mid') { cheer(); return setTimeout(onRight, 900) }
@@ -55,7 +56,7 @@ function Shake({ onRight }: { onRight: () => void }) {
           <g transform={`translate(${230 + sh} 96)`}><path d={`M${-84 * (1 - flour * 0.75)} -2Q0 ${-46 * (1 - flour * 0.8)} ${84 * (1 - flour * 0.75)} -2Z`} fill="#fffaf0" />{[[-50, -10], [-14, -22], [30, -18], [58, -8]].map(([a, b], i) => (i / 4 >= junk) && <circle key={a} cx={a} cy={mix(b, -8, flour)} r={8} fill="#7d8896" />)}{[[-34, -16], [8, -28], [46, -14], [-64, -6]].map(([a, b], i) => i / 4 >= junk && <Husk key={a} x={a} y={mix(b, -7, flour)} a={i * 40} s={2} />)}<rect x={-104} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><rect x={92} y={-22} width={12} height={34} rx={5} fill="#8a5a33" /><path d="M-94 6H94" stroke="#64748b" strokeWidth="5" strokeDasharray={v ? `${Math.max(4, 14 - v.gap * 0.6)} ${v.gap}` : '10 4'} /><Grip x={-99} y={-4} a={172} s={0.95} len={150} sleeve={RANI.jersey} skin={RANI.skin} /><Grip x={99} y={-4} a={8} s={0.95} len={150} sleeve={RANI.jersey} skin={RANI.skin} /></g>
         </Yard>
       </Stage>
-      <Cards disabled={busy || (id === 'mid' && s >= 3)} items={SIEVES.map((x) => ({ id: x.id, name: x.name, on: id === x.id, art: <Mesh gap={x.gap} /> }))} onPick={(x) => { click(); setId(x); setS(0) }} />
+      <Cards disabled={busy || (id === 'mid' && s >= 3)} items={SIEVES.map((x) => ({ id: x.id, name: x.name, on: id === x.id, art: <Mesh gap={x.gap} /> }))} onPick={(x) => { sfx('sand'); setId(x); setS(0) }} />
     </>
   )
 }
@@ -63,7 +64,7 @@ const pebble = <g><circle cx={-10} cy={4} r={12} fill="#7d8896" /><circle cx={12
 const ROUNDS: { todo: string; right: string; wrong: string; big: ReactNode; small: string; choices: { id: string; name: string; art: ReactNode }[] }[] = [
   { todo: 'A builder sieves sand with pebbles. What stays on top?', right: 'big', wrong: 'Which one is too big for the holes?', big: pebble, small: '#e0b25c', choices: [{ id: 'small', name: 'Sand', art: <path d="M-28 18Q0 -26 28 18Z" fill="#e0b25c" /> }, { id: 'big', name: 'Pebbles', art: pebble }] },
   { todo: 'Mum pours tea through a strainer. What stays in the strainer?', right: 'big', wrong: 'The tea runs through. What is too big to run through?', big: <g fill="#3b2415"><path d="M-14 2q8 -10 16 0q-8 6 -16 0ZM4 -8q8 -8 16 0q-8 6 -16 0ZM2 10q8 -8 16 0q-8 6 -16 0Z" /></g>, small: '#b8692e', choices: [{ id: 'small', name: 'Tea', art: <path d="M-18 -16H18L13 20H-13Z" fill="#b8692e" /> }, { id: 'big', name: 'Tea leaves', art: <g fill="#3b2415" transform="scale(1.4)"><path d="M-14 2q8 -10 16 0q-8 6 -16 0ZM2 -8q8 -8 16 0q-8 6 -16 0ZM2 10q8 -8 16 0q-8 6 -16 0Z" /></g> }] },
-  { todo: 'You want to keep big peas and lose small ones. How must the holes be?', right: 'mid', wrong: 'The small peas must fall, and the big ones must stay.', big: <circle r={13} fill="#4ea62b" />, small: '#86c95e', choices: [{ id: 'mid', name: 'Between both sizes', art: <Mesh gap={7} /> }, { id: 'huge', name: 'Bigger than all', art: <Mesh gap={17} /> }] },
+  { todo: 'You want only the big peas. How big must the holes of the sieve be?', right: 'mid', wrong: 'The small peas must fall, and the big ones must stay.', big: <circle r={13} fill="#4ea62b" />, small: '#86c95e', choices: [{ id: 'mid', name: 'Between both sizes', art: <Mesh gap={7} /> }, { id: 'huge', name: 'Bigger than all', art: <Mesh gap={17} /> }] },
 ]
 export default function Flour({ onDone }: LevelProps) {
   const { step, done, finish, next } = useSteps(2, onDone)

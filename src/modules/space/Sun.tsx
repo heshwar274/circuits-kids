@@ -4,7 +4,8 @@ import { EarthBall, MoonBall } from '../art/Space'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { beep, cheer, click } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -31,16 +32,16 @@ function Walk({ onDot }: { onDot: () => void }) {
       <Stage w={460} h={250} label={`The lamp is ${FAR[n]} metres away`}>
         <Sky t={t} dark={0.35} h={250}><path d="M0 176H460V250H0Z" fill="#1f2a4d" /><path d="M150 250L224 176H236L310 250Z" fill="#33416e" /><g transform={`translate(230 ${mix(244, 178, ease(k, 0, 4))}) scale(${2.4 * s})`}><Lamp x={0} y={0} on /></g>{k > 3.7 && <Star x={230} y={164} r={3} c="#ffe27a" t={t} />}<Pill x={90} y={34} w={136} fill="#ffd23f">{FAR[n] === 1 ? '1 metre' : `${FAR[n]} metres`}</Pill></Sky>
       </Stage>
-      {n < 4 && <Go disabled={k < n} onClick={() => { click(); setN(n + 1); if (n === 3) { setTimeout(cheer, 900); setTimeout(onDot, 2200) } }}>🚶 Go farther away</Go>}
+      {n < 4 && <Go disabled={k < n} onClick={() => { sfx('steps'); setN(n + 1); if (n === 3) { setTimeout(cheer, 900); setTimeout(onDot, 2200) } }}>🚶 Go farther away</Go>}
     </>
   )
 }
 const CLOCK = (k: number) => <g><circle r={24} fill="#fff" stroke="#334155" strokeWidth="5" /><path d={['M0 0V-15', 'M0 0V-15M0 0L12 8', 'M-12 -10H12M-12 0H12M-12 10H12'][k]} stroke="#334155" strokeWidth="5" fill="none" strokeLinecap="round" /></g>
 const TIMES = [{ id: 'sec', name: '1 second', art: CLOCK(0) }, { id: 'min', name: '8 minutes', art: CLOCK(1) }, { id: 'year', name: '4 years', art: CLOCK(2) }]
 const ROUNDS: { todo: string; right: string; wrong: string; far: string; w: number; art: (t: number) => ReactNode }[] = [
-  { todo: 'Light is the fastest thing of all. From the Moon to us it needs only …?', right: 'sec', wrong: 'The Moon is the nearest of the three.', far: '1 second', w: 104, art: () => <MoonBall x={70} y={90} r={36} /> },
-  { todo: 'The Sun is 400 times as far as the Moon. How long does its light need?', right: 'min', wrong: '400 times one second: that is more than a second, but not years.', far: '8 minutes', w: 114, art: (t) => <SunBall x={66} y={90} r={42} t={t} /> },
-  { todo: 'And the light from the next star?', right: 'year', wrong: 'It is so far that you see its light from the time when you were small!', far: '4 years', w: 96, art: (t) => <Star x={60} y={90} r={8} t={t} /> },
+  { todo: 'Light is very fast. How long does it take from the Moon to us?', right: 'sec', wrong: 'The Moon is the nearest of the three.', far: '1 second', w: 104, art: () => <MoonBall x={70} y={90} r={36} /> },
+  { todo: 'The Sun is 400 times farther away than the Moon. How long does its light take to reach us?', right: 'min', wrong: '400 times one second: that is more than a second, but not years.', far: '8 minutes', w: 114, art: (t) => <SunBall x={66} y={90} r={42} t={t} /> },
+  { todo: 'How long does light take from the next star to us?', right: 'year', wrong: 'It is so far that you see its light from the time when you were small!', far: '4 years', w: 96, art: (t) => <Star x={60} y={90} r={8} t={t} /> },
 ]
 export default function Sun({ onDone }: LevelProps) {
   const { step, done, finish, next } = useSteps(2, onDone)

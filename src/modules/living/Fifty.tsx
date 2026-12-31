@@ -4,7 +4,8 @@ import { useFrames } from '../../components/MagnetParts'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, click } from '../game/sounds'
 import { useSteps } from '../game/useSteps'
 import { Stage, Txt } from '../kit'
 import { useScore } from '../score'
@@ -65,7 +66,7 @@ function Fields({ fixed, onOver }: { fixed?: boolean; onOver: (alive: number) =>
   useFrames((dt) => {
     setT(t + dt)
     if (run < 0 || over) return
-    if (deadNow(run + dt) > n) thud()
+    if (deadNow(run + dt) > n) sfx('rustle')
     setRun(run + dt)
     if (run + dt >= end) onOver(6 - sick.length)
   })

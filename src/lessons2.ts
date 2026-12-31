@@ -47,7 +47,7 @@ export const LIGHT_DIVIDER: LessonData = {
       explain: 'In the dark a light sensor has a big resistance (about 100 kΩ).',
     },
     {
-      question: 'The sensor is the bottom part of the divider. In the dark, the middle voltage is…',
+      question: 'The light sensor is the bottom part of the divider. It is dark. How high is the middle voltage?',
       options: ['HIGH, so the transistor turns ON', 'LOW, so the transistor turns OFF', 'Always 0 V'],
       answer: 0,
       explain: 'The big sensor resistance takes most of the voltage, so the middle is high and switches the transistor on.',
@@ -282,7 +282,7 @@ export const ANALOG: LessonData = {
       explain: 'The Uno turns 0 to 5 volts into 0 to 1023.',
     },
     {
-      question: 'To dim an LED, the pin…',
+      question: 'What does an Arduino pin do to make an LED dim?',
       options: ['gives half the volts', 'flicks ON and OFF very fast', 'turns itself backwards'],
       answer: 1,
       explain: 'That is PWM: more time ON = brighter.',
@@ -352,7 +352,7 @@ export const MODULES: LessonData = {
       explain: 'VCC goes to 5V (or 3.3V) and GND to GND.',
     },
     {
-      question: 'A motion sensor says yes or no. It is…',
+      question: 'A motion sensor says only yes or no. Which kind of sensor is it?',
       options: ['digital', 'analog'],
       answer: 0,
       explain: 'Only two answers (HIGH or LOW) means digital.',

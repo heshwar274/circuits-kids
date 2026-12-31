@@ -7,7 +7,8 @@ import Duel from '../game/Duel'
 import type { Round } from '../game/Duel'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { cheer, scrape, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
 import { Stage, Txt } from '../kit'
@@ -41,7 +42,7 @@ function Scratch({ pick, onAll, onPick }: { pick: boolean; onAll: () => void; on
     if (Object.keys(now).length === 4 && Object.values(now).every((v) => v >= 1)) onAll()
   })
   const tap = (id: Stuff) => {
-    if (!pick) { scrape(); return setS({ ...s, [id]: 0 }) }
+    if (!pick) { sfx('scratch'); return setS({ ...s, [id]: 0 }) }
     if (id !== 'stone') { thud(); return miss('This one has a scratch from the nail. The floor needs the block without a scratch.') }
     cheer()
     setTook(true)

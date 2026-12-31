@@ -5,7 +5,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer, thud } from '../game/sounds'
 import { Cards } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -39,7 +40,7 @@ function Stir({ pick, onAll, onFound }: { pick: boolean; onAll: () => void; onFo
     if (Object.keys(now).length === 4 && Object.values(now).every((v) => v >= 1)) onAll()
   })
   const tap = (j: (typeof JARS)[number]) => {
-    if (!pick) { click(); return setS({ ...s, [j.id]: 0 }) }
+    if (!pick) { sfx('stir'); return setS({ ...s, [j.id]: 0 }) }
     if (!j.gone) { thud(); return miss(j.id === 'sand' ? 'The sand lies on the bottom. It did not dissolve.' : 'The water is white, and chalk lies on the bottom. It did not dissolve.') }
     beep()
     const all = [...got, j.id]
@@ -94,7 +95,7 @@ function Wall({ onRight }: { onRight: () => void }) {
           {b && s < 3 && <Rain t={t} n={50} bottom={196} />}
         </Room>
       </Stage>
-      <Cards ask={{ right: 'brick' }} disabled={!!id && (s < 3 || good)} items={BLOCKS.map((x) => ({ id: x.id, name: x.name, art: <Thing id={x.id} />, on: id === x.id }))} onPick={(x) => { click(); setId(x as Stuff); setS(0) }} />
+      <Cards ask={{ right: 'brick' }} disabled={!!id && (s < 3 || good)} items={BLOCKS.map((x) => ({ id: x.id, name: x.name, art: <Thing id={x.id} />, on: id === x.id }))} onPick={(x) => { sfx('rain'); setId(x as Stuff); setS(0) }} />
     </>
   )
 }

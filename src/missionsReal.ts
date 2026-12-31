@@ -59,7 +59,7 @@ export const SENSORS_REAL: LessonData = {
       explain: 'Yes-or-no sensors are digital: HIGH means it sees a flame.',
     },
     {
-      question: 'A gas sensor gives "how much gas". Where do you wire its AO pin?',
+      question: 'A gas sensor tells how much gas there is. To which pin do you wire its AO pin?',
       options: ['a digital pin', 'an analog pin like A0', 'GND'],
       answer: 1,
       explain: 'Amounts need an analog pin, which turns the voltage into 0 … 1023.',

@@ -84,7 +84,7 @@ export const FIRST_BREADBOARD: Mission = {
   parts: ['breadboard', 'battery', 'resistor', 'led'],
   requireResistor: true,
   explore: [
-    'Move one wire to another hole with the same number. Does it still glow? Why?',
+    'Move one wire to another hole with the same number. Does the LED still glow?',
     'Pull the LED out and drop it somewhere else on the breadboard. Can you make it glow there?',
     'Use the long red and blue lines: battery + to the red line, then a short wire from the red line to the resistor.',
   ],

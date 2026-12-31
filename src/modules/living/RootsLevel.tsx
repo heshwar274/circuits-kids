@@ -5,6 +5,7 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { cheer, click, thud } from '../game/sounds'
 import { useSteps } from '../game/useSteps'
 import { Stage, Txt } from '../kit'
@@ -41,7 +42,7 @@ function Pull({ onBoth }: { onBoth: () => void }) {
     const all = tugs.map((n, k) => (k === i ? n + 1 : n))
     setTugs(all)
     if (all[i] === TUGS) cheer()
-    else click()
+    else sfx('creak')
     if (all.every((n) => n >= TUGS)) onBoth()
   }
   return (

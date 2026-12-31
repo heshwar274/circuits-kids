@@ -17,10 +17,10 @@ const Plant = ({ t }: { t: number }) => { const day = t < 1.6 ? 1 : Math.min(7, 
 ) }
 const Wonder = ({ t }: { t: number }) => <Garden><Pot x={230} y={238} s={1.3} wet /><Sprout x={216} y={162} k={1} s={0.8} /><Sprout x={246} y={162} k={0.9} s={0.7} /><Buddy p={MAYA} x={92} y={236} s={1.3} t={t} feel="think" /><Buddy p={JAI} x={368} y={236} s={1.3} t={t} feel="wow" flip />{t > 0.4 && <Bubble x={106} y={56} text="It lay there like a stone!" w={204} />}{t > 2 && <Bubble x={350} y={84} text="And now it grows?" w={166} />}</Garden>
 const STEPS: StoryStep[] = [
-  { text: 'Dadi has a garden. In her house Maya and Jai find an old tin.', length: 4.4, at: [0, 1.4], go: '👀 What is inside?', draw: (t) => <Find t={t} /> },
-  { text: 'Two piles of little brown balls. They are hard and dry, and they do not move.', length: 4.8, at: [0, 2], go: '🌱 Plant them all', draw: (t) => <Two t={t} /> },
-  { text: 'Both piles get soil and water. After a week one pot is green, and one is empty!', length: 5.8, at: [0, 2.8], go: '🤔 How is that?', sounds: [[4.4, cheer]], draw: (t) => <Plant t={t} /> },
-  { text: 'Pile 2 was only beads. But pile 1 was seeds. They waited in the tin for 10 years!', length: 4.6, at: [0, 1.6], go: 'What now? ➜', draw: (t) => <Wonder t={t} /> },
+  { sfx: 'creak@1', text: 'Dadi has a garden. In her house Maya and Jai find an old tin.', length: 4.4, at: [0, 1.4], go: '👀 What is inside?', draw: (t) => <Find t={t} /> },
+  { sfx: 'sand@1.4', text: 'Two piles of little brown balls. They are hard and dry, and they do not move.', length: 4.8, at: [0, 2], go: '🌱 Plant them all', draw: (t) => <Two t={t} /> },
+  { sfx: 'pour@0.6', text: 'Both piles get soil and water. After a week one pot is green, and one is empty!', length: 5.8, at: [0, 2.8], go: '🤔 How is that?', sounds: [[4.4, cheer]], draw: (t) => <Plant t={t} /> },
+  { sfx: 'sand@1', text: 'Pile 2 was only beads. But pile 1 was seeds. They waited in the tin for 10 years!', length: 4.6, at: [0, 1.6], go: 'What now? ➜', draw: (t) => <Wonder t={t} /> },
 ]
 const WAS = [
   { id: 'yes', emoji: '💚', name: 'Yes, it only slept' },

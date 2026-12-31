@@ -435,7 +435,7 @@ export const MISSIONS: Mission[] = [
       },
       {
         label: 'Puzzle: make exactly 550 Ω',
-        hint: 'Puzzle time! Tap each resistor and change its value so the total is exactly 550 Ω. Which two values add up to 550?',
+        hint: 'Puzzle time! Tap each resistor and change its value. The total must be exactly 550 Ω. Which two values do you need?',
         check: (s) => s.lit && s.series && Math.abs(s.totalOhms - 550) < 3,
       },
     ],
@@ -586,7 +586,7 @@ export const MISSIONS: Mission[] = [
     requireResistor: true,
     explore: [
       'Try three switches in a row. How many must be ON now?',
-      'Can you build a lock where switch A AND switch B must be on, OR switch C on its own?',
+      'Build a lock with three switches. It opens when A and B are both on. It also opens when only C is on. Can you do it?',
       'Turn off all the switches in your OR lock. Is the LED off now?',
     ],
     steps: [
@@ -703,9 +703,9 @@ export const MISSIONS: Mission[] = [
     requireResistor: true,
     meter: true,
     explore: [
-      'Take the safety resistor out and turn the knob slowly. Where does it go POP?',
+      'Take the safety resistor out. Turn the knob slowly. At which point does the LED pop?',
       'Use the meter to measure the voltage across the LED as you turn the knob.',
-      'Wire the LED to both END legs of the knob. Does the knob still work? Why not?',
+      'Wire the LED to the two END legs of the knob. Can the knob still dim the LED?',
     ],
     steps: [
       {
@@ -881,7 +881,7 @@ export const MISSIONS: Mission[] = [
     explore: [
       'Add an LED in the loop, after the buzzer, so the doorbell flashes a light too!',
       'Turn the buzzer around (swap its wires). Why does it go quiet?',
-      'Tap the battery and try 3 V. Is the bell quieter? Now add the LED too. What happens?',
+      'Tap the battery and choose 3 V. Is the bell quieter now?',
     ],
     steps: [
       {

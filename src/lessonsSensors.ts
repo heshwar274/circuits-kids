@@ -78,7 +78,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
     quiz: [
       q('The room gets hotter. What happens to the sensor’s volts?', ['They go up', 'They go down', 'They stay the same'], 0, 'Every degree adds 0.01 V.'),
       q('The sensor gives 0.8 V. How hot is it?', ['30 °C', '80 °C', '8 °C'], 0, '(0.8 − 0.5) × 100 = 30 °C.'),
-      q('Which pin does its OUT wire go to?', ['An analog pin like A0', 'GND', '5V'], 0, 'It gives any amount, so it needs an analog pin.'),
+      q('To which pin of the Arduino does the OUT wire of the sensor go?', ['An analog pin like A0', 'GND', '5V'], 0, 'It gives any amount, so it needs an analog pin.'),
     ],
   }),
   distance: sensorLesson('distance', {
@@ -99,7 +99,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
   }),
   pir: sensorLesson('pir', {
     title: 'The motion sensor',
-    story: ['Who goes there?', 'Lights that switch on when you walk in, and burglar alarms, use a PIR motion sensor. It notices warm bodies moving.'],
+    story: ['Is somebody walking past?', 'Lights that switch on when you walk in, and burglar alarms, use a PIR motion sensor. It notices warm bodies moving.'],
     inside: 'People are warm, so they glow with invisible infrared light. The white dome is a lens that looks in many directions. When the warm glow moves from one part to another, OUT goes HIGH.',
     play: {
       text: 'Make someone walk past and watch OUT.',
@@ -172,7 +172,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
     formula: { text: 'In our simulator the volts follow the loudness: half loud gives half of 5 V.', formula: 'OUT = 5 V × loudness' },
     quiz: [
       q('A loud clap gives…', ['A big number', 'A small number', 'Nothing'], 0, 'Loud = more volts = a bigger number.'),
-      q('Loudness is 40%. What is OUT?', ['2 V', '4 V', '40 V'], 0, '5 V × 40% = 2 V.'),
+      q('The sensor hears a sound of 40% loudness. How many volts does OUT give?', ['2 V', '4 V', '40 V'], 0, '5 V × 40% = 2 V.'),
     ],
   }),
   soil: sensorLesson('soil', {
@@ -241,7 +241,7 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
     inside: 'One LED shines invisible infrared light forwards. A second eye watches for it bouncing back. Something close in front bounces the light back, and OUT goes HIGH.',
     play: { text: 'Bring your hand closer.', prompt: 'Bring your hand close enough to make it HIGH.', hint: 'Drag the hand distance to 10 cm or less.', done: 'Close = light bounces back = HIGH.' },
     formula: { text: 'It only answers yes or no: is something closer than about 10 cm?', formula: 'closer than 10 cm → HIGH' },
-    quiz: [...yesNoQuiz('IR obstacle sensor', 'a hand close in front'), q('How is it different from the distance sensor?', ['It only says yes or no', 'It uses sound', 'It gives centimetres'], 0, 'The IR sensor says yes/no; the HC-SR04 gives centimetres.')],
+    quiz: [...yesNoQuiz('IR obstacle sensor', 'a hand close in front'), q('What is different between the IR sensor and the distance sensor?', ['It only says yes or no', 'It uses sound', 'It gives centimetres'], 0, 'The IR sensor says yes/no; the HC-SR04 gives centimetres.')],
   }),
   gas: sensorLesson('gas', {
     title: 'The gas sensor',

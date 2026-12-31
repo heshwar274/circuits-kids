@@ -74,7 +74,7 @@ export const MISSIONS2: Mission[] = [
     explore: [
       'Take the resistor away from the B leg. What does Volt say?',
       'Try a 10 kΩ base resistor instead of 1 kΩ. Does the motor still spin?',
-      'Try a 100 Ω base resistor. Why is a small base resistor a bad idea?',
+      'Try a 100 Ω base resistor. What happens to the current into the B leg?',
     ],
     steps: [
       {
@@ -127,8 +127,8 @@ export const MISSIONS2: Mission[] = [
     meter: true,
     resistorValues: [330, 47000, 10000, 1000],
     explore: [
-      'Use the 📟 meter on the middle point. What does it read in the sun? In the dark? When does it pass 0.7 V?',
-      'Try 10 kΩ on top instead of 47 kΩ. Does the lamp come on sooner or later as it gets dark?',
+      'Put the 📟 meter on the middle point. Make it sunny, then dark. When does the meter show more than 0.7 V?',
+      'Change the top resistor from 47 kΩ to 10 kΩ. Must it get darker now before the lamp comes on?',
       'Slide the sun slowly. Can you find the exact moment the street lamp switches on?',
     ],
     steps: [
@@ -407,7 +407,7 @@ export const MISSIONS2: Mission[] = [
     explore: [
       'Use the knob! Set a variable to "read analog pin A0" ÷ 4, then set the brightness to that variable.',
       'Make the LED slowly fade up with a repeat block and a change block.',
-      'Try brightness on pin 13 (no ~). Why can it only be ON or OFF?',
+      'Try to set the brightness on pin 13. It has no ~ sign. What can this pin do?',
     ],
     steps: [
       {

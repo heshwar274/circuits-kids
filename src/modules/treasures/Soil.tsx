@@ -7,7 +7,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix, rnd } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer, thud } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -44,7 +45,7 @@ function Hill({ onSaved }: { onSaved: () => void }) {
         <Paint /><rect width={460} height={256} fill={wet ? 'url(#i2-grey)' : 'url(#i2-day)'} />{part === 'plant' || part === 'rain' ? <path d="M0 96L400 200V256H0Z" fill="#8a5f35" /> : <path d={`M0 ${96 + lost * 34}L400 ${200 + lost * 6}V256H0Z`} fill="#8a5f35" />}<path d="M0 158L400 226V256H0Z" fill="#5b6472" />
         <rect x={384} y={206} width={80} height={54} fill={part === 'rain' || part === 'plant' ? '#4fb4e8' : `rgb(${mix(79, 138, lost)} ${mix(180, 98, lost)} ${mix(232, 52, lost)})`} />
         {wet && <Rain t={t} h={190} />}{wet && part === 'bare' && Array.from({ length: 20 }, (_, i) => { const f = (t * 0.6 + rnd(i)) % 1; return <circle key={i} cx={f * 400} cy={94 + f * 104 + lost * 24 - rnd(i, 2) * 8} r={6} fill="#5a3a1c" /> })}
-        {SPOTS.map(([x, y], i) => set.includes(i) ? <g key={x}>{i % 2 ? <Shrub x={x} y={y} grow={0.75} /> : <Tree x={x} y={y} grow={0.8} />}<path d={`M${x} ${y}q-4 14 -14 22M${x} ${y}q2 16 0 30M${x} ${y}q6 12 16 18`} stroke="#f1d3a4" strokeWidth="3" fill="none" strokeLinecap="round" /></g> : part === 'plant' && <Hot key={x} x={x} y={y - 8} r={32} label={`Plant at place ${i + 1}`} onTap={() => { click(); setSet([...set, i]); if (set.length === 3) { beep(); setPart('rain'); setS(0) } }} />)}
+        {SPOTS.map(([x, y], i) => set.includes(i) ? <g key={x}>{i % 2 ? <Shrub x={x} y={y} grow={0.75} /> : <Tree x={x} y={y} grow={0.8} />}<path d={`M${x} ${y}q-4 14 -14 22M${x} ${y}q2 16 0 30M${x} ${y}q6 12 16 18`} stroke="#f1d3a4" strokeWidth="3" fill="none" strokeLinecap="round" /></g> : part === 'plant' && <Hot key={x} x={x} y={y - 8} r={32} label={`Plant at place ${i + 1}`} onTap={() => { sfx('dig'); setSet([...set, i]); if (set.length === 3) { beep(); setPart('rain'); setS(0) } }} />)}
         {part === 'lost' && <Pill x={330} y={60} w={210} fill="#e11d48" ink="#fff">The soil is gone!</Pill>}{part === 'rain' && s > 2.6 && <Pill x={320} y={60} w={172} fill="#16a34a" ink="#fff">The soil stays!</Pill>}
       </Stage>
       {part === 'bare' && !s && <Go onClick={() => setS(0.01)}>🌧️ Let it rain</Go>}

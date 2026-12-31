@@ -3,6 +3,7 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { cheer, click, thud } from '../game/sounds'
 import { Cards } from '../game/ui'
 import { useClock } from '../game/useClock'
@@ -37,7 +38,7 @@ function Touch({ onAll }: { onAll: () => void }) {
         {LEAVES.map(([x, y, a], i) => {
           const s = hit[i]
           const k = s === undefined ? 0 : ease(s, 0, 0.7)
-          return <g key={x}><g transform={`translate(${x} ${y + k * 10}) rotate(${a + k * (a < 0 ? -26 : 26)})`}><path d="M0 8V-66" stroke="#4a7a2c" strokeWidth="4" strokeLinecap="round" />{Array.from({ length: 9 }, (_, j) => [-1, 1].map((d) => <ellipse key={`${j}${d}`} cx={d * 14} cy={0} rx={14} ry={4.4} fill={d > 0 ? '#5fbd38' : '#4ea62b'} transform={`translate(0 ${-j * 7.6}) rotate(${d * -(8 + k * 74)})`} />))}</g>{s === undefined && <Hot x={x + (a < 0 ? -12 : 12)} y={y - 28} r={36} label={`Touch leaf ${i + 1}`} onTap={() => { click(); setHit({ ...hit, [i]: 0 }) }} />}{s !== undefined && s < 0.5 && <circle cx={x} cy={y - 28} r={20 + s * 50} fill="none" stroke="#fff" strokeWidth="4" opacity={1 - s * 2} />}</g>
+          return <g key={x}><g transform={`translate(${x} ${y + k * 10}) rotate(${a + k * (a < 0 ? -26 : 26)})`}><path d="M0 8V-66" stroke="#4a7a2c" strokeWidth="4" strokeLinecap="round" />{Array.from({ length: 9 }, (_, j) => [-1, 1].map((d) => <ellipse key={`${j}${d}`} cx={d * 14} cy={0} rx={14} ry={4.4} fill={d > 0 ? '#5fbd38' : '#4ea62b'} transform={`translate(0 ${-j * 7.6}) rotate(${d * -(8 + k * 74)})`} />))}</g>{s === undefined && <Hot x={x + (a < 0 ? -12 : 12)} y={y - 28} r={36} label={`Touch leaf ${i + 1}`} onTap={() => { sfx('rustle'); setHit({ ...hit, [i]: 0 }) }} />}{s !== undefined && s < 0.5 && <circle cx={x} cy={y - 28} r={20 + s * 50} fill="none" stroke="#fff" strokeWidth="4" opacity={1 - s * 2} />}</g>
         })}
       </Garden>
     </Stage>

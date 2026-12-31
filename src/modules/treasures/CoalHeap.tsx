@@ -4,7 +4,8 @@ import { Paint, Tree } from '../art/Nature'
 import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
-import { cheer, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer } from '../game/sounds'
 import { Cards, Go, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -37,12 +38,12 @@ function Press({ onCoal }: { onCoal: () => void }) {
         {Array.from({ length: n }, (_, i) => { const k = i === n - 1 ? ease(s, 0, 1) : 1; return <rect key={i} y={mix(-40, 172 - i * 34, k)} width={460} height={34} fill={['#a8794a', '#8f6238', '#b98a56', '#99703f'][i]} /> })}
         {n === 4 && s >= 1 && <><Pill x={230} y={214} w={90} fill="#ffd23f">coal!</Pill></>}{n > 0 && <Pill x={230} y={Math.max(24, top - 30)} w={232}>{`${n * 75} million years`}</Pill>}
       </Stage>
-      {n < 4 && <Go disabled={s < 1} onClick={() => { thud(); setN(n + 1); setS(0); if (n === 3) { setTimeout(cheer, 700); setTimeout(onCoal, 2000) } }}>⬇️ Put mud on it</Go>}
+      {n < 4 && <Go disabled={s < 1} onClick={() => { sfx('thump+dig@0.1'); setN(n + 1); setS(0); if (n === 3) { setTimeout(cheer, 700); setTimeout(onCoal, 2000) } }}>⬇️ Put mud on it</Go>}
     </>
   )
 }
 const ROUNDS: { todo: string; right: string; wrong: string; items: { id: string; name: string; art: ReactNode }[] }[] = [
-  { todo: 'The heap is burnt! When is there new coal in the ground?', right: 'mio', wrong: 'Think of the four layers of mud: how many years did they need?', items: [{ id: 'week', name: 'Next week' }, { id: 'hundred', name: 'In 100 years' }, { id: 'mio', name: 'In millions of years' }].map((x, i) => ({ ...x, art: <g>{Array.from({ length: [1, 3, 9][i] }, (_, j) => <rect key={j} x={-24 + (j % 3) * 17} y={-22 + Math.floor(j / 3) * 15} width={14} height={12} rx={3} fill={['#86c95e', '#ffb02e', '#e11d48'][i]} />)}</g> })) },
+  { todo: 'The coal is all burnt! How long does the Earth need to make new coal?', right: 'mio', wrong: 'Think of the four layers of mud: how many years did they need?', items: [{ id: 'week', name: 'Next week' }, { id: 'hundred', name: 'In 100 years' }, { id: 'mio', name: 'In millions of years' }].map((x, i) => ({ ...x, art: <g>{Array.from({ length: [1, 3, 9][i] }, (_, j) => <rect key={j} x={-24 + (j % 3) * 17} y={-22 + Math.floor(j / 3) * 15} width={14} height={12} rx={3} fill={['#86c95e', '#ffb02e', '#e11d48'][i]} />)}</g> })) },
   { todo: 'A scooter runs on petrol. Where does petrol come from?', right: 'oil', wrong: 'People pump it up from deep under the ground, and it is black and thick.', items: [{ id: 'water', name: 'From the river', art: <path d="M-30 -6q15 -12 30 0t30 0M-30 12q15 -12 30 0t30 0" stroke="#38a3e8" strokeWidth="7" fill="none" /> }, { id: 'oil', name: 'From oil in the rock', art: <g><rect x={-30} y={-2} width={60} height={26} rx={4} fill="#8b97a6" /><path d="M0 -28Q18 -4 12 8Q0 18 -12 8Q-18 -4 0 -28Z" fill="#111827" /></g> }, { id: 'milk', name: 'From a plant', art: <Tree x={0} y={26} grow={0.6} /> }] },
   { todo: 'How can the coal last longer?', right: 'less', wrong: 'Every fan and every lamp in an empty room burns coal in the power station.', items: [{ id: 'more', name: 'Burn it faster', art: <path d="M-20 24Q-24 -8 0 -28Q24 -8 20 24Z" fill="#ff8a2a" /> }, { id: 'less', name: 'Switch things off', art: <g><rect x={-18} y={-26} width={36} height={50} rx={6} fill="#fff" stroke="#94a3b8" strokeWidth="4" /><rect x={-7} y={-2} width={14} height={18} rx={3} fill="#e11d48" /></g> }, { id: 'hide', name: 'Hide the heap', art: <path d="M-30 20Q0 -40 30 20Z" fill="#94a3b8" /> }] },
 ]

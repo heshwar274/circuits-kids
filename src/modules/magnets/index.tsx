@@ -101,8 +101,8 @@ export const MAGNETS_6: Module = {
       Lab: PushPull,
       goals: 5,
       rule: [
-        { before: 'Two like poles (N and N, or S and S)', options: ['attract', 'repel'], answer: 1, after: 'each other.', hint: 'Attract means pull, repel means push away. What did the car do when N looked at N?' },
-        { before: 'Two unlike poles (N and S)', options: ['attract', 'repel'], answer: 0, after: 'each other.', hint: 'Attract means pull, repel means push away. What did the car do when S looked at N?' },
+        { before: 'Two like poles (N and N, or S and S)', options: ['attract', 'repel'], answer: 1, after: 'each other.', hint: 'Attract means pull, repel means push away. What did the car do when N faced N?' },
+        { before: 'Two unlike poles (N and S)', options: ['attract', 'repel'], answer: 0, after: 'each other.', hint: 'Attract means pull, repel means push away. What did the car do when S faced N?' },
         { before: 'You can be sure that a bar is a magnet when it is', options: ['pulled by a magnet', 'pushed away by a magnet'], answer: 1, after: '.', hint: 'Bar A was plain iron, and it was pulled too. What did only bar C do?' },
       ],
       explain: [
@@ -112,9 +112,9 @@ export const MAGNETS_6: Module = {
       ],
       words: [['Attraction', 'pulling each other: unlike poles'], ['Repulsion', 'pushing each other away: like poles']],
       checks: [
-        { question: 'Two toy cars carry magnets. The S poles face each other. What happens when you bring them close?', options: ['They run away from each other', 'They rush together', 'Nothing'], answer: 0, why: 'S and S are like poles, and like poles repel.', hint: 'What did the toy car do when S looked at S?' },
-        { question: 'Both ends of a bar are pulled by the N pole of a magnet. What is the bar?', options: ['A magnet', 'Plain iron', 'Copper'], answer: 1, why: 'A magnet would be pushed away at one end. Copper would not move.', hint: 'Which of the bars A, B and C did exactly this?' },
-        { question: 'Ring magnets are put on a pencil, and one floats above the other. Which faces look at each other?', options: ['N and S', 'It does not matter', 'Like poles'], answer: 2, why: 'Like poles repel, and the push holds the upper ring in the air.', hint: 'Floating means something pushes up. When do magnets push?' },
+        { question: 'Two toy cars carry magnets. The S poles face each other. What happens when you bring them close?', options: ['They run away from each other', 'They rush together', 'Nothing'], answer: 0, why: 'S and S are like poles, and like poles repel.', hint: 'What did the toy car do when S faced S?' },
+        { question: 'The N pole of a magnet pulls both ends of a bar. What is the bar?', options: ['A magnet', 'Plain iron', 'Copper'], answer: 1, why: 'A magnet would be pushed away at one end. Copper would not move.', hint: 'Which bar was pulled at both ends: A, B or C?' },
+        { question: 'Ring magnets are on a pencil. One ring floats above the other. Which sides face each other?', options: ['N and S', 'It does not matter', 'Like poles'], answer: 2, why: 'Like poles repel, and the push holds the upper ring in the air.', hint: 'Floating means something pushes up. When do magnets push?' },
       ],
     },
     {
@@ -136,8 +136,8 @@ export const MAGNETS_6: Module = {
       words: [['Fair test', 'change only one thing at a time']],
       checks: [
         { question: 'A steel ball lies in a cardboard maze. Can you move it with a magnet under the cardboard?', options: ['No, cardboard stops magnets', 'Yes', 'Only if the cardboard is wet'], answer: 1, why: 'The magnetic effect goes through cardboard.', hint: 'What did the floating clip do when cardboard was in the gap?' },
-        { question: 'Meena holds the magnet 2 cm above a clip with wood in between: the clip floats. With glass she holds it 8 cm above, and the clip falls. She says: "Glass stops magnets." What went wrong?', options: ['The glass is too thin', 'She changed the distance too', 'The clip was broken'], answer: 1, why: 'It was not a fair test. The bigger distance made the effect weaker.', hint: 'How many things did she change?' },
-        { question: 'Why should you keep magnets away from a compass that you use to find your way?', options: ['The compass would get hot', 'The magnet would break', 'The needle would point in a wrong direction'], answer: 2, why: 'A magnet nearby turns the needle away from north.', hint: 'The compass needle is a magnet too. What do two magnets do when they come close?' },
+        { question: 'Meena tests wood: the clip is 2 cm away, and it floats. Then she tests glass: the clip is 8 cm away, and it falls. She says: "Glass stops magnets." What was her mistake?', options: ['The glass is too thin', 'She changed the distance too', 'The clip was broken'], answer: 1, why: 'It was not a fair test. The bigger distance made the effect weaker.', hint: 'How many things did she change?' },
+        { question: 'Why must you keep magnets away from a compass?', options: ['The compass would get hot', 'The magnet would break', 'The needle would point in a wrong direction'], answer: 2, why: 'A magnet nearby turns the needle away from north.', hint: 'The compass needle is a magnet too. What do two magnets do when they come close?' },
       ],
     },
   ],
@@ -171,9 +171,9 @@ export const MAGNETS_6: Module = {
     { topic: 2, question: 'After stroking, how can you check that a needle has become a magnet?', options: ['It looks darker', 'It picks up iron filings', 'It feels warm', 'It bends'], answer: 1, why: 'A magnet pulls iron.' },
     { topic: 3, question: 'Which two poles attract each other?', options: ['N and N', 'S and S', 'N and S', 'Any two poles'], answer: 2, why: 'Unlike poles attract.' },
     { topic: 3, question: 'Bar P pushes one end of a compass needle away. Bar P is', options: ['a magnet', 'plain iron', 'wood', 'copper'], answer: 0, why: 'Only a magnet can repel. Repulsion is the sure test.' },
-    { topic: 3, question: 'One end of a grey bar is pulled by the N pole of a magnet. Can you be sure the bar is a magnet?', options: ['Yes, magnets pull', 'Yes, the end must be S', 'No, it cannot be a magnet', 'No, it could be plain iron'], answer: 3, why: 'Iron is pulled too. Test the other end: does it get pushed away?' },
+    { topic: 3, question: 'The N pole of a magnet pulls one end of a grey bar. Can you be sure that the bar is a magnet?', options: ['Yes, magnets pull', 'Yes, the end must be S', 'No, it cannot be a magnet', 'No, it could be plain iron'], answer: 3, why: 'Iron is pulled too. Test the other end: does it get pushed away?' },
     { topic: 4, question: 'A steel clip lies at the bottom of a glass of water. A magnet outside the glass can', options: ['not move it, because of the glass', 'not move it, because of the water', 'pull it up along the glass', 'only push it'], answer: 2, why: 'The magnetic effect goes through glass and water.' },
-    { topic: 4, question: 'You test whether wood, plastic and glass stop a magnet from pulling a clip. What must stay the same?', options: ['The sheet', 'The distance of the magnet', 'The time of day', 'Nothing'], answer: 1, why: 'Change only one thing, the sheet. That is a fair test.' },
+    { topic: 4, question: 'You test wood, plastic and glass: does it stop a magnet? What must stay the same in every test?', options: ['The sheet', 'The distance of the magnet', 'The time of day', 'Nothing'], answer: 1, why: 'Change only one thing, the sheet. That is a fair test.' },
   ],
   sheet: [
     'Magnetic materials: iron, nickel, cobalt, and most kinds of steel. A magnet pulls them.',

@@ -48,10 +48,10 @@ const Shrink = ({ t }: { t: number }) => {
   )
 }
 const STEPS: StoryStep[] = [
-  { text: 'It rains on the school yard. The ground is stone, and a big puddle comes.', length: 4.4, at: [0, 1.4], go: '⛵ Time to play', draw: (t) => <Rainy t={t} /> },
-  { text: 'Lata and Tinku play with a paper boat. Tomorrow they want to play again!', length: 4.4, at: [0, 2.2], go: '☀️ The next day', sounds: [[2.4, cheer]], draw: (t) => <Play t={t} /> },
+  { sfx: 'rain@0.2', text: 'It rains on the school yard. The ground is stone, and a big puddle comes.', length: 4.4, at: [0, 1.4], go: '⛵ Time to play', draw: (t) => <Rainy t={t} /> },
+  { sfx: 'splash@0.8', text: 'Lata and Tinku play with a paper boat. Tomorrow they want to play again!', length: 4.4, at: [0, 2.2], go: '☀️ The next day', sounds: [[2.4, cheer]], draw: (t) => <Play t={t} /> },
   { text: 'But the puddle is gone! Nobody drank it. And it cannot go through stone.', length: 6, at: [3.4, 4.2, 4.8], go: '🤔 Where is it?', draw: (t) => <Gone t={t} /> },
-  { text: 'You want to know! So you get smaller and smaller, and you are a drop: Bindu!', length: 4.8, at: [0, 1.4], go: 'What now? ➜', sounds: [[3, cheer]], draw: (t) => <Shrink t={t} /> },
+  { sfx: 'drip@3', text: 'You want to know! So you get smaller and smaller, and you are a drop: Bindu!', length: 4.8, at: [0, 1.4], go: 'What now? ➜', sounds: [[3, cheer]], draw: (t) => <Shrink t={t} /> },
 ]
 const WHERE = [
   { id: 'air', emoji: '🌬️', name: 'Into the air' },

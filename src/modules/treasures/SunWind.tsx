@@ -5,7 +5,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer, thud } from '../game/sounds'
 import { Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -29,7 +30,7 @@ function Roofs({ onAll }: { onAll: () => void }) {
   const t = useClock()
   const tap = (i: number) => {
     if (!ROOFS[i].sun) { thud(); return miss('This roof is in the shade of the big tree. The panel gets no sunlight there.') }
-    click()
+    sfx('tock')
     const all = [...on, i]
     setOn(all)
     if (all.length === 3) { cheer(); setTimeout(onAll, 1200) } else beep()
@@ -61,7 +62,7 @@ function Wind({ onRight }: { onRight: () => void }) {
       <Paint /><rect width={460} height={256} fill="url(#i2-day)" />{n > 0 && <rect width={460} height={256} fill="#0b1836" opacity={n * 0.7} />}<path d="M0 200Q120 190 230 214T460 204V256H0Z" fill="#78c257" /><path d="M262 214Q330 100 392 100Q440 100 460 124V256H262Z" fill="#5fae62" />
       {[0, 1, 2, 3].map((i) => <path key={i} d={`M${((t * 130 + i * 130) % 520) - 50} ${34 + i * 17}q18 -10 36 0t36 0`} stroke="#fff" strokeWidth="4.6" fill="none" strokeLinecap="round" opacity="0.85" />)}
       {[24, 116].map((x) => <Tree key={x} x={x} y={214} grow={1.3} neem />)}{[182, 252].map((x) => <House key={x} x={x} y={236} s={1.2} lit={n > 0.4} />)}
-      {at >= 0 && <Mill x={SPOTS[at].x} y={SPOTS[at].y} s={1.1} turn={at === 2 ? s * 260 : Math.sin(s * 3) * 9} />}{at < 0 && SPOTS.map((p, i) => <Hot key={p.label} x={p.x} y={p.y - 20} r={34} label={p.label} onTap={() => { click(); setAt(i); setS(0) }} />)}{n > 0.6 && <Pill x={110} y={130} w={158} fill="#ffd23f">light at night!</Pill>}
+      {at >= 0 && <Mill x={SPOTS[at].x} y={SPOTS[at].y} s={1.1} turn={at === 2 ? s * 260 : Math.sin(s * 3) * 9} />}{at < 0 && SPOTS.map((p, i) => <Hot key={p.label} x={p.x} y={p.y - 20} r={34} label={p.label} onTap={() => { sfx('wind'); setAt(i); setS(0) }} />)}{n > 0.6 && <Pill x={110} y={130} w={158} fill="#ffd23f">light at night!</Pill>}
     </Stage>
   )
 }

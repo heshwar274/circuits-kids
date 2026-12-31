@@ -64,11 +64,11 @@ const Build = ({ t }: { t: number }) => (
   </Room>
 )
 const STEPS: StoryStep[] = [
-  { text: 'This really happened. A spacecraft flies to a far planet.', length: 5.2, at: [0, 1.4], go: '📡 Who steers it?', sounds: [[1, thud], [2, thud]], draw: (t) => <Launch t={t} /> },
+  { sfx: 'rocket@0.8', text: 'This really happened. A spacecraft flies to a far planet.', length: 5.2, at: [0, 1.4], go: '📡 Who steers it?', sounds: [[1, thud], [2, thud]], draw: (t) => <Launch t={t} /> },
   { text: 'Two teams on Earth send it numbers. Both send a 5.', length: 4, at: [0, 2], go: '🛰️ Watch it arrive', sounds: [[0.8, beep], [2.2, beep]], draw: (t) => <Teams t={t} /> },
   { text: 'Oh no! It flies too low. The spacecraft is lost.', length: 4.6, at: [0, 0.6, 2.6], go: '🔍 What went wrong?', sounds: [[3.4, thud]], draw: (t) => <Lost t={t} /> },
   { text: 'The engine was good. The computers were good. And both numbers were right!', length: 4.6, at: [0, 1.3, 2.6], go: '🌙 Many years later…', draw: (t) => <Good t={t} /> },
-  { text: 'Now Isha, Sam and little Golu build a Moon lander. It must not happen again!', length: 4.6, at: [0, 2.8], go: 'What now? ➜', sounds: [[2.8, cheer]], draw: (t) => <Build t={t} /> },
+  { sfx: 'hammer@0.6', text: 'Now Isha, Sam and little Golu build a Moon lander. It must not happen again!', length: 4.6, at: [0, 2.8], go: 'What now? ➜', sounds: [[2.8, cheer]], draw: (t) => <Build t={t} /> },
 ]
 const SAME = [
   { id: 'yes', emoji: '👍', name: 'Yes, 5 is 5' },

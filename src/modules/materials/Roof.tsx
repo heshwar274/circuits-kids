@@ -5,7 +5,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease, mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { beep, cheer, click, scrape, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { beep, cheer, thud } from '../game/sounds'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
 import { Stage, Txt } from '../kit'
@@ -40,7 +41,7 @@ function Rub({ find, onRubbed, onFound }: { find: boolean; onRubbed: () => void;
   })
   const tap = (s: (typeof SHEETS)[number]) => {
     if (!find) {
-      scrape()
+      sfx('rub')
       return setClean({ ...clean, [s.id]: 0 })
     }
     if (!s.metal) {
@@ -101,7 +102,7 @@ function Pour({ onAll }: { onAll: () => void }) {
               {s !== undefined && s < 2.6 && <g><g transform={`translate(${x + 26} 48) rotate(${-mix(0, 62, ease(s, 0, 0.4))})`}><path d="M-15 -14H15L11 18H-11Z" fill="#0f8bd8" /></g><Grip x={x + 36} y={52} a={-38} s={0.8} len={110} />{[0, 1, 2, 3, 4].map((j) => { const f = (s * 2.2 + j / 5) % 1; return s > 0.4 && <circle key={j} cx={x + 2} cy={mix(52, 104, f)} r={4} fill="#38a3e8" /> })}{metal ? [0, 1, 2, 3].map((j) => { const f = (s * 1.6 + j / 4) % 1; return s > 0.7 && [-1, 1].map((d) => <circle key={`${j}${d}`} cx={x + d * mix(4, 72, f)} cy={mix(104, 144, f) + Math.max(0, f - 0.9) * 300} r={3.6} fill="#38a3e8" />) }) : [0, 1, 2, 3, 4, 5].map((j) => { const f = (s * 1.7 + j / 6) % 1; return s > 1 && <circle key={j} cx={x - 20 + j * 8} cy={mix(122, 196, f)} r={3.4} fill="#38a3e8" /> })}</g>}
               {s !== undefined && s > 2 && <g><rect x={x - 32} y={60} width={64} height={30} rx={15} fill={metal ? '#16a34a' : '#e11d48'} /><Txt x={x} y={81} size={17} fill="#fff">{metal ? 'dry' : 'wet'}</Txt></g>}
               <Txt x={x} y={240} size={18}>{r.name}</Txt>
-              {s === undefined && <Hot x={x} y={124} r={46} label={`Pour water on the ${r.name.toLowerCase()} roof`} onTap={() => { click(); setWet({ ...wet, [r.id]: 0 }) }} />}
+              {s === undefined && <Hot x={x} y={124} r={46} label={`Pour water on the ${r.name.toLowerCase()} roof`} onTap={() => { sfx(r.id === 'iron' ? 'pour+plate' : 'pour'); setWet({ ...wet, [r.id]: 0 }) }} />}
             </g>
           )
         })}

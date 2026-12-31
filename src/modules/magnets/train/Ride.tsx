@@ -3,7 +3,8 @@ import { Bubble, Buddy } from '../../art/Creatures'
 import { Country } from '../../art/Places'
 import { ease, mix } from '../../game/ease'
 import Same from '../../game/Same'
-import { beep, cheer } from '../../game/sounds'
+import { sfx } from '../../game/sfx'
+import { cheer } from '../../game/sounds'
 import { Go } from '../../game/ui'
 import { useClock } from '../../game/useClock'
 import { Stage } from '../../kit'
@@ -70,7 +71,7 @@ export default function Ride({ onOver }: { best?: number; onOver: () => void }) 
       <TrainStrip at={STEPS.length} />
       <Scene key={part} part={part} onEnd={() => setReady(true)} />
       <p role="status" className="rounded-2xl bg-white px-4 py-3 text-center text-xl font-extrabold text-slate-800">{TALE[part].text}</p>
-      {part === 'start' && <Go onClick={() => { beep(); setPart('ride') }}>🚦 Start the train</Go>}
+      {part === 'start' && <Go onClick={() => { sfx('whistle+whoosh@1'); setPart('ride') }}>🚦 Start the train</Go>}
       {part === 'ride' && <Go disabled={!ready} onClick={() => { cheer(); setPart('there') }}>{ready ? '👵 Stop at Grandma’s house' : '👀 Watch…'}</Go>}
       {part === 'there' && <Go onClick={() => setPart('home')}>🏠 And in your home? ➜</Go>}
     </div>

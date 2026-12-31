@@ -4,6 +4,7 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { ease } from '../game/ease'
 import Hot from '../game/Hot'
+import { sfx } from '../game/sfx'
 import { cheer, click, thud } from '../game/sounds'
 import { useSteps } from '../game/useSteps'
 import { Stage, Txt } from '../kit'
@@ -50,7 +51,7 @@ function Dig({ onBoth }: { onBoth: () => void }) {
   })
   const dig = (i: number) => {
     if (open[i]) return
-    click()
+    sfx('dig')
     const all = open.map((o, k) => (k === i ? 0.01 : o))
     setOpen(all)
     if (all.every((o) => o > 0)) onBoth()

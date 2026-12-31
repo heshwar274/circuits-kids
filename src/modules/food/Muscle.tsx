@@ -7,7 +7,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import DropLab from '../game/DropLab'
 import type { Sample } from '../game/DropLab'
-import { cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Cards, Go } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useSteps } from '../game/useSteps'
@@ -64,7 +65,7 @@ export default function Muscle({ onDone }: LevelProps) {
   const running = day >= 0 && day < WEEK
   const heal = 0.1 + (Math.max(0, day) / WEEK) * (good === 3 ? 0.9 : 0.1 + good * 0.2)
   const toggle = (id: string) => {
-    click()
+    sfx('drip')
     setDay(-1)
     setBox(box.includes(id) ? box.filter((x) => x !== id) : box.length < 3 ? [...box, id] : box)
   }

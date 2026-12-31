@@ -22,7 +22,7 @@ const RESULTS: Result[] = [
   { rule: 'No zero? Count the centimetres', saw: 'You counted the jumps from the first mark to the last mark.', means: 'Take the last number and take away the first number: 8 − 2 = 6 centimetres.' },
 ]
 const EYES = [{ x: 118, y: 62, reads: 7 }, { x: 268, y: 44, reads: 6 }, { x: 402, y: 62, reads: 5 }]
-const TODO = { look: 'How long is the bolt? Look from all three places.', pick: 'Three answers! From which place do you see the right mark?', clip: 'Watch what the eye sees.' }
+const TODO = { look: 'How long is the bolt? Look from all three places.', pick: 'Three answers! Where must your eye be to read the right mark?', clip: 'Watch what the eye sees.' }
 
 function Look({ onLooked, onPicked, pick }: { pick: boolean; onLooked: () => void; onPicked: () => void }) {
   const [seen, setSeen] = useState<number[]>([])

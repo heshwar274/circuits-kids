@@ -31,7 +31,7 @@ export const LABS_10: BookMission[] = [
     part: ['Gas factory', '⚗️', 'A water splitter with an atom counter. It only lets the current through when every atom is accounted for.'],
     out: { kind: 'lamp', color: 'green', what: 'the factory runs' },
     problem: 'A factory makes hydrogen for buses from water. Its computer has stopped: “ERROR: an oxygen atom is missing!” Somebody typed H₂O → H₂ + O₂. Repair the recipe.',
-    guess: ['one water particle has only one oxygen atom. But oxygen gas comes in pairs: O₂. How do you solve this?', ['Throw one oxygen atom away', 'Use two water particles', 'Cut the hydrogen in half'], 1, 'Atoms are never made and never destroyed, they only change partners. Two water particles bring two oxygen atoms, and four hydrogen atoms that make two H₂: 2 H₂O → 2 H₂ + O₂.'],
+    guess: ['one water particle has one oxygen atom, but oxygen gas comes in pairs: O₂. How do you solve this?', ['Throw one oxygen atom away', 'Use two water particles', 'Cut the hydrogen in half'], 1, 'Atoms are never made and never destroyed, they only change partners. Two water particles bring two oxygen atoms, and four hydrogen atoms that make two H₂: 2 H₂O → 2 H₂ + O₂.'],
     start: { w: 1, h: 1, o: 1, gas: 0, bad: 0 },
     controls: [
       { kind: 'slide', key: 'w', label: '💧 How many H₂O go in?', min: 1, max: 4, step: 1, ends: ['1', '4'] },
@@ -96,7 +96,7 @@ export const LABS_10: BookMission[] = [
     part: ['Acid tester', '🧪', 'Two rods in a glass. The more ions swim in it, the more current it lets through.'],
     out: { kind: 'lamp', color: 'yellow' },
     problem: 'You put vinegar on your salad, but the same amount of hydrochloric acid would burn you badly. Both are acids! The labels have fallen off. Find out which is which without touching.',
-    guess: ['two glasses have the same number of acid molecules. Why can one be strong and the other weak?', ['The strong one has bigger molecules', 'In the strong one all molecules split into ions', 'The strong one is hotter'], 1, 'In hydrochloric acid every molecule splits and sets free an H⁺ ion. In vinegar only about 1 in 100 does. Strong means: split up well. It does not mean: a lot of it.'],
+    guess: ['two glasses have the same number of acid molecules. One acid is strong, and one is weak. What makes the difference?', ['The strong one has bigger molecules', 'In the strong one all molecules split into ions', 'The strong one is hotter'], 1, 'In hydrochloric acid every molecule splits and sets free an H⁺ ion. In vinegar only about 1 in 100 does. Strong means: split up well. It does not mean: a lot of it.'],
     start: { what: 0, dilute: 0 },
     controls: [
       { kind: 'pick', key: 'what', label: 'Dip the rods into …', options: ACIDS.map(([n]) => n) },
@@ -471,7 +471,7 @@ export const LABS_10: BookMission[] = [
     tests: [
       ['Try the wrong key', 'let the bee bring sunflower pollen.', (s, v) => !v.on && s.on === 1 && s.tube >= 0.06],
       ['Make a seed', 'which pollen fits?', (s, v) => v.on && s.on !== 1],
-      ['Make seeds that are a new mix', 'self-pollination brings nothing new. Who can help?', (s, v) => v.on && s.on === 2],
+      ['Make seeds that are a new mix', 'this flower has only its own pollen. Who can bring pollen from another flower?', (s, v) => v.on && s.on === 2],
     ],
     explore: ['What would happen to apples, mangoes and mustard if all bees disappeared?', 'Cut a big flower open and look for the parts: petals, stamens, stigma, ovary.', 'Yeast and potatoes reproduce without a partner. What is good about that, and what is risky?'],
     learn: [
@@ -541,7 +541,7 @@ export const LABS_10: BookMission[] = [
     tests: [
       ['Try two pure tall parents', 'TT and TT. Sow the seeds and look at the children.', (s, v) => !v.on && s.mum === 0 && s.dad === 0 && s.sow > 0 && s.grown >= 1],
       ['Get short children from two TALL parents', 'both must look tall, but hide something.', (s, v) => v.on && s.mum === 1 && s.dad === 1],
-      ['Get ONLY short plants', 'which parents can give nothing but t?', (s, v) => v.on && s.mum === 2 && s.dad === 2],
+      ['Get ONLY short plants', 'every child must be short. Which two parents do you choose?', (s, v) => v.on && s.mum === 2 && s.dad === 2],
     ],
     explore: ['Cross TT with tt. All children look the same. What is hidden in them?', 'A tall plant: TT or Tt? With which partner could you find out?', 'Look at ear lobes in your family: free or attached? Draw a family tree.'],
     learn: [
@@ -613,7 +613,7 @@ export const LABS_10: BookMission[] = [
     },
     tests: [
       ['Watch the light escape', 'shine steeply at the wall of the bare glass thread.', (s, v) => !v.on && s.coat === 1 && s.angle < 40 && s.t > 0.8],
-      ['Trap the light inside', 'glass with air around it. From which angle on does nothing get out?', (s, v) => v.on && s.coat === 1],
+      ['Trap the light inside', 'there is air around the glass. From which angle on does no light get out?', (s, v) => v.on && s.coat === 1],
       ['Send a message through a real cable', 'choose the cable with the coat of thinner glass, and find a good angle.', (s, v) => v.on && s.coat === 2],
     ],
     explore: ['Find the exact angle at which the light stays inside. It is called the critical angle.', 'Let water run out of a hole in a bottle and shine a laser through it from behind. The light follows the water!', 'Why does a diamond sparkle so much? (Its critical angle is only 24°.)'],
@@ -688,7 +688,7 @@ export const LABS_10: BookMission[] = [
     },
     model: 'The bending is drawn stronger than it is. Real glasses are fitted by an eye doctor.',
     tests: [
-      ['Help Ravi with the blackboard', 'where do the rays meet now? Spread them or bring them together?', (s, v) => v.on && s.who === 0],
+      ['Help Ravi with the blackboard', 'look where the rays meet. Do you need a lens that spreads them, or one that brings them together?', (s, v) => v.on && s.who === 0],
       ['Help Grandma with the newspaper', 'now the rays meet too late.', (s, v) => v.on && s.who === 1],
       ['Check Asha', 'what does somebody need who sees everything sharply?', (s) => (s.done & 7) === 7],
     ],
@@ -758,7 +758,7 @@ export const LABS_10: BookMission[] = [
     tests: [
       ['Blow a fuse', 'put in the 2 ampere fuse and switch on machine after machine.', (s) => s.blown === 1 && s.fuse === 0],
       ['Find the fuse for this house', 'all four machines must run, without fire.', (s, v) => v.on && s.fuse === 1 && s.on === 4 && s.short === 0 && s.heat < 0.1],
-      ['Test the short circuit', 'does the right fuse also save the house when two bare wires touch?', (s) => s.blown === 1 && s.fuse === 1 && s.short === 1],
+      ['Test the short circuit', 'two bare wires touch each other. Does the right fuse save the house?', (s) => s.blown === 1 && s.fuse === 1 && s.short === 1],
     ],
     explore: ['Now the nail, with the short circuit. (Only here!) What gets hot instead?', 'Add up: 0.5 + 1 + 5 + 8. Why do the currents add up in a house?', 'The power of the kettle: 230 V × 8 A. How much does one hour cost?'],
     learn: [

@@ -10,9 +10,12 @@ import Coach from './Coach'
 import { All, Num, Sort } from './HardParts'
 import type { AllPart, NumPart, SortPart } from './HardParts'
 import Hot from './Hot'
+import Make from './Make'
+import type { MakePart } from './Make'
 import { Meet } from './Meet'
 import type { MeetPart } from './Meet'
 import Same from './Same'
+import { quiet, sfx, sfxOf } from './sfx'
 import { beep, cheer, click, thud } from './sounds'
 import Strip from './Strip'
 import type { StripStep } from './Strip'
@@ -25,8 +28,8 @@ import { useSteps } from './useSteps'
 
 export type Item = { id: string; name: string; art: ReactNode; wrong?: string }
 type Draw = (s: number, t: number) => ReactNode // s = seconds in this part (0 = not begun), t = seconds of the picture
-type Told = { todo: string; hint?: string; h?: number }
-type ClipPart = { kind: 'clip'; todo: string; title: string; lines: ClipLine[]; length: number; draw: (t: number) => ReactNode }
+type Told = { see?: string; todo: string; hint?: string; h?: number; sfx?: string } // sfx: the real sound (sfx.ts); with | one for each spot or card
+type ClipPart = { sfx?: string; kind: 'clip'; todo: string; title: string; lines: ClipLine[]; length: number; draw: (t: number) => ReactNode }
 // choose one; the picture shows what comes of it (secs long); a wrong one is explained and can be changed
 type TryPart = Told & { kind: 'try'; items: Item[]; secs: number; cols?: 2 | 3 | 4; draw: (id: string, s: number, t: number) => ReactNode }
 // short questions one after the other; k: 0 → 1 after the right answer
@@ -46,7 +49,7 @@ type DragPart = Told & {
   label: string; show: (v: number) => string; judge: (v: number) => string; draw: (v: number, s: number, t: number) => ReactNode
 }
 type FreePart = Told & { kind: 'free'; Play: (p: { onOk: () => void }) => ReactNode }
-export type Part = ClipPart | TryPart | QuizPart | TapPart | PumpPart | RunPart | DragPart | FreePart | NumPart | AllPart | SortPart | MeetPart
+export type Part = ClipPart | TryPart | QuizPart | TapPart | PumpPart | RunPart | DragPart | FreePart | NumPart | AllPart | SortPart | MeetPart | MakePart
 export type Step = { rule: string; saw: string; means: string; patience?: number; parts: Part[] }
 // 🎓 the harder step at the end of every level (Class 8: two ideas at once, Class 9: calculate and read graphs, Class 10: a case with linked steps)
 // and harder decisions in the last mission; badge = the words above it
@@ -68,7 +71,7 @@ function Try({ p, onOk }: { p: TryPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 250} label={it ? `${it.name}: look what happens` : p.todo}>{p.draw(id, s, t)}</Stage>
-      <Cards ask={{ right: p.items.find((x) => !x.wrong)?.id }} cols={p.cols ?? 3} disabled={!!it && (s < p.secs || !it.wrong)} items={p.items.map((x) => ({ ...x, on: x.id === id && !x.wrong && s >= p.secs }))} onPick={(x) => { click(); setId(x); setS(0) }} />
+      <Cards ask={{ right: p.items.find((x) => !x.wrong)?.id }} cols={p.cols ?? 3} disabled={!!it && (s < p.secs || !it.wrong)} items={p.items.map((x) => ({ ...x, on: x.id === id && !x.wrong && s >= p.secs }))} onPick={(x) => { if (!sfx(sfxOf(p.sfx, p.items.findIndex((q) => q.id === x)))) click(); setId(x); setS(0) }} />
     </>
   )
 }
@@ -99,15 +102,14 @@ function Tap({ p, onOk }: { p: TapPart; onOk: () => void }) {
   const t = useClock((dt, now) => {
     if (next !== undefined) return
     const hold = p.hold ?? 1.4
-    if (all < hold && all + dt >= hold) onOk()
-    if (!all && now) cheer()
+    if (all < hold && all + dt >= hold) { if (p.sfx) cheer(); onOk() } // the last real sound is heard to its end first
+    if (!all && now && !p.sfx) cheer()
     setAll(all + dt)
   })
   const tap = (i: number) => {
     const why = p.spots[i].wrong
     if (why) { thud(); return miss(why) }
-    click()
-    beep()
+    if (!sfx(sfxOf(p.sfx, i))) { click(); beep() }
     setAt({ ...at, [i]: t })
   }
   return (
@@ -132,7 +134,7 @@ function Pump({ p, onOk }: { p: PumpPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 250} label={`${p.todo} ${n} of ${p.times}`}>{p.draw(k, t, n)}</Stage>
-      {n < p.times && <Go disabled={k < n - 0.4} onClick={() => { click(); p.onPress?.(n + 1); setN(n + 1) }}>{p.go}</Go>}
+      {n < p.times && <Go disabled={k < n - 0.4} onClick={() => { if (!sfx(sfxOf(p.sfx, n))) click(); p.onPress?.(n + 1); setN(n + 1) }}>{p.go}</Go>}
     </>
   )
 }
@@ -146,7 +148,7 @@ function Run({ p, onOk }: { p: RunPart; onOk: () => void }) {
   return (
     <>
       <Stage w={460} h={p.h ?? 250} label={p.todo}>{p.draw(s, t)}</Stage>
-      {!s && <Go onClick={() => { click(); setS(0.001) }}>{p.go}</Go>}
+      {!s && <Go onClick={() => { if (!sfx(p.sfx)) click(); setS(0.001) }}>{p.go}</Go>}
     </>
   )
 }
@@ -187,7 +189,7 @@ function Drag({ p, onOk }: { p: DragPart; onOk: () => void }) {
           <g role="slider" aria-label={p.label} aria-valuemin={p.min} aria-valuemax={p.max} aria-valuenow={v} aria-valuetext={p.show(v)} {...drag} style={{ cursor: 'grab', touchAction: 'none' }}><circle cx={x} cy={y} r={27} fill="#fff" opacity="0" /><circle cx={x} cy={y} r={18} fill="#fff" stroke="#f59e0b" strokeWidth="5"><animate attributeName="r" values="17;20;17" dur="1.4s" repeatCount="indefinite" /></circle><path d={Math.abs(dx) > Math.abs(dy) ? `M${x - 8} ${y - 5}l-5 5l5 5M${x + 8} ${y - 5}l5 5l-5 5` : `M${x - 5} ${y - 8}l5 -5l5 5M${x - 5} ${y + 8}l5 5l5 -5`} stroke="#b45309" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
         </g>}
       </Stage>
-      <Go disabled={s >= 0} onClick={() => { click(); p.onGo?.(v); setS(0) }}>{p.go} · {p.show(v)}</Go>
+      <Go disabled={s >= 0} onClick={() => { if (!sfx(p.sfx)) click(); p.onGo?.(v); setS(0) }}>{p.go} · {p.show(v)}</Go>
     </>
   )
 }
@@ -199,10 +201,15 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
   const [n, setN] = useState(0) // the round of a quiz
   const now = steps[step]
   const p = now.parts[Math.min(part, now.parts.length - 1)]
+  // 👀 THE RULE (owner, 2026-12-29): after something was done, the picture stays and one sentence says what was seen.
+  // The student goes on with the button; nothing jumps away.
+  const [seen, setSeen] = useState(false)
+  const see = seen ? (p as Told).see : undefined
+  const go = () => { quiet(); setSeen(false); setN(0); setPart(part + 1) }
   const ok = () => {
     if (part >= now.parts.length - 1) return finish(step)
-    setN(0)
-    setPart(part + 1)
+    if ((p as Told).see) return setSeen(true)
+    go()
   }
   const round = p.kind === 'quiz' ? p.rounds[n] : null
   const key = `${step}-${part}`
@@ -210,8 +217,8 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
     <>
       <Strip steps={look.steps} at={at} label={look.label} />
       {hard && step === steps.length - 1 && <p className="rounded-2xl bg-violet-700 px-4 py-2 text-center text-lg font-extrabold text-white">{hard}</p>}
-      <Coach step={step} steps={steps.length} todo={round ? round.todo : (p as Told).todo} hint={round ? round.wrong : (p as Told).hint ?? ''} patience={now.patience ?? (p.kind === 'drag' ? 35 : undefined)} result={done ? now : null} last="⭐ Finish the level" onNext={() => { setPart(0); setN(0); next() }}>
-        {p.kind === 'clip' && <Clip key={key} title={p.title} lines={p.lines} length={p.length} draw={p.draw} onEnd={done ? undefined : ok} />}
+      <Coach step={step} steps={steps.length} seen={!!see} todo={see ?? (round ? round.todo : (p as Told).todo)} hint={round ? round.wrong : (p as Told).hint ?? ''} patience={now.patience ?? (p.kind === 'drag' ? 35 : undefined)} result={done ? now : null} last="⭐ Finish the level" onNext={() => { quiet(); setPart(0); setN(0); next() }}>
+        {p.kind === 'clip' && <Clip key={key} title={p.title} lines={p.lines} length={p.length} draw={p.draw} sfx={p.sfx} onEnd={done ? undefined : ok} />}
         {p.kind === 'try' && <Try key={key} p={p} onOk={ok} />}
         {p.kind === 'quiz' && <Quiz key={key} p={p} n={n} over={done} onNext={() => { if (n === p.rounds.length - 1) ok(); else setN(n + 1) }} />}
         {p.kind === 'tap' && <Tap key={key} p={p} onOk={ok} />}
@@ -222,7 +229,9 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
         {p.kind === 'all' && <All key={key} p={p} onOk={ok} />}
         {p.kind === 'sort' && <Sort key={key} p={p} onOk={ok} />}
         {p.kind === 'meet' && <Meet key={key} p={p} onOk={ok} />}
+        {p.kind === 'make' && <Make key={key} p={p} onOk={ok} />}
         {p.kind === 'free' && <p.Play key={key} onOk={ok} />}
+        {see && <Go onClick={() => { click(); go() }}>Next ➜</Go>}
       </Coach>
     </>
   )
@@ -230,7 +239,7 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
 
 // the ending: some big decisions, then the end of the story (told and shown), then the story next to the own life
 export type Choice = { text: string; right: string; wrong: string; items: Item[]; cols?: 2 | 3 | 4; draw: (k: number, t: number, s: number) => ReactNode }
-type Tale = { text: string; go: string; draw: (s: number, t: number) => ReactNode; cheer?: boolean }
+type Tale = { sfx?: string; text: string; go: string; draw: (s: number, t: number) => ReactNode; cheer?: boolean }
 export type End = { choices: Choice[]; secs?: number; h?: number; tale: Tale[]; same: { title: string; text: string; heads: [string, string]; rows: [string, string][]; go: string } }
 export function EndPlay({ look, choices, secs = 2.8, h = 256, tale, same, onOver }: End & { look: Look; onOver: () => void }) {
   const [at, setAt] = useState(0) // the choices, then the tale, then the comparison
@@ -246,6 +255,8 @@ export function EndPlay({ look, choices, secs = 2.8, h = 256, tale, same, onOver
     setS(s + dt)
   })
   const text = c?.text ?? l?.text ?? ''
+  const sound = l?.sfx
+  useEffect(() => { sfx(sound) }, [sound, telling])
   useEffect(() => {
     if (text) say(text)
     // speak when the words change

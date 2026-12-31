@@ -103,7 +103,7 @@ export const CLASS_8: BookMission[] = [
     explore: ['Start again from 0 if the hands go away too early.', 'Play a little tune while you wash.', 'Say what to rub: palms, backs, between the fingers, nails.'],
     learn: [
       ['Too small to see', 'Bacteria and viruses are far too small for our eyes. Most bacteria are harmless or even useful, but some germs make us ill. They travel on our hands.', 'lcd'],
-      ['Why 20 seconds?', 'Soap loosens the dirt and fat that germs sit in, and it breaks many of them apart. That needs a little time and rubbing. Then water carries everything away.', 'variable'],
+      ['Why must you wash your hands for 20 seconds?', 'Soap loosens the dirt and fat that germs sit in, and it breaks many of them apart. That needs a little time and rubbing. Then water carries everything away.', 'variable'],
     ],
     ask: ['Why is water alone not enough?', ['Soap loosens the fat that germs stick to', 'Water is too heavy', 'Germs like soap'], 0, 'Soap lifts off the oily dirt, and water washes it away.'],
     play: [{ secs: 0.5 }, { room: { obstacle: true }, secs: 22 }, { room: { obstacle: false } }],
@@ -126,7 +126,7 @@ export const CLASS_8: BookMission[] = [
     tests: [['37 °C: no fever. 39 °C: fever', 'Press Start. Set the body temperature to 37 °C, then to 39 °C.', ['well', 'ill']]],
     explore: ['Add a yellow light for 37.5 to 38 °C.', 'Take five readings and show the average.', 'Beep only once when the fever starts, so a sick person can sleep.'],
     learn: [
-      ['Why a fever?', 'A healthy body is close to 37 °C. When germs attack, the body often raises its temperature to fight them. So a fever is a sign, not the illness itself.', 'heat'],
+      ['Why does the body make a fever?', 'A healthy body is close to 37 °C. When germs attack, the body often raises its temperature to fight them. So a fever is a sign, not the illness itself.', 'heat'],
       ['A model, not a doctor', 'This sensor is made for rooms and is not exact enough for people. For real, use a clinical thermometer, tell an adult, and see a doctor if a fever is high or stays.', 'sensorNumber'],
     ],
     ask: ['May you use this circuit to check if someone is ill?', ['No, use a real clinical thermometer', 'Yes, it is very exact', 'Yes, but only at night'], 0, 'Our sensor can be wrong by a degree or two. That is too much for medicine.'],
@@ -342,7 +342,7 @@ export const CLASS_8: BookMission[] = [
     explore: ['Add things from your kitchen: sugar, tea, copper wire.', 'Count right and wrong answers.', 'Show the symbol of each element: Fe, O, Cu, Au.'],
     learn: [
       ['Three kinds', 'An element has only one kind of atom: iron, oxygen, gold. A compound has different atoms joined in a fixed ratio: water, carbon dioxide. A mixture is just put together: air, lemonade.', 'lcd'],
-      ['Joined or only mixed?', 'In a mixture you can take more of one part or less of another. In a compound the ratio is always the same: water always has two hydrogen atoms for one oxygen atom.', 'parallel'],
+      ['Are the parts joined, or only mixed?', 'In a mixture you can take more of one part or less of another. In a compound the ratio is always the same: water always has two hydrogen atoms for one oxygen atom.', 'parallel'],
     ],
     ask: ['What is air?', ['A mixture of gases', 'An element', 'A compound'], 0, 'Air is mostly nitrogen and oxygen, with a little of other gases, all mixed.'],
   }),
@@ -533,7 +533,7 @@ export const CLASS_8: BookMission[] = [
     tests: [['Three visits: the screen shows 3', 'Press Start. Let an animal come and go three times. A long visit must still count as one.', ['one', 'waits', 'two', 'three']]],
     explore: ['Light an LED for a second at each visit.', 'Count only at night, with a light sensor.', 'Reset the count with a button each morning.'],
     learn: [
-      ['Why count animals?', 'Numbers tell us how a forest is doing. Fewer frogs may mean dirty water. Fewer tigers mean more deer, and then less grass. Counting shows a problem early.', 'variable'],
+      ['Why do people count wild animals?', 'Numbers tell us how a forest is doing. Fewer frogs may mean dirty water. Fewer tigers mean more deer, and then less grass. Counting shows a problem early.', 'variable'],
       ['One visit, one count', 'The program runs many times each second. Without the memory "there", one resting deer would become a hundred. The count goes up only when an animal newly arrives.', 'loopFlow'],
     ],
     ask: ['Why does the program need the variable "there"?', ['So one long visit counts only once', 'To name the animal', 'To make the sensor stronger'], 0, 'It remembers that this animal has already been counted.'],
@@ -559,7 +559,7 @@ export const CLASS_8: BookMission[] = [
     explore: ['Keep the lamp on for 5 seconds after the person leaves.', 'Count how many seconds the lamp was on. How much did you save?', 'Walk through your home: which lamps are on for nobody?'],
     learn: [
       ['A special planet', 'Earth has liquid water, air to breathe and the right temperature, because it is just far enough from the Sun. Its gases keep some warmth in, like a blanket.', 'smartHome'],
-      ['Why save electricity?', 'Much of our electricity still comes from burning coal. That adds carbon dioxide to the air, the blanket gets thicker, and the Earth warms up. A lamp that is off saves all of that.', 'ldr'],
+      ['Why should we save electricity?', 'Much of our electricity still comes from burning coal. That adds carbon dioxide to the air, the blanket gets thicker, and the Earth warms up. A lamp that is off saves all of that.', 'ldr'],
     ],
     ask: ['Why is too much carbon dioxide a problem?', ['It keeps more heat in and warms the Earth', 'It makes the sky dark', 'It cools the sea'], 0, 'Carbon dioxide is a greenhouse gas.'],
     play: [{ light: 0.1 }, { room: { motion: true } }, { light: 0.9 }],

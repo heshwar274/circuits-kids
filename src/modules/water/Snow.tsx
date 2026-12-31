@@ -4,7 +4,8 @@ import Coach from '../game/Coach'
 import type { Result } from '../game/Coach'
 import { mix } from '../game/ease'
 import Hot from '../game/Hot'
-import { cheer, click, thud } from '../game/sounds'
+import { sfx } from '../game/sfx'
+import { cheer, thud } from '../game/sounds'
 import { Cards, Pill } from '../game/ui'
 import { useClock } from '../game/useClock'
 import { useRounds } from '../game/useRounds'
@@ -42,7 +43,7 @@ function Where({ onSnow }: { onSnow: () => void }) {
     <Stage w={460} h={270} label="A cloud over the sea, a hill and a high mountain">
       <Country ground={210} houses={false} mood={at === 2 ? 'grey' : 'day'}>
         <path d="M250 214L366 56L470 200V214Z" fill="#7388a3" /><path d="M366 56L328 108L350 100L366 118L384 98L404 108Z" fill="#fff" /><path d="M120 216Q206 90 292 216Z" fill="#6fa86a" /><path d="M-60 188Q-20 180 20 188T100 188T146 190V290H-60Z" fill="#3f9fd8" />
-        {PLACES.map((q, i) => <g key={q.id}><Pill x={q.x} y={q.y + (i === 2 ? 72 : i === 1 ? 44 : 40)} w={88}>{at === i || s > 0 && at === i ? `${q.deg} °C` : q.name}</Pill>{!busy && !(at === 2) && <Hot x={q.x} y={q.y + (i === 0 ? 8 : 10)} r={34} label={`The cloud goes to the ${q.name.toLowerCase()}`} onTap={() => { click(); setAt(i); setS(0) }} />}</g>)}
+        {PLACES.map((q, i) => <g key={q.id}><Pill x={q.x} y={q.y + (i === 2 ? 72 : i === 1 ? 44 : 40)} w={88}>{at === i || s > 0 && at === i ? `${q.deg} °C` : q.name}</Pill>{!busy && !(at === 2) && <Hot x={q.x} y={q.y + (i === 0 ? 8 : 10)} r={34} label={`The cloud goes to the ${q.name.toLowerCase()}`} onTap={() => { sfx('wind'); setAt(i); setS(0) }} />}</g>)}
         {p && Array.from({ length: 16 }, (_, i) => { const f = (t * (at === 2 ? 0.5 : 1.3) + i / 16) % 1; const x = cx - 44 + ((i * 0.618) % 1) * 88; const y = mix(at === 2 ? 58 : 40, p.y + 24, f); return at === 2 ? <circle key={i} cx={x + Math.sin(t * 3 + i) * 6} cy={y} r={3.8} fill="#fff" /> : <path key={i} d={`M${x} ${y}v9`} stroke="#2f86c4" strokeWidth="3.4" strokeLinecap="round" /> })}
         <g transform={`translate(${cx} ${at === 2 ? 40 : 28})`}><g fill={at < 0 ? '#fff' : '#dbe3ec'}><circle cx={-32} r={22} /><circle r={30} cy={-8} /><circle cx={32} r={22} /><rect x={-52} y={-2} width={104} height={24} rx={12} /></g><Bindu x={0} y={2} s={0.62} t={t} as={at === 2 && s > 1 ? 'ice' : 'water'} feel={at === 2 ? 'wow' : 'happy'} /></g>
       </Country>
