@@ -87,10 +87,10 @@ function cleanProgress(raw: unknown): Progress {
   const boards: Record<string, string> = {}
   if (p.boards && typeof p.boards === 'object')
     for (const [k, v] of Object.entries(p.boards)) if (typeof v === 'string' && k.length <= 80 && v.length <= MAX_BOARD) boards[k] = v
-  return { completed: ids(p.completed), codes, boards, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen) }
+  return { completed: ids(p.completed), codes, boards, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen), marks: ids(p.marks).slice(0, 1000) }
 }
 
-const emptyProgress = (): Progress => ({ completed: [], codes: {}, boards: {}, libraries: [], badgesSeen: [] })
+const emptyProgress = (): Progress => ({ completed: [], codes: {}, boards: {}, libraries: [], badgesSeen: [], marks: [] })
 
 async function loadProgress(env: Env, playerId: string): Promise<Progress> {
   const row = await env.DB.prepare('SELECT data FROM progress WHERE player_id = ?').bind(playerId).first<{ data: string }>()
@@ -112,6 +112,7 @@ async function saveProgress(env: Env, playerId: string, incoming: Progress, titl
     boards: { ...old.boards, ...incoming.boards },
     libraries: incoming.libraries,
     badgesSeen: [...new Set([...(old.badgesSeen ?? []), ...(incoming.badgesSeen ?? [])])],
+    marks: [...new Set([...(old.marks ?? []), ...(incoming.marks ?? [])])].slice(0, 1000),
   }
   // no room left? the stars and the code matter most: leave the circuits out
   if (JSON.stringify(merged).length > MAX_PROGRESS_BYTES) merged.boards = {}

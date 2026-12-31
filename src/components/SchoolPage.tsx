@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { hasBook } from '../access'
+import { hasBook, hasCourse } from '../access'
 import { SchoolApi, schoolBuilds, schoolGames, schoolManage } from '../cloud'
 import type { SchoolHome, StaffClass, Student } from '../cloud'
 import { openSteps } from '../openSteps'
-import { PATH } from '../path'
+import { LESSON_PATH } from '../path'
 import { StudentProgress } from './StudentProgress'
 import { Card, ChangePassword, Code, CopyButton, LogoPicker, LoginBox, Message, Seats, Shell, StudentsTable, TeacherManager, btnSoft } from './staff'
 
@@ -132,7 +132,7 @@ export default function SchoolPage() {
                     {c.name} {!c.active && <span className="text-sm text-slate-500">(closed)</span>}
                   </p>
                   <p className="text-sm font-semibold text-slate-500">
-                    👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? PATH.length} of {PATH.length} lessons open
+                    👧 {kids.length} · ⭐ {kids.reduce((n, s) => n + s.done_this_week, 0)} this week · 👁️ {openSteps(c.visible)?.size ?? LESSON_PATH.length} of {LESSON_PATH.length} lessons open · 🤖 {c.course_week ? `course week ${c.course_week}` : 'course hidden'}
                   </p>
                   {hasBook(school.access) && (
                     <button onClick={() => setGamesFor(c)} className={`mt-2 ${btnSoft}`} title="Who played which chapter, the stars, the tests, and what was hard">
@@ -216,7 +216,7 @@ export default function SchoolPage() {
         <p className="mt-2 text-sm font-semibold text-slate-500">Your students see this logo on their Home screen (after they join a class with its code).</p>
       </Card>
 
-      <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} onOpen={(t) => setTeacherId(t.id)} />
+      <TeacherManager api={schoolManage} teachers={teachers} classes={classes} now={now} reload={() => void load()} courseOpen={() => hasCourse(school.access)} onOpen={(t) => setTeacherId(t.id)} />
 
       <StudentsTable showBook={hasBook(school.access)} students={students} classes={classes} now={now} showTeacher onOpen={setStudent} onPassword={(s) => void newPassword(s)} onRemove={(s) => void removeStudent(s)} />
     </Shell>

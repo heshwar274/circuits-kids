@@ -7,6 +7,7 @@ import { MISSIONS3 } from './missions3'
 import { MISSIONS3B } from './missions3b'
 import { MISSIONS_REAL } from './missionsReal'
 import { BOOK_MISSIONS } from './book'
+import { COURSE_MISSIONS } from './course'
 
 // What the app knows about the board right now.
 export type Status = {
@@ -935,6 +936,7 @@ export const MISSIONS: Mission[] = [
   ...MISSIONS2,
   ...MISSIONS_REAL,
   ...BOOK_MISSIONS.map((b) => b.mission),
+  ...COURSE_MISSIONS.map((b) => b.mission),
   FIRST_BREADBOARD, // 🔳 before the first Arduino mission
   ...MISSIONS3,
   ...MISSIONS3B,

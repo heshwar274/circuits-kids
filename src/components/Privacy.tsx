@@ -52,7 +52,7 @@ export default function Privacy() {
             <li>so the child can log in on any phone or computer and carry on where they stopped</li>
             <li>to send the grown-up a <b>weekly progress email</b> (only if you agreed; you can stop it any time)</li>
             <li>to send a code when a password is forgotten</li>
-            <li>to show <b>one message a day</b> on the child's device (only if you agreed and it was switched on). For this we save the address the browser gives us for that device. Google, Apple, Microsoft or Mozilla deliver an empty message; the words come from us</li>
+            <li>to show <b>one message a day</b> on the child's device (only if you agreed, when making the account or later, and the browser was allowed to show messages; you can switch it off any time in ⚙️ My account). For this we save the address the browser gives us for that device. Google, Apple, Microsoft or Mozilla deliver an empty message; the words come from us</li>
             <li>to see, in total, how many children use Circuit Kids and which lessons need to be better</li>
           </ul>
         </Part>

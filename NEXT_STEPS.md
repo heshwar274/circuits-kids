@@ -10,15 +10,66 @@ _Saved on 11 December 2026. Pick up from here._
 - [x] Logic mistakes fixed in Classes 6, 7, 8 and 10 as well: things that moved by themselves, wrong sizes, directions and numbers
 - [ ] Record the voice for the new sentences (until then the phone's own voice reads them)
 
-## 🎨 Free Build saved (20 December 2026)
+## 🎨 Free Build saved (LIVE 20 December 2026)
 
 - The Free Build board comes back by itself. 💾 Save keeps it with a name in 📂 My builds (open, rename, copy, delete).
 - Owner: /admin → schools → "🎨 Each student can save … Free Builds" (everybody) and 🎨 Builds (one school).
 - Teacher: 🎨 Free builds on a class or a student: saved builds + the unfinished board, ▶ Open, 1 to 3 stars, a comment. The school only looks.
 - Files: `worker/builds.ts`, `src/buildRules.ts`, `src/builds.ts`, `src/components/MyBuilds.tsx`, `ClassBuilds.tsx`, `BuildDemo.tsx`. Check: `npm run test:builds` (needs the local server).
-- The Arduino courses are not live: they wait on the branch `arduino-courses` for the owner's check.
 
 ---
+
+## 💰 NEXT TASK (agreed 18 December 2026): price plans for schools and home students
+
+Prices are before 18% GST (check with an accountant). Starting points, to test with the first schools.
+
+**Schools (per year)**
+| Plan | Price | What |
+|---|---|---|
+| Free pilot | ₹0, 30 days | 1 teacher, 1 class (up to 40), everything |
+| Basic | ₹299 / student (min 50) | Chapters 1–8, My school book, stars/badges, teacher page, class codes, progress |
+| Pro | ₹499 / student (min 50) | Basic + teaching sessions, code replay, projector demos, real Uno upload, school logo, login limits |
+| Whole school | ₹1,50,000 flat, up to 600 students | Pro + teacher training + priority help |
+| Government / ATL | ₹99 / student | Basic (or Pro at a discount) |
+Extras: teacher training day ₹5,000 · Arduino kit per group (partner) ₹1,500–2,500 · science fair pack ₹50/student. First 5 schools: founder price ₹299 for Pro, in return for a photo story + review.
+
+**Home students**
+| Plan | Price | What |
+|---|---|---|
+| Free | ₹0 | Chapter 1 + wiring lessons, Free Build with basic parts |
+| Monthly | ₹149 / month | Everything |
+| Yearly | ₹999 / year | Everything |
+| Family | ₹1,499 / year | Up to 3 children |
+| In a paid school | ₹0 | Covered by the school |
+
+**To build, in this order (suggest & agree each part first)**
+1. Plan switches: each school / player has a plan (free, basic, pro, whole, home); Free and Basic hide the Pro features.
+2. Plan end dates: access stops or renews after the year; owner sets plan + end date on /admin.
+3. Public sign-up for home students (today accounts come only through schools; keep parent consent).
+4. Payments (e.g. Razorpay) for home plans; schools pay by invoice.
+5. Terms + refund page; GST on invoices.
+
+Then the old order continues: iPhone stay-logged-in → PWA → faster first load → own domain + emails → Chapter 3 keywords 9–12 → split Playground.tsx.
+
+---
+
+## 🤖 Arduino course for every class (built 19 December 2026, NOT live: waiting for the owner's check)
+
+- A full year for each of Class 6, 7, 8, 9 and 10, each at its own level: 32 weeks × 2 missions = 64 per class, **320 new missions**. Week 4 of each month is a 🐞 bug hunt + a mini project.
+- A teacher session for every week (160): hook, ideas, code line by line, questions, high-end example, mistakes, homework.
+- **Students:** Home → 🤖 My Arduino course: basics first, then the Quick start, then 📅 This week, then all months. Without a class, finishing a week opens the next one.
+- **Teachers and schools:** "🤖 Arduino course" on the class card: hidden (as every class starts), or open up to week N. Teaching a course session opens its week.
+- **🚀 Quick start (built 19 December 2026, NOT live):** short weeks before week 1 for students who did not do the class before. 7 weeks, 21 missions: Class 7 gets 2 weeks, Class 8 gets 3, Class 9 gets 4, Class 10 gets 5, Class 6 none.
+- **🎯 Skip tests (8: the basics + each Quick start week):** 5 questions from a set of 12 (4 must be right) + one build without help. Not passed: finish one more mission, then try again. This replaces "I know this".
+- Without a class, the basics and the Quick start come before week 1 (who has already begun the course goes on). In a class the teacher decides: class card → "🚀 Quick start: On/Off" (starts off), "🎯 Results" (who passed, hard questions, "Let skip"). 7 teacher sessions; teaching one switches it on.
+- Files: `src/course/quickContent.ts`, `src/course/quick.ts`, `QuickUnit`, `QuickTest`, `ClassQuick`; `classes.quick_start` in the database; `marks` in the saved progress.
+- **🎪 Class 6 teacher sessions are lively lessons (built 19 December 2026, NOT live):** all 32 weeks: 🎁 mystery part (3 clues) and 🔍 meet the part (11 parts, with moving pictures), 🙋 be the Arduino (role play), 🤔 vote: what will happen?, 🧪 on the table (with a kit or without), 🏆 team challenge with 3 levels. A 👩‍🏫 line on every page tells the teacher what to do. 39 to 49 minutes; the typed code is now an extra at the end.
+- 🎒 Month 1 to 8 above the Class 6 sessions: a page to print with everything to bring.
+- Files: `src/teach/lively6.ts`, `src/teach/partCards.ts`, `PartPicture`, `PrepareMonth`. Other classes can get the same slides: give them a list like `LIVELY_6`.
+- 5 new year badges. Lists (arrays) show in 📦 the watch; more lines of code are explained.
+- Files: `src/course/` (missions and sessions), `src/components/CoursePage.tsx`, `classes.course_week` in the database (added by itself at the first request).
+- **To go live:** owner checks → commit → deploy.
+- Known, older: on a brand-new empty database the server must start twice before logins work (the columns for "one device" are only added at the second start). The live database is not affected.
 
 ## 🆕 15 December 2026: user requests (LIVE)
 

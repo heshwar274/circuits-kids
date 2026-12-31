@@ -193,7 +193,9 @@ const SCHEMA = [
     visible TEXT,
     taught TEXT,
     books TEXT,
-    show_book INTEGER NOT NULL DEFAULT 0
+    show_book INTEGER NOT NULL DEFAULT 0,
+    course_week INTEGER NOT NULL DEFAULT 0,
+    quick_start INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS teacher_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -223,6 +225,10 @@ const LATER_COLUMNS = [
   'ALTER TABLE classes ADD COLUMN books TEXT',
   // 📖 My school book: shown to the class's students only when the teacher switches it on
   'ALTER TABLE classes ADD COLUMN show_book INTEGER NOT NULL DEFAULT 0',
+  // 🤖 My Arduino course: open up to this week, 0 = hidden
+  'ALTER TABLE classes ADD COLUMN course_week INTEGER NOT NULL DEFAULT 0',
+  // 🚀 Quick start before week 1 of the course: 1 = the students see it
+  'ALTER TABLE classes ADD COLUMN quick_start INTEGER NOT NULL DEFAULT 0',
   // one device at a time: a login elsewhere ends the old session (ended = when; kept a week to say why)
   'ALTER TABLE sessions ADD COLUMN ended INTEGER',
   // how often this student's login moved to another device on day switch_day (a shared password?)

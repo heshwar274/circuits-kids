@@ -6,7 +6,7 @@ import { chapterItems } from '../badges'
 import { hasBook } from '../access'
 import type { Access } from '../access'
 import { isOpen, studentSteps } from '../openSteps'
-import { CHAPTERS } from '../path'
+import { CHAPTERS, CHAPTER_ORDER } from '../path'
 import { when } from '../staffText'
 import { CodeReplay, HowBadge } from './CodeReplay'
 import { BuildCards } from './ClassBuilds'
@@ -49,7 +49,7 @@ export function StudentProgress({
   const [error, setError] = useState<string | null>(null)
   const [showBuilds, setShowBuilds] = useState(forOwner) // 🎨 loaded when opened
   const [showGames, setShowGames] = useState(forOwner) // 📖 loaded when opened
-  const open = studentSteps(cls?.visible, student.grade, access)
+  const open = studentSteps({ visible: cls?.visible, grade: student.grade, teacherWeek: cls?.course_week ?? null, done: done ? [...done.keys()] : [], access })
 
   useEffect(() => {
     let alive = true
@@ -109,7 +109,8 @@ export function StudentProgress({
       {done && forOwner && <h3 className="mb-2 font-extrabold text-slate-800">🚀 Lessons, missions and NCERT experiments</h3>}
       {done && (
         <div className="space-y-2">
-          {CHAPTERS.map((ch, ci) => {
+          {CHAPTER_ORDER.map((ci) => {
+            const ch = CHAPTERS[ci]
             const items = chapterItems(ci)
             const count = items.filter((p) => done.has(p.id)).length
             if (ch.grade && !count && (forOwner || !hasBook(access))) return null // 📖 this school does not have My school book

@@ -94,6 +94,9 @@ export function computeFacts(i: Input): string[] {
   const buzzing = [...sim.sounding.keys()].some((id) => byCode(idle?.sounding ?? new Set(), id))
   if (running && turning('motor')) f.push('spin')
   if (running && turning('pump')) f.push('pumping')
+  // how many motors turn right now (a robot with two wheels): spinCount:2
+  const wheels = running ? parts.filter((p) => p.type === 'motor' && sim.motors.has(p.id) && byCode(idle?.motors ?? new Set(), p.id)).length : 0
+  if (wheels) f.push(`spinCount:${wheels}`)
   if (running && turning('emagnet')) f.push('magnetOn')
   if (!hasBoard && types.has('emagnet')) {
     const test = simulate(parts.map((p) => ({ ...p, pressed: true, closed: true })), i.wires, i.requireResistor, i.env)
@@ -148,6 +151,7 @@ export function computeFacts(i: Input): string[] {
     if (test.rgb.size > 0 && test.rgbBurnt.size === 0) f.push('rgbWired')
     if (test.sounding.size > 0) f.push('buzzerWired')
     if (parts.some((p) => (p.type === 'motor' || p.type === 'pump' || p.type === 'emagnet') && test.motors.has(p.id))) f.push('motorWired')
+    f.push(`motorsWired:${parts.filter((p) => p.type === 'motor' && test.motors.has(p.id)).length}`)
     if (test.relaysOn.size > 0) f.push('relayWired')
     if (sim.overloadedPins.length) f.push('pinOverload')
 
@@ -193,6 +197,8 @@ export function computeFacts(i: Input): string[] {
     const shown = i.out.lcd.join(' ')
     shown.match(/-?\d+(\.\d+)?/g)?.forEach((n) => f.push(`lcdNum:${Number(n)}`))
     shown.match(/[a-z]+/gi)?.forEach((w) => f.push(`lcdWord:${w.toLowerCase()}`))
+    // in which box (0 … 15) the first sign of each line stands, for little figures that move
+    i.out.lcd.forEach((line, n) => /\S/.test(line) && f.push(`lcdAt${n + 1}:${line.search(/\S/)}`, `lcdLen${n + 1}:${line.trim().length}`))
   }
   i.servoAngles.forEach((a) => f.push(`servo:${Math.round(a / 10) * 10}`))
 
@@ -200,6 +206,11 @@ export function computeFacts(i: Input): string[] {
   const nums = i.out.serial.map((l) => Number(l.split(' ').pop())).filter((n) => Number.isFinite(n))
   if (i.out.serial.length) f.push('serialPrinted')
   if (nums.length > 1 && Math.max(...nums) - Math.min(...nums) >= 300) f.push('serialRange')
+  // the last line: its number (up to 300) and its words, e.g. said:25, saidWord:open
+  const lastLine = i.out.serial[i.out.serial.length - 1] ?? ''
+  const lastNum = lastLine.match(/-?\d+(\.\d+)?(?=\D*$)/)
+  if (lastNum && Math.abs(Number(lastNum[0])) <= 300) f.push(`said:${Math.round(Number(lastNum[0]))}`)
+  lastLine.match(/[a-z]+/gi)?.forEach((w) => f.push(`saidWord:${w.toLowerCase()}`))
   // counting up: the last three numbers printed each go up by one
   const last = nums.slice(-3)
   if (last.length === 3 && last[1] === last[0] + 1 && last[2] === last[1] + 1) f.push('serialCounting')
@@ -245,6 +256,9 @@ export function computeFacts(i: Input): string[] {
   // the phone
   if (i.out.phone.size) f.push('phoneData')
   if ([...i.out.phone.values()].some((v) => v.length >= 5)) f.push('phoneData5')
+  // what the phone shows now (phoneNow:heat:22) and which alerts came (note:water)
+  i.out.phone.forEach((v, label) => f.push(`phoneNow:${label.toLowerCase()}:${Math.round(v[v.length - 1])}`))
+  i.out.notes.forEach((text) => f.push(`note:${text.toLowerCase().match(/[a-z]+/)?.[0]}`))
   if (i.out.notes.length) f.push('notified')
   if (Object.values(i.phone.switches).some(Boolean)) f.push('phoneSwitchOn')
   Object.entries(i.phone.holds).forEach(([name, held]) => held && f.push(`phoneHold:${name}`))

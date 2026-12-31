@@ -1,12 +1,15 @@
-// Plays every school-book mission: its finished circuit with its program, as blocks and as typed code.
+// Plays every school-book mission and every mission of the Arduino courses: its finished circuit with its program, as blocks and as typed code.
 // All steps must pass with the program, and the last ones must NOT pass without it.
-// Run: npm run test:missions (after npm run make:finished). Give a word to play only missions with that id.
+// Run: npm run test:missions (after npm run make:finished). Give a word to play only missions with that id,
+// and a part like 1/3 to play one third of them (several parts can run side by side).
 import { firstState, labAmps, stepLab } from '../src/lab/types'
 import { compile } from '../src/arduino/lang'
 import { newRunner, runRunner } from '../src/arduino/run'
 import { BOARDS, isBoard } from '../src/board'
 import type { BoardType } from '../src/board'
 import { BOOK_MISSIONS } from '../src/book'
+import { COURSE_MISSIONS } from '../src/course'
+import type { CourseMission } from '../src/course/kit'
 import type { Act, BookMission } from '../src/book/kit'
 import { computeFacts } from '../src/facts'
 import { FINISHED_CIRCUITS } from '../src/finishedCircuits'
@@ -29,8 +32,8 @@ const fail = (what: string) => {
 }
 const nothing = (): Outputs => ({ drive: new Map(), tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] })
 
-type Mode = 'blocks' | 'typed' | 'none'
-function play(b: BookMission, mode: Mode) {
+type Mode = 'blocks' | 'typed' | 'none' | 'buggy' // buggy: what a 🐞 mission starts with
+function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
   const m = b.mission
   const { parts, wires } = buildCircuit(FINISHED_CIRCUITS[m.id])
   const board = parts.find((p) => isBoard(p.type))
@@ -38,11 +41,15 @@ function play(b: BookMission, mode: Mode) {
   const def = type && BOARDS[type]
   let room = { ...DEFAULT_ROOM }
   let sun = 0.8
+  let phone = { switches: {}, holds: {}, sliders: {} } as { switches: Record<string, boolean>; holds: Record<string, boolean>; sliders: Record<string, number> }
   const flags = new Set<string>()
-  const machine = mode !== 'typed' && board ? newMachine(mode === 'blocks' ? b.program! : EMPTY_PROGRAM, 0) : null
-  const src = b.program && type ? programToCode(b.program, type) : ''
-  const compiled = mode === 'typed' ? compile(src) : null
+  const typing = mode === 'typed' || (mode === 'buggy' && m.code !== undefined)
+  const blocks = mode === 'blocks' ? b.program! : mode === 'buggy' && m.starter ? m.starter : EMPTY_PROGRAM
+  const machine = !typing && board ? newMachine(blocks, 0) : null
+  const src = mode === 'buggy' ? (m.code ?? '') : (b.sketch ?? (b.program && type ? programToCode(b.program, type) : ''))
+  const compiled = typing ? compile(src) : null
   if (compiled && !compiled.ok) {
+    if (mode === 'buggy') return null // a mistake the checker finds: nothing to play
     fail(`${m.id}: typed code does not compile: line ${compiled.error.line}: ${compiled.error.msg}\n${src}`)
     return null
   }
@@ -72,13 +79,13 @@ function play(b: BookMission, mode: Mode) {
       env: env(),
       room,
       light: env().light,
-      program: mode === 'none' ? EMPTY_PROGRAM : (b.program ?? EMPTY_PROGRAM),
-      lang: mode === 'typed' ? 'code' : 'blocks',
+      program: blocks,
+      lang: typing ? 'code' : 'blocks',
       code: view,
       typed: compiled ? { src, result: compiled } : null,
       out,
       car: START_CAR,
-      phone: { switches: {}, holds: {}, sliders: {} },
+      phone,
       servoAngles,
       displayOn: !!screen && sim.powered.has(screen.id) && !!out.lcd.join('').trim(),
     })
@@ -114,10 +121,11 @@ function play(b: BookMission, mode: Mode) {
     if (a.lab) lab = { ...lab!, ...a.lab }
     if (a.room) room = { ...room, ...a.room }
     if (a.light !== undefined) sun = a.light
+    if (a.phone) phone = { switches: { ...phone.switches, ...a.phone.switches }, holds: { ...phone.holds, ...a.phone.holds }, sliders: { ...phone.sliders, ...a.phone.sliders } }
     if (a.ohms) parts.filter((p) => p.type === 'resistor').forEach((p, i) => (p.ohms = a.ohms![i] ?? p.ohms))
     if (a.switches !== undefined) parts.filter((p) => p.type === 'switch').forEach((p, i) => (p.closed = i < a.switches!))
     const at = (p: Part, term: string) => simulate(parts, wires, true, env()).nodeOf({ partId: p.id, term })
-    for (const [k, pin] of [[a.knob, 'A0'], [a.knob2, 'A1']] as const) {
+    for (const [k, pin] of type === 'esp32' ? ([[a.knob, 'D34'], [a.knob2, 'D35']] as const) : ([[a.knob, 'A0'], [a.knob2, 'A1']] as const)) {
       if (k === undefined) continue
       const p = parts.find((x) => x.type === 'pot' && at(x, 'w') === at(board!, pin))
       if (!p) fail(`${m.id}: no knob on ${pin}`)
@@ -153,18 +161,22 @@ function play(b: BookMission, mode: Mode) {
           volts,
           analog: (pin) => Math.max(0, Math.min(def!.adcMax, Math.round((volts(pin) / def!.logicV) * def!.adcMax))),
           sonar: (trig, echo) => (has('distance', (p) => joined(p, 'trig', trig) && joined(p, 'echo', echo)) ? room.distance : 0),
-          phoneSwitch: () => false,
-          phoneHold: () => false,
-          phoneSlider: () => 50,
-          dht: () => null,
-          irButton: () => 0,
-          bus: (kind) => (kind === 'card' && has('rfid', (p) => joined(p, 'sda', def!.sda) && joined(p, 'scl', def!.scl)) ? room.card : 0),
+          phoneSwitch: (name) => !!phone.switches[name],
+          phoneHold: (name) => !!phone.holds[name],
+          phoneSlider: (name) => phone.sliders[name] ?? 50,
+          dht: (pin) => (has('dht', (p) => joined(p, 'out', pin)) ? { temp: Math.round(room.temp), humidity: Math.round(room.humidity) } : null),
+          irButton: (pin) => (has('irrecv', (p) => joined(p, 'out', pin)) ? room.irButton : 0),
+          bus: (kind) => {
+            const ok = has({ keypad: 'keypad', card: 'rfid', steps: 'accel' }[kind], (p) => joined(p, 'sda', def!.sda) && joined(p, 'scl', def!.scl))
+            return !ok ? 0 : kind === 'keypad' ? room.keypadCode : kind === 'card' ? room.card : room.steps
+          },
         }
         if (machine) stepMachine(machine, world, t)
         if (runner) {
           runRunner(runner, world, t)
           if (runner.error) {
-            fail(`${m.id}: typed code stops: ${runner.error}`)
+            // (a 🐞 program may stop with an error: that is its bug)
+            if (mode !== 'buggy') fail(`${m.id}: typed code stops: ${runner.error}`)
             return
           }
         }
@@ -182,24 +194,27 @@ function play(b: BookMission, mode: Mode) {
     }
   }
   look()
-  if (mode !== 'none' || !b.program) m.steps.slice(0, b.guide[0].wiring + 1).forEach((s) => !s.check(status) && fail(`${m.id}: wiring step does not pass: ${s.label}`))
+  if (mode === 'blocks' || mode === 'typed' || (!b.program && !b.sketch)) m.steps.slice(0, b.guide[0].wiring + 1).forEach((s) => !s.check(status) && fail(`${m.id}: wiring step does not pass: ${s.label}`))
   b.play.forEach(act)
   return { status, log, failed: m.steps.filter((s) => !s.check(status)).map((s) => s.label), flags }
 }
 
-const only = process.argv[2]
-const ids = BOOK_MISSIONS.map((b) => b.mission.id)
+const args = process.argv.slice(2)
+const [part, parts] = args.find((a) => /^\d+\/\d+$/.test(a))?.split('/').map(Number) ?? [1, 1]
+const only = args.find((a) => !a.includes('/'))
+const ALL: (BookMission & Partial<CourseMission>)[] = [...BOOK_MISSIONS, ...COURSE_MISSIONS]
+const ids = ALL.map((b) => b.mission.id)
 ids.filter((x, i) => ids.indexOf(x) !== i).forEach((x) => fail(`two missions are called ${x}`))
 let played = 0
-for (const b of BOOK_MISSIONS) {
+const MINE = ALL.filter((b) => !only || b.mission.id.includes(only)).filter((_, i) => i % parts === part - 1)
+for (const b of MINE) {
   const m = b.mission
-  if (only && !m.id.includes(only)) continue
   if (!FINISHED_CIRCUITS[m.id]) {
     fail(`${m.id}: no finished circuit (run npm run make:finished)`)
     continue
   }
   played++
-  const modes: Mode[] = b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
+  const modes: Mode[] = b.sketch ? ['typed'] : b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
   for (const mode of modes) {
     const r = play(b, mode)
     if (m.lab) {
@@ -214,11 +229,15 @@ for (const b of BOOK_MISSIONS) {
       if (only) console.log(r.log.join('\n'), [...r.flags].filter((f) => !f.includes(':')).join(' '))
     }
   }
-  if (b.program) {
+  if (b.bug) {
+    const r = play(b, 'buggy')
+    if (r && !r.failed.length) fail(`${m.id}: the bug does no harm: every step passes without fixing it`)
+  }
+  if (b.program || b.sketch) {
     const r = play(b, 'none')
     const tests = m.steps.slice(b.guide[0].wiring + 2)
     tests.forEach((s) => r && s.check(r.status) && fail(`${m.id}: passes without any code: ${s.label}`))
-    const texts = [...JSON.stringify(b.program).matchAll(/"t":"lcd","line":\d,"text":"([^"]*)","value":(null|\{)/g)]
+    const texts = [...JSON.stringify(b.program ?? {}).matchAll(/"t":"lcd","line":\d,"text":"([^"]*)","value":(null|\{)/g)]
     texts.filter(([, text, v]) => text.length > (v === 'null' ? 16 : 13)).forEach(([, text]) => fail(`${m.id}: too long for the screen: "${text}"`))
   }
   if (new Set(m.steps.map((s) => s.label)).size !== m.steps.length) fail(`${m.id}: two steps have the same name`)
@@ -226,5 +245,5 @@ for (const b of BOOK_MISSIONS) {
   const odd = JSON.stringify(m).match(/[\u{1FA70}-\u{1FAFF}\u{1F9CA}-\u{1F9CF}]/u)
   if (odd) fail(`${m.id}: ${odd[0]} does not show on older computers`)
 }
-console.log(failures ? `${failures} problem${failures === 1 ? '' : 's'} in ${played} missions` : `All ${played} school-book missions can be finished, as blocks and as typed code.`)
+console.log(failures ? `${failures} problem${failures === 1 ? '' : 's'} in ${played} missions` : `All ${played} missions can be finished, as blocks and as typed code.`)
 process.exitCode = failures ? 1 : 0

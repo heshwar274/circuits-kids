@@ -64,7 +64,16 @@ export function nextHelp(stage: Stage, parts: Part[], realWires: Wire[], nodeOf:
     return r ? { refs: [r], prefer: r } : null
   }
 
-  for (const role of roleNames) {
+  // then always the part with the most wires of its own to parts we already know (two equal motors, each
+  // with its own transistor and resistor, must not be mixed up): pin → resistor → transistor → motor
+  const roleOf = (leg: string) => leg.slice(0, leg.indexOf('.'))
+  const privateNets = stage.nets.filter((n) => !n.some((l) => ['B', 'bat'].includes(roleOf(l))))
+  const links = (role: string) => privateNets.filter((n) => n.some((l) => roleOf(l) === role) && n.some((l) => roleOf(l) !== role && assigned.has(roleOf(l)))).length
+  const waiting = [...roleNames]
+  while (waiting.length) {
+    const first = waiting[0]
+    const role = first === 'B' || first === 'bat' || hasPin(first) ? first : waiting.reduce((a, b) => (links(b) > links(a) ? b : a))
+    waiting.splice(waiting.indexOf(role), 1)
     const want = stage.roles[role]
     const cands = parts.filter((p) => p.type === want.type && !used.has(p.id))
     if (!cands.length) return { kind: 'add', type: want.type }

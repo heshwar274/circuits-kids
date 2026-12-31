@@ -3,6 +3,8 @@ import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
 import { BOOK_MISSIONS } from './book'
+import { COURSES, COURSE_MISSIONS, coursePlace } from './course'
+import { QUICK_CHAPTERS, QUICK_TESTS, isQuickTest, quickPlace } from './course/quick'
 import { SENSOR_LESSON_BEFORE, SENSOR_LESSONS } from './lessonsSensors'
 import { SENSORS_REAL } from './missionsReal'
 import type { LessonData, Mission } from './missions'
@@ -153,15 +155,23 @@ const withSensorLessons = MAIN_PATH.flatMap((item) => {
 const BOOK_GRADES = [6, 7, 8, 9, 10]
 const bookMissions = (grade: number) => BOOK_MISSIONS.filter((b) => b.grade === grade).map((b) => mission(b.mission.id))
 
-export const PATH: PathItem[] = [...withSensorLessons, ...BOOK_GRADES.flatMap(bookMissions)]
+// 🤖 My Arduino course: one chapter per class, after the book missions. Students reach them through My Arduino course.
+const courseMissions = COURSES.flatMap((c) => c.missions.map((b) => mission(b.mission.id)))
+
+// what a teacher switches on and off one by one (👁️ Lessons). The weeks of the Arduino course have their own switch.
+export const LESSON_PATH: PathItem[] = [...withSensorLessons, ...BOOK_GRADES.flatMap(bookMissions)]
+// 🚀 the Quick start weeks come last, then the builds of the skip tests (these belong to no chapter)
+const chapterSteps = [...LESSON_PATH, ...courseMissions, ...QUICK_CHAPTERS.flatMap((c) => c.steps.map(mission))]
+export const CHAPTER_STEPS = chapterSteps.length
+export const PATH: PathItem[] = [...chapterSteps, ...QUICK_TESTS.map((t) => mission(t.mission.id))]
 // how to connect wires and use a breadboard: also shown in My school book, but only where the owner and the teacher opened them
 export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', 'learn-breadboard', 'first-breadboard']
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 
 // Chapter headings on the Lessons page: each starts at the path item with this id.
-// grade: the missions of that class's school book (not shown on the Lessons page)
-export const CHAPTERS: { title: string; emoji: string; from: string; grade?: number }[] = [
+// grade: the missions of that class's school book or Arduino course (not shown on the Lessons page)
+export const CHAPTERS: { title: string; emoji: string; from: string; grade?: number; course?: boolean; quick?: boolean }[] = [
   { title: 'Chapter 1: Electricity basics', emoji: '⚡', from: 'learn-wires' },
   { title: 'Chapter 2: More parts', emoji: '🔔', from: 'learn-buttons' },
   { title: 'Chapter 3: Arduino coding', emoji: '✍️', from: 'learn-breadboard' },
@@ -171,10 +181,22 @@ export const CHAPTERS: { title: string; emoji: string; from: string; grade?: num
   { title: 'Chapter 7: Big projects', emoji: '🤖', from: 'learn-projects' },
   { title: 'Chapter 8: ESP32 & the internet', emoji: '📶', from: 'learn-esp32' },
   ...BOOK_GRADES.filter((g) => bookMissions(g).length).map((grade) => ({ title: `Class ${grade} book missions`, emoji: '📖', from: bookMissions(grade)[0].id, grade })),
+  ...COURSES.map((c) => ({ title: `Class ${c.grade} Arduino course`, emoji: '🤖', from: c.weeks[0].ids[0], grade: c.grade, course: true })),
+  ...QUICK_CHAPTERS.map((c) => ({ title: c.title, emoji: '🚀', from: c.steps[0], grade: c.grade, quick: true })),
 ]
+// the order for teachers: the Quick start stands before the courses
+const place = (i: number) => (CHAPTERS[i].quick ? CHAPTERS.findIndex((c) => c.course) - 0.5 : i)
+export const CHAPTER_ORDER = [...CHAPTERS.keys()].sort((a, b) => place(a) - place(b))
 
 // the class a step was made for (undefined = the main path)
-export const gradeOfStep = (index: number) => (index < MAIN_STEPS ? undefined : BOOK_MISSIONS.find((b) => b.mission.id === PATH[index]?.id)?.grade)
+const GRADE_OF = new Map([...BOOK_MISSIONS, ...COURSE_MISSIONS].map((b) => [b.mission.id, b.grade]))
+export const gradeOfStep = (index: number) => (index < MAIN_STEPS ? undefined : GRADE_OF.get(PATH[index]?.id))
+// steps with the same track follow each other: the main path, one class's book, one class's course, or one Quick start week
+export const trackOfStep = (index: number) => {
+  if (index < MAIN_STEPS) return 'main'
+  const id = PATH[index]?.id ?? ''
+  return isQuickTest(id) ? id : (quickPlace(id) ?? `${coursePlace(id) ? 'course' : 'book'}${gradeOfStep(index)}`)
+}
 
 // Words for a "go to the next item" button.
 export const nextLabel = (index: number) => {

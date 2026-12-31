@@ -5,7 +5,7 @@ import { CHAPTERS } from '../path'
 import { bookGradeOf } from '../schoolBooks'
 import { useCircuit } from '../store'
 import { BadgesSeen, useAuth } from '../auth'
-import { bookShown } from '../cloud'
+import { bookShown, courseShown } from '../cloud'
 import { isOpen, useTeacherSteps } from '../openSteps'
 import type { OpenSteps } from '../openSteps'
 import Mascot from './Mascot'
@@ -43,8 +43,8 @@ const badgesFor = (open: OpenSteps, completed: string[], seen?: string[]) => {
   const { account, guestAccess } = useAuth.getState()
   const mine = bookGradeOf(account?.grade)
   return BADGES.filter((b) => {
-    const { grade } = CHAPTERS[b.chapter]
-    if (grade && !bookShown(account, guestAccess)) return false // 📖 the teacher hides My school book
+    const { grade, course } = CHAPTERS[b.chapter]
+    if (grade && !(course ? courseShown(account, guestAccess) : bookShown(account, guestAccess))) return false // the teacher hides 📖 My school book or 🤖 My Arduino course
     return hasBadge(b.chapter, completed, seen) || (grade ? grade === mine : chapterItems(b.chapter).some((p) => isOpen(open, p.id)))
   })
 }
@@ -79,7 +79,7 @@ export function BadgeShelf({ completed }: { completed: string[] }) {
             >
               <BadgeMedal badge={b} locked={!got} size={56} />
               <span className={`mt-1 text-xs font-extrabold leading-tight sm:block ${open ? 'block' : 'hidden'} ${got ? 'text-slate-800' : 'text-slate-400'}`}>{b.name}</span>
-              {!got && <span className={`text-[10px] font-bold text-slate-400 sm:block ${open ? 'block' : 'hidden'}`}>{CHAPTERS[b.chapter].grade ? 'My school book' : `Chapter ${b.chapter + 1}`}</span>}
+              {!got && <span className={`text-[10px] font-bold text-slate-400 sm:block ${open ? 'block' : 'hidden'}`}>{CHAPTERS[b.chapter].course ? 'My Arduino course' : CHAPTERS[b.chapter].grade ? 'My school book' : `Chapter ${b.chapter + 1}`}</span>}
             </div>
           )
         })}

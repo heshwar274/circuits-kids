@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import type { Access } from './access'
 import { useCircuit } from './store'
-import { PATH, gradeOfStep } from './path'
+import { PATH, trackOfStep } from './path'
 import { bookGradeOf } from './schoolBooks'
 import { setBoardLookup, setCodeLookup } from './progress'
 import { packBoard, packDraft } from './savedBoard'
-import { Cloud } from './cloud'
+import { Cloud, courseShown } from './cloud'
 import type { Account, Session, Upload } from './cloud'
 import { MAX_BOARD } from './rules'
 import type { Player, Progress, SignUpDetails } from './rules'
@@ -67,11 +67,15 @@ function joinProgress(theirs: Progress, mine: Progress): Progress {
     boards: { ...theirs.boards, ...mine.boards },
     libraries: mine.libraries ?? theirs.libraries ?? [],
     badgesSeen: [...new Set([...(theirs.badgesSeen ?? []), ...(mine.badgesSeen ?? [])])],
+    marks: [...new Set([...(theirs.marks ?? []), ...(mine.marks ?? [])])],
   }
 }
 
-// how many steps count for a student: the main path and the missions of their own class's book
-const totalSteps = (grade?: string | null) => PATH.filter((_, i) => gradeOfStep(i) === undefined || gradeOfStep(i) === bookGradeOf(grade)).length
+// how many steps count for a student: the main path, the missions of their own class's book, and (when they see it) their Arduino course
+const totalSteps = (grade: string | null | undefined, course: boolean) => {
+  const tracks = ['main', `book${bookGradeOf(grade)}`, ...(course ? [`course${bookGradeOf(grade)}`] : [])]
+  return PATH.filter((_, i) => tracks.includes(trackOfStep(i))).length
+}
 const titleOf = (id: string) => PATH.find((p) => p.id === id)?.title ?? id
 
 // ---------- accounts from before the cloud ----------
@@ -102,7 +106,7 @@ function oldProgressOf(a: OldAccount): Progress {
 async function moveOldAccount(a: OldAccount, password: string): Promise<{ session?: Session; error?: string }> {
   if ((await oldHash(password, a.salt)) !== a.hash) return { error: 'That password is not right. Try again!' }
   const progress = oldProgressOf(a)
-  const upload: Upload = { progress, titles: Object.fromEntries(progress.completed.map((id) => [id, titleOf(id)])), total: totalSteps(a.grade) }
+  const upload: Upload = { progress, titles: Object.fromEntries(progress.completed.map((id) => [id, titleOf(id)])), total: totalSteps(a.grade, true) }
   const details: Partial<SignUpDetails> = {
     email: a.email ?? '',
     age: a.age,
@@ -162,6 +166,7 @@ type AuthState = {
   player: Player | null
   account: Account | null // email + weekly email choice (null until the cloud answers)
   outWhy: 'other-device' | null // why this device was logged out (shown at the front door)
+  marks: string[] // 🚀 what the skip tests of the Quick start left behind (course/quick.ts)
   syncing: 'saved' | 'saving' | 'waiting' // waiting = no internet: progress is kept on this device for now
   unsentStars: number // finished without internet, not in the cloud yet
   sendBeforeLogout: () => Promise<boolean> // true = everything is in the cloud
@@ -186,6 +191,7 @@ function fillBoard(p: Progress, alsoGoHome: boolean) {
     libraries: p.libraries ?? [],
     ...(alsoGoHome ? { screen: 'home' as const, step: -1 } : {}),
   })
+  useAuth.setState({ marks: p.marks ?? [] })
   applying = false
 }
 
@@ -214,6 +220,7 @@ export const useAuth = create<AuthState>((set, get) => {
     player: restored,
     account: restored ? read<Account | null>(ACCOUNT_KEY, null) : null,
     outWhy: null,
+    marks: progress.marks ?? [],
     syncing: restored && read<boolean>(dirtyKey(restored.id), false) ? 'waiting' : 'saved',
     unsentStars: restored ? unsentOf(progress.completed, read<string[]>(sentKey(restored.id), progress.completed)) : 0,
 
@@ -341,7 +348,7 @@ async function flushSave(): Promise<void> {
     useAuth.setState({ syncing: 'saving' })
     const titles = Object.fromEntries(progress.completed.filter((id) => !sentCompleted.has(id)).map((id) => [id, titleOf(id)]))
     const sent = progress
-    const res = await Cloud.save({ progress: sent, titles, total: totalSteps(useAuth.getState().account?.grade) })
+    const res = await Cloud.save({ progress: sent, titles, total: totalSteps(useAuth.getState().account?.grade, courseShown(useAuth.getState().account)) })
     if (useAuth.getState().player?.id !== player.id) return // logged out meanwhile
     if (res.ok) {
       nowSent(player.id, res.data.progress.completed)
@@ -350,7 +357,7 @@ async function flushSave(): Promise<void> {
         progress = joinProgress(res.data.progress, progress)
         write(cacheKey(player.id), progress)
         forget(dirtyKey(player.id))
-        if (progress.completed.length !== useCircuit.getState().completed.length) fillBoard(progress, false)
+        if (progress.completed.length !== useCircuit.getState().completed.length || (progress.marks ?? []).length !== useAuth.getState().marks.length) fillBoard(progress, false)
       }
       useAuth.setState({ syncing: progress === sent ? 'saved' : 'saving', unsentStars: countUnsent() })
     } else if (res.status === 401) {
@@ -413,6 +420,13 @@ export const BadgesSeen = {
   },
 }
 
+// 🚀 marks of the skip tests (a guest keeps them until the page is closed)
+export function addMarks(marks: string[]) {
+  progress = { ...progress, marks: [...new Set([...(progress.marks ?? []), ...marks])] }
+  useAuth.setState({ marks: progress.marks })
+  changed()
+}
+
 // ---------- keep saving while a logged-in player plays ----------
 
 if (restored) {
@@ -446,7 +460,14 @@ export async function refreshAccount() {
   if (!player || Date.now() - accountAt < 20_000) return
   accountAt = Date.now()
   const res = await Cloud.me()
-  if (res.ok && useAuth.getState().player?.id === player.id) useAuth.getState().setAccount(res.data.account)
+  if (!res.ok || useAuth.getState().player?.id !== player.id) return
+  useAuth.getState().setAccount(res.data.account)
+  // 🚀 the teacher may have let this student skip a Quick start week
+  if (res.data.progress.marks?.some((m) => !progress.marks?.includes(m))) {
+    progress = { ...progress, marks: [...new Set([...(progress.marks ?? []), ...res.data.progress.marks])] }
+    write(cacheKey(player.id), progress)
+    useAuth.setState({ marks: progress.marks })
+  }
 }
 
 // the key a mission's code is saved under

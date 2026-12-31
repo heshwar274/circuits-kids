@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { hasCourse } from '../access'
 import type { Access } from '../access'
 import { accessText } from '../accessText'
 import { AccessFields, AccessPopup } from './AccessPicker'
@@ -297,7 +298,7 @@ export default function AdminSchools({ adminKey }: { adminKey: string }) {
         />
       )}
 
-      <TeacherManager api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} />
+      <TeacherManager api={adminManage(adminKey)} teachers={teachers} classes={classes} now={now} reload={() => void load()} schools={schools.map((s) => ({ id: s.id, name: s.name }))} courseOpen={(t) => hasCourse(schools.find((s) => s.id === t.school_id)?.access)} />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import Menu from './components/Menu'
 import Home from './components/Home'
 import type { BookPlace } from './components/SchoolBook'
+import type { CoursePlace } from './components/CoursePage'
 import ClassQuestion from './components/ClassQuestion'
 import Lesson from './components/Lesson'
 import Playground from './Playground'
@@ -10,13 +11,14 @@ import { PATH, nextLabel } from './path'
 import Welcome from './components/Welcome'
 import { loadGuestAccess } from './accessGate' // 🔑 (also puts the gate in front of every mission)
 import { refreshAccount, useAuth } from './auth'
-import { bookShown } from './cloud'
+import { bookShown, courseShown } from './cloud'
 import { keepBook } from './installApp'
 import { nextOpenStep, useNextSteps } from './openSteps'
 import { BadgeCelebration } from './components/Badges'
 
 // 📖 only people who may open the school book ever load it
 const SchoolBook = lazy(() => import('./components/SchoolBook'))
+const CoursePage = lazy(() => import('./components/CoursePage'))
 const TryRover = lazy(() => import('./components/TryRover'))
 
 function App() {
@@ -34,6 +36,7 @@ function App() {
   const player = useAuth((s) => s.player)
   const logout = useAuth((s) => s.logout)
   const showBook = useAuth((s) => bookShown(s.account, s.guestAccess))
+  const showCourse = useAuth((s) => courseShown(s.account, s.guestAccess))
 
   // 📖 keep the book on this device for days without internet, and send results that are still waiting here
   useEffect(() => {
@@ -47,13 +50,15 @@ function App() {
     return () => window.removeEventListener('online', go)
   }, [showBook])
 
-  // 📖 came in through My school book: leaving a mission or lesson goes back there, not to Lessons
-  const [book, setBook] = useState(false)
+  // which page the student came from: leaving a mission or lesson goes back there
+  const [from, setFrom] = useState<'classes' | 'book' | 'course'>('classes')
   const [trial, setTrial] = useState(false) // 🚀 the Mars rover game, tried from the front page without an account
   const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
-  const openFrom = (fromBook: boolean) => () => {
-    setBook(fromBook)
+  const [coursePlace, setCoursePlace] = useState<CoursePlace | null>(null)
+  const openFrom = (page: typeof from) => () => {
+    setFrom(page)
     setBookPlace(null)
+    setCoursePlace(null)
     openClasses()
   }
 
@@ -83,7 +88,7 @@ function App() {
   if (screen === 'home')
     return (
       <>
-        <Home completed={completed} player={player} onClasses={openFrom(false)} onSchoolBook={openFrom(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        <Home completed={completed} player={player} onClasses={openFrom('classes')} onSchoolBook={openFrom('book')} onCourse={openFrom('course')} onFreeBuild={() => startStep(-1)} onLogout={logout} />
         <ClassQuestion key={`class-${player?.id ?? 'guest'}`} />
         {party}
       </>
@@ -91,7 +96,11 @@ function App() {
 
   return (
     <>
-      {book && showBook ? (
+      {from === 'course' && showCourse ? (
+        <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening your course…</p>}>
+          <CoursePage completed={completed} place={coursePlace} onPlace={setCoursePlace} onPick={startStep} onHome={goHome} />
+        </Suspense>
+      ) : from === 'book' && showBook ? (
         <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening the book…</p>}>
           <SchoolBook completed={completed} place={bookPlace} onPlace={setBookPlace} onPick={startStep} onHome={goHome} />
         </Suspense>
@@ -99,7 +108,7 @@ function App() {
         <Menu completed={completed} onPick={startStep} onHome={goHome} />
       )}
 
-      {/* a reading lesson opens on top of the menu (or the school book) */}
+      {/* a reading lesson opens on top of the menu (or the school book, or the course) */}
       {screen === 'lesson' && item?.kind === 'lesson' && (
         <Lesson
           key={item.id}

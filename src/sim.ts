@@ -19,7 +19,7 @@ const SHORT_CURRENT = 1.5 // more than this from a battery, mostly not through L
 // and then behaves like a 300 Ω load. Above 3 mA it is loud enough to hear.
 export const BUZZER_VF = 1.5
 const BUZZER_OHMS = 300
-const BUZZER_MIN_CURRENT = 0.003
+const BUZZER_MIN_CURRENT = 0.0025 // (a tone from a 3.3 V ESP32 pin is about 0.0029)
 const BUZZER_FULL_CURRENT = 0.02
 
 // A small DC motor (or water pump) is about a 25 Ω load. It needs 40 mA to turn and is at full speed at 250 mA.

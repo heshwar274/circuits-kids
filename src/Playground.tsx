@@ -17,6 +17,7 @@ import { CarArena, Phone } from './components/Gadgets'
 import { WorldBackdrop, WorldProps } from './components/Worlds'
 import CodeHelp from './components/CodeHelp'
 import type { HelpStep } from './components/CodeHelp'
+import { isQuickTest } from './course/quick'
 import { VoltAsks } from './components/VoltAsks'
 import { blockQuestion, codeQuestion, lineQuestion } from './codeQuestion'
 import type { Question } from './codeQuestion'
@@ -71,7 +72,7 @@ import type { Part, PartType, TerminalRef, LedColor, Wire } from './store'
 import { EMPTY_SKETCH } from './store'
 import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
-import { CHAPTERS, PATH, gradeOfStep, isBookStep, nextLabel } from './path'
+import { CHAPTERS, PATH, isBookStep, nextLabel, trackOfStep } from './path'
 import { isOpen, nextOpenStep, useNextSteps } from './openSteps'
 import type { Mission, Status } from './missions'
 
@@ -427,7 +428,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
   const open = useNextSteps() // the missions and lessons this student's teacher opened
-  const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && gradeOfStep(i) === gradeOfStep(step))
+  const nextStepIndex = PATH.findIndex((p, i) => isOpen(open, p.id) && !completed.includes(p.id) && trackOfStep(i) === trackOfStep(step))
   const followingStep = nextOpenStep(open, step)
 
   // ---------- ☑️ many parts at once: drag a box on the empty board, or Shift/Ctrl-click parts ----------
@@ -989,7 +990,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const lookAtWorld = showWorld && worldView
 
   // ---------- 💡 code help ----------
-  const solution = current && boardType ? SOLUTIONS[current.id] : undefined
+  const onMyOwn = !demo && isQuickTest(current?.id) // 🎯 the build of a skip test: no Help me, no hints, no code help
+  const solution = current && boardType && !onMyOwn ? SOLUTIONS[current.id] : undefined
   const [helpOpen, setHelpOpen] = useState(false)
   const helpFor = `${current?.id}:${!!demo}`
   const [helpStep, setHelpStep] = useState<HelpStep & { for: string; asked: boolean }>({ for: '', level: 1, at: 0, work: '', asked: false })
@@ -1102,6 +1104,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (missionDone && !exploring && !anyBurnt) message = 'Yay! Mission complete! 🎉'
   if (wireDropped) message = 'I took that wire away. To start again, tap a dot, then tap the dot where the wire should end.'
 
+  if (onMyOwn && !missionDone && !anyBurnt && !sim.shorted && !untested) message = `🎯 Show what you know! Build this without help: ${steps.find((x) => !x.done)?.label ?? ''}`
+
   // ---------- 💡 hints: right away for a mistake, after 2 minutes for being stuck ----------
   // a mistake: the same order as Volt's messages above (the last one wins), plus the parts to ring
   const ofType = (...t: PartType[]) => parts.filter((p) => t.includes(p.type)).map((p) => p.id)
@@ -1115,7 +1119,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (running && sim.baseTooMuch) mistakeParts = ofType('transistor')
   if (running && boardPart && (sim.overloadedPins.length || sim.boardShorted)) mistakeParts = [boardPart.id]
   if (heldBack && wiringProblem) mistakeParts = wiringProblem.parts
-  const mistake = mistakeParts.length ? message : null
+  const mistake = mistakeParts.length && !onMyOwn ? message : null
   const [shrugged, setShrugged] = useState<string | null>(null) // the mistake hint the kid closed
 
   // stuck: no step done for 2 minutes (the clock restarts with every step, and after "Got it")
@@ -1127,7 +1131,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const t = window.setTimeout(() => setStuckAt(stuckClock), 120_000)
     return () => window.clearTimeout(t)
   }, [current, missionDone, stuckClock, hintRound])
-  const stuck = !!current && !missionDone && stuckAt === stuckClock
+  const stuck = !!current && !onMyOwn && !missionDone && stuckAt === stuckClock
 
   // what to say when stuck: a missing part, then the dots with no wire, then the step itself
   const TERM_WORDS: Record<string, string> = { pos: '+ end', neg: '− end', anode: '+ long leg', cathode: '− short leg', a: 'left leg', b: 'right leg', w: 'middle leg' }
@@ -1152,7 +1156,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // ---------- 💡 Help me: the next thing to do, from the mission's wiring plan (guides.ts) ----------
   const [helpOn, setHelpOn] = useState(false)
   const openStep = steps.findIndex((x) => !x.done)
-  const plan = current && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
+  const plan = current && !onMyOwn && !missionDone ? guideStage(current.id, Math.max(0, openStep)) : undefined
   // once the step that proves the wiring has passed, help talks about the next step instead
   const wiringProven = !!plan && !wiringProblem && (rawDone[plan.wiring] || steps.slice(plan.wiring + 1).some((x) => x.done))
   // Mission 1: the hand shows every wire without asking (until "Got it")
@@ -2942,7 +2946,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 🧩 Open the code
               </button>
             )}
-            {current && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
+            {current && !onMyOwn && !missionDone && GUIDES[current.id] && !showingHelp && !fixing && (
               <button
                 onClick={askHelp}
                 className="pointer-events-auto mt-2 mr-2 inline-block rounded-full bg-amber-400 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-amber-500"
@@ -3013,7 +3017,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               <Mascot happy />
               <h2 className="mt-2 text-3xl font-extrabold text-sky-700">🎉 Mission complete!</h2>
               <p className="mt-2 text-lg font-bold text-slate-600">
-                {demo ? 'Keep showing the circuit, or watch the lesson together?' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
+                {onMyOwn ? 'You built it without any help. That counts for skipping this part!' : demo ? 'Keep showing the circuit, or watch the lesson together?' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
                 {ideas.length > 0 && ' Volt has some fun experiments for you to try!'}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -3024,10 +3028,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   🔧 Keep exploring
                 </button>
                 <button
-                  onClick={watchLesson}
+                  onClick={onMyOwn ? exitToMenu : watchLesson}
                   className="rounded-full bg-green-500 px-5 py-3 font-extrabold text-white shadow hover:bg-green-400"
                 >
-                  {demo ? '🎓 Watch the lesson' : '🎓 Watch the lesson & continue ➜'}
+                  {onMyOwn ? '⬅ Back to my course' : demo ? '🎓 Watch the lesson' : '🎓 Watch the lesson & continue ➜'}
                 </button>
               </div>
             </div>

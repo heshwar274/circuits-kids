@@ -88,6 +88,26 @@ export function Seats({ used, seats }: { used: number; seats: number | null }) {
   )
 }
 
+// 🤖 how many weeks of My Arduino course a class sees (0 = hidden)
+export function CourseWeeks({ week, save, small }: { week: number; save: (week: number) => Promise<unknown> | void; small?: boolean }) {
+  return (
+    <select
+      value={week}
+      onChange={(e) => void save(Number(e.target.value))}
+      aria-label="Arduino course: weeks open"
+      title="🤖 My Arduino course: how many weeks the students can open. Hidden = they do not see the course"
+      className={small ? `rounded-full px-2 py-0.5 text-xs ring-1 ${week ? 'bg-orange-100 text-orange-900 ring-orange-300' : 'bg-white ring-slate-200'}` : `${btnSoft} ${week ? '!bg-orange-100 !text-orange-900' : ''}`}
+    >
+      <option value={0}>🤖 {small ? 'hidden' : 'Arduino course: Hidden'}</option>
+      {Array.from({ length: 32 }, (_, i) => i + 1).map((n) => (
+        <option key={n} value={n}>
+          🤖 {small ? `week ${n}` : `Arduino course: ${n === 1 ? 'week 1' : n === 32 ? 'all 32 weeks' : `weeks 1 to ${n}`}`}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [done, setDone] = useState(false)
   return (
@@ -364,6 +384,7 @@ export function TeacherManager({
   now,
   reload,
   schools,
+  courseOpen,
   onOpen,
 }: {
   api: ManageApi
@@ -372,6 +393,7 @@ export function TeacherManager({
   now: number
   reload: () => void
   schools?: { id: string; name: string }[] // owner page: pick the school when adding a teacher
+  courseOpen: (t: StaffTeacher) => boolean // 🤖 did the owner open an Arduino course for this teacher's school?
   onOpen?: (t: StaffTeacher) => void // school page: see this teacher's classes and students
 }) {
   const [passOn, setPassOn] = useState<PassOnNote | null>(null)
@@ -538,6 +560,7 @@ export function TeacherManager({
                         <button onClick={() => void run(api.classOn(c.code, !c.active))} title={c.active ? 'Stop new students joining' : 'Open again'} className="rounded-full bg-white px-2 py-0.5 text-xs ring-1 ring-slate-200">
                           {c.active ? 'close' : 'open'}
                         </button>
+                        {courseOpen(t) && <CourseWeeks small week={c.course_week} save={(week) => run(api.classCourse(c.code, week))} />}
                       </span>
                     ))}
                   </div>

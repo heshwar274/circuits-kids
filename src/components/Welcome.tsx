@@ -8,6 +8,7 @@ import { AGE_GROUPS, AVATARS, COUNTRIES, EXPERIENCE, GRADES, KnownPlayers, LANGU
 import type { SignUpDetails } from '../auth'
 import { Cloud } from '../cloud'
 import type { ClassInfo } from '../cloud'
+import { askAtSignUp } from '../remind'
 
 // ======================================================================
 // The front door: log in, make a new account, or play as a guest.
@@ -180,7 +181,10 @@ export default function Welcome({ onTry }: { onTry: () => void }) {
       return setError('That was a class code, so we moved it to the class code box. Check it, then press the button again.')
     }
     setBusy(true)
+    const remind = askAtSignUp()
     const err = await register(username, avatar, password, { email, age, consent, grade, experience, language, country, school, trainer, classCode: classInfo ? classInfo.code : classCode })
+    const made = useAuth.getState().player
+    if (!err && made) remind(made.id)
     setBusy(false)
     setError(err)
   }
@@ -487,7 +491,8 @@ export default function Welcome({ onTry }: { onTry: () => void }) {
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-green-500" />
                 <span className="text-sm font-bold text-amber-900">
                   <span className="font-extrabold">For a grown-up:</span> I am this child’s parent or guardian. I agree they can make an account
-                  with the email above.{' '}
+                  with the email above, and that Volt sends one small idea to this device every evening at 6 🔔 (your browser asks you
+                  too, and you can switch it off any time in ⚙️ My account).{' '}
                   <a href="/privacy" target="_blank" rel="noreferrer" className="font-extrabold text-sky-700 underline">
                     How we keep these details safe
                   </a>

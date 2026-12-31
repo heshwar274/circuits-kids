@@ -59,6 +59,25 @@ export function explainLine(raw: string): string | null {
   if ((m = line.match(/^if\s*\((.*)\)\s*\{?$/))) return `🤔 ${question(m[1])}`
   if (/^while\s*\(/.test(line)) return '🔁 Keep repeating while this is true.'
 
+  // lists, own functions, the clock, and the things with a library
+  const T = '(?:const\\s+)?(?:unsigned\\s+)?(?:int|long|float|bool|byte|char)'
+  if ((m = line.match(new RegExp(`^${T}\\s+(\\w+)\\s*\\[(\\w*)\\]\\s*=\\s*\\{([^}]*)\\}\\s*;?$`)))) return `🗂️ A list called ${m[1]} with ${m[3].split(',').length} boxes. The first one is ${m[1]}[0].`
+  if ((m = line.match(new RegExp(`^${T}\\s+(\\w+)\\s*\\[(\\w+)\\]\\s*;?$`)))) return `🗂️ A list called ${m[1]} with ${m[2]} empty boxes.`
+  if ((m = line.match(/^void\s+(\w+)\s*\((.*)\)\s*\{?$/))) return `🧩 Our own command: ${m[1]}. ${m[2].trim() ? 'It gets values in the brackets.' : 'This is what it does.'}`
+  if ((m = line.match(new RegExp(`^${T}\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*\\{$`)))) return `🧩 Our own function ${m[1]}: it gives an answer back.`
+  if (/^return\s*;$/.test(line)) return '↩️ Leave this function now.'
+  if ((m = line.match(/^return\s+(.+?);?$/))) return `↩️ Give back the answer: ${m[1]}.`
+  if ((m = line.match(/^unsigned\s+long\s+(\w+)\s*=\s*millis\s*\(\s*\)\s*;$/)) || (m = line.match(/^(\w+)\s*=\s*millis\s*\(\s*\)\s*;$/))) return `⏱️ Note the time now in ${m[1]}.`
+  if ((m = line.match(/^(\w+)\s*\[(.+?)\]\s*=\s*([^=].*?);$/))) return `🗂️ Put ${m[3]} into box number ${m[2]} of the list ${m[1]}.`
+  if (/^\w+\.backlight\(/.test(line)) return '📺 Switch on the light of the screen.'
+  if (/^\w+\.(init|begin)\(/.test(line)) return '🚀 Get it ready.'
+  if (/^\w+\.clear\(/.test(line)) return '🧽 Wipe the screen.'
+  if ((m = line.match(/^\w+\.setCursor\(\s*(\w+)\s*,\s*([01])\s*\);$/))) return `📍 Write next on line ${Number(m[2]) + 1}, box ${m[1]} (the first box is 0).`
+  if ((m = line.match(/^lcd\.print\(\s*"([^"]*)"\s*\);$/))) return m[1].trim() ? `📺 Show “${m[1].trim()}” on the screen.` : '📺 Write spaces, to wipe old signs away.'
+  if ((m = line.match(/^lcd\.print\(\s*([^,]+?)\s*(?:,\s*\d\s*)?\);$/))) return `📺 Show the value of ${m[1]} on the screen.`
+  if ((m = line.match(/^(\w+)\.attach\(\s*(\w+)\s*\);$/))) return `🦾 ${cap(m[1])} listens on ${pin(m[2])}.`
+  if ((m = line.match(/^(\w+)\.write\(\s*(.+?)\s*\);$/))) return `🦾 Turn ${m[1]} to ${m[2]}${/^\d+$/.test(m[2]) ? ' degrees' : ''}.`
+
   if ((m = line.match(/^(?:const\s+)?(int|long|float|bool|byte)\s+(\w+)\s*=\s*analogRead\s*\(\s*(\w+)\s*\)\s*;?$/))) return `📏 Measure ${pin(m[3])} (0 to 1023), keep it in box ${m[2]}.`
   if ((m = line.match(/^(?:const\s+)?(int|long|float|bool|byte)\s+(\w+)\s*=\s*digitalRead\s*\(\s*(\w+)\s*\)\s*;?$/))) return `👂 Read ${pin(m[3])} (HIGH or LOW) into box ${m[2]}.`
   if ((m = line.match(/^(?:const\s+)?(int|long|float|bool|byte)\s+(\w+)\s*=\s*([^;]+);?$/))) return `📦 A box called ${m[2]}, holding ${m[3].trim()}.`

@@ -5,13 +5,15 @@ import { FREE, canUse } from '../access'
 import { classSteps, useAccess, useTeacherSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
+import { chapterItems } from '../badges'
+import { coursePlace } from '../course'
 import MyAccount from './MyAccount'
 import InstallButton from './InstallButton'
 import { RemindCard } from './RemindMe'
 import { LogoutButton, UnsentNote } from './Unsent'
 import { useState } from 'react'
 import { useAuth } from '../auth'
-import { bookShown } from '../cloud'
+import { bookShown, courseShown } from '../cloud'
 
 type HomeProps = {
   completed: string[]
@@ -19,11 +21,12 @@ type HomeProps = {
   onClasses: () => void
   onFreeBuild: () => void
   onSchoolBook: () => void
+  onCourse: () => void
   onLogout: () => void
 }
 
-// the first screen: three big choices
-export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onLogout }: HomeProps) {
+// the first screen: the big choices
+export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onCourse, onLogout }: HomeProps) {
   const open = useTeacherSteps()
   const freeOpen = canUse(useAccess(), FREE) // 🔑 locked: the tap shows "Access denied"
   const path = classSteps(open) // a class sees only what its teacher opened
@@ -31,7 +34,14 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
   const dark = useScreenTheme((s) => s.dark)
   const [account, setAccount] = useState(false)
   const showBook = useAuth((s) => bookShown(s.account, s.guestAccess))
+  const showCourse = useAuth((s) => courseShown(s.account, s.guestAccess))
   const news = useAuth((s) => (player && s.account?.buildNews) || 0) // stars or comments on Free Builds
+  const inClass = useAuth((s) => !!s.account?.class)
+  // The main path. In a class the course is, and Lessons are extra practice. At home Lessons are, and the course waits
+  // until Chapter 1 is done (who has begun the course goes on; a guest may look around)
+  const courseFirst = showCourse && inClass
+  const courseWaits = showCourse && !inClass && !!player && !chapterItems(0).every((p) => completed.includes(p.id)) && !completed.some((id) => coursePlace(id))
+  const wide = showBook !== showCourse ? 'sm:col-span-2' : '' // only one of the two: it fills the row
   const school = useAuth((s) => (player ? s.account?.class : null)) // joined with a class code: show the school's logo
 
   return (
@@ -71,7 +81,7 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
         <div className="mt-6 flex items-end gap-2">
           <Mascot happy={path.length > 0 && doneCount === path.length} />
           <p className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
-            {player ? `Hi ${player.username}! ` : 'Hi! '}Want to open your Lessons, or invent your own circuit in Free Build?
+            {player ? `Hi ${player.username}! ` : 'Hi! '}{courseFirst ? 'Your Arduino course is ready. Start there!' : 'Want to open your Lessons, or invent your own circuit in Free Build?'}
           </p>
         </div>
 
@@ -85,9 +95,9 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
           >
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">📚</span>
             <span className="text-3xl font-extrabold text-slate-800">Lessons</span>
-            <span className="text-base font-bold text-slate-600">Missions and lessons, step by step</span>
+            <span className="text-base font-bold text-slate-600">{courseFirst ? 'Extra practice, when you want more' : 'Missions and lessons, step by step'}</span>
             <span className="rounded-full bg-white px-4 py-1 font-extrabold text-amber-700">
-              ⭐ {doneCount} / {path.length} done
+              {path.length ? `⭐ ${doneCount} / ${path.length} done` : '🔒 Your teacher opens these'}
             </span>
           </button>
 
@@ -101,10 +111,22 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             {news > 0 && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-violet-700">💬 News from your teacher</span>}
           </button>
 
+          {showCourse && (
+          <button
+            onClick={courseWaits ? onClasses : onCourse}
+            className={`flex flex-col items-center gap-3 rounded-3xl border-4 border-white p-8 shadow-lg transition active:scale-95 ${courseWaits ? 'bg-slate-200' : 'bg-orange-200 hover:-translate-y-1 hover:bg-orange-100'} ${courseFirst ? 'order-first sm:col-span-2' : wide}`}
+          >
+            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">{courseWaits ? '🔒' : '🤖'}</span>
+            <span className="text-center text-3xl font-extrabold text-slate-800">My Arduino course</span>
+            <span className="text-center text-base font-bold text-slate-600">{courseWaits ? 'Finish Chapter 1 of Lessons first. Then this opens!' : 'Two new missions every week, made for your class'}</span>
+            {courseFirst && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-orange-700">👉 Start here</span>}
+          </button>
+          )}
+
           {showBook && (
           <button
             onClick={onSchoolBook}
-            className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 sm:col-span-2"
+            className={`flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-lime-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-lime-100 active:scale-95 ${wide}`}
           >
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">📖</span>
             <span className="text-3xl font-extrabold text-slate-800">My school book</span>

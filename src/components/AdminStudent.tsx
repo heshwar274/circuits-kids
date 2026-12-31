@@ -39,7 +39,7 @@ export default function AdminStudent({ adminKey, player, now, onClose }: { admin
     <StudentProgress
       forOwner
       student={{ ...player, class_code: player.class_code ?? '', switches_today: 0 }}
-      cls={{ visible: got.visible } as StaffClass}
+      cls={{ visible: got.visible, course_week: got.week } as StaffClass}
       place={got.place || (player.access_code ? `🔑 ${player.access_code}` : 'No class')}
       access={got.access}
       now={now}

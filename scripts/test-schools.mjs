@@ -110,6 +110,42 @@ check((await teacher('GET', 'teacher/me')).data.classes.find((c) => c.code === o
 check((await schoolA('POST', 'school/class-book', { code: ok.data.code, show: false })).status === 200 && (await bookOf()) === false, 'the school hides it again')
 check((await schoolB('POST', 'school/class-book', { code: ok.data.code, show: true })).status === 404 && (await bookOf()) === false, "another school cannot change it")
 check((await person()('POST', 'teacher/class-book', { code: ok.data.code, show: true })).status === 401, 'a login is needed')
+// 6e) 🤖 My Arduino course: hidden until the teacher opens weeks
+const courseOf = async () => (await kid('GET', 'me')).data.account.class.course
+check((await courseOf()) === 0, 'a class starts with My Arduino course hidden')
+check((await teacher('POST', 'teacher/class-course', { code: ok.data.code, week: 3 })).status === 200 && (await courseOf()) === 3, 'the teacher opens weeks 1 to 3')
+check((await teacher('GET', 'teacher/me')).data.classes.find((c) => c.code === ok.data.code).course_week === 3, 'the teacher page says so')
+const beforeSession = JSON.stringify((await kid('GET', 'me')).data.account.class.visible)
+await teacher('POST', 'teacher/session', { code: ok.data.code, session: 'a7-5a', steps: ['a7-5a', 'a7-5b'], taught: true, week: 5 })
+check((await courseOf()) === 5 && JSON.stringify((await kid('GET', 'me')).data.account.class.visible) === beforeSession, 'teaching week 5 opens the course up to week 5, and nothing else')
+await teacher('POST', 'teacher/session', { code: ok.data.code, session: 'a7-2a', steps: ['a7-2a', 'a7-2b'], taught: true, week: 2 })
+check((await courseOf()) === 5, 'teaching an earlier week closes nothing')
+for (const week of [-1, 33, 2.5, '4', null]) check((await teacher('POST', 'teacher/class-course', { code: ok.data.code, week })).status === 400, `week ${week} is refused`)
+check((await schoolB('POST', 'school/class-course', { code: ok.data.code, week: 9 })).status === 404 && (await courseOf()) === 5, 'another school cannot open weeks')
+check((await person()('POST', 'teacher/class-course', { code: ok.data.code, week: 9 })).status === 401, 'a login is needed to open weeks')
+check((await kid('POST', 'teacher/class-course', { code: ok.data.code, week: 9 })).status === 401, 'a student cannot open weeks')
+check((await schoolA('POST', 'school/class-course', { code: ok.data.code, week: 0 })).status === 200 && (await courseOf()) === 0, 'the school hides the course again')
+// 6f) 🚀 Quick start: shown by the teacher, skipped with a test or by the teacher
+const kidClass = async () => (await kid('GET', 'me')).data.account.class
+check((await kidClass()).quick === false, 'a class starts without the Quick start')
+check((await teacher('POST', 'teacher/class-quick', { code: ok.data.code, on: true })).status === 200 && (await kidClass()).quick === true, 'the teacher shows the Quick start')
+check((await schoolB('POST', 'teacher/class-quick', { code: ok.data.code, on: false })).status === 401 && (await kid('POST', 'teacher/class-quick', { code: ok.data.code, on: false })).status === 401, 'only a teacher can change it')
+await teacher('POST', 'teacher/class-quick', { code: ok.data.code, on: false })
+const seenBefore = JSON.stringify((await kidClass()).visible)
+await teacher('POST', 'teacher/session', { code: ok.data.code, session: 'qa-1', steps: ['qa-1', 'qa-2', 'qa-3'], taught: true })
+check((await kidClass()).quick === true && JSON.stringify((await kidClass()).visible) === seenBefore && (await kidClass()).course === 0, 'teaching a Quick start session shows the Quick start, and nothing else')
+const before = (await kid('GET', 'me')).data.progress
+await kid('PUT', 'progress', { progress: { ...before, marks: ['qa-quiz', 'qa-miss3'] }, titles: {}, total: 120 })
+check((await teacher('POST', 'teacher/quick-skip', { id: kidId, unit: 'qb' })).status === 200, 'the teacher lets a student skip a week')
+const after = (await kid('GET', 'me')).data.progress
+check([...after.marks].sort().join() === 'qa-miss3,qa-quiz,qb-skip' && after.completed.join() === before.completed.join() && JSON.stringify(after.codes) === JSON.stringify(before.codes), 'the skip is added, and nothing is lost')
+await kid('PUT', 'progress', { progress: { ...before, marks: ['qa-quiz'] }, titles: {}, total: 120 })
+check((await kid('GET', 'me')).data.progress.marks.length === 3, 'a save from an older device does not lose a mark')
+const quick = await teacher('POST', 'teacher/quick-results', { code: ok.data.code })
+check(quick.status === 200 && quick.data.students.find((s) => s.id === kidId).marks.includes('qa-miss3') && !JSON.stringify(quick.data).includes('@'), 'the teacher sees the results, without email addresses')
+check((await teacher('POST', 'teacher/quick-skip', { id: kidId, unit: 'zz' })).status === 400, 'a strange week is refused')
+check((await kid('POST', 'teacher/quick-skip', { id: kidId, unit: 'qa' })).status === 401 && (await kid('POST', 'teacher/quick-results', { code: ok.data.code })).status === 401, 'a student cannot let anybody skip')
+check((await teacher('POST', 'teacher/quick-skip', { id: 'nobody', unit: 'qa' })).status === 404 && (await teacher('POST', 'teacher/quick-results', { code: 'ZZZ-999' })).status === 404, 'only for their own students and classes')
 // 6c) 📱 one device at a time
 const phone = person()
 check((await kid('GET', 'alive')).status === 200, 'the student is logged in on device 1')

@@ -127,11 +127,12 @@ export type Expr =
   | { k: 'cond'; c: Expr; a: Expr; b: Expr; line: number }
   | { k: 'call'; name: string; args: Expr[]; line: number }
   | { k: 'method'; obj: string; name: string; args: Expr[]; line: number }
-  | { k: 'assign'; op: string; name: string; value: Expr; line: number }
-  | { k: 'step'; op: '++' | '--'; name: string; prefix: boolean; line: number }
+  | { k: 'item'; name: string; index: Expr; line: number } // one place of a list: notes[2]
+  | { k: 'assign'; op: string; name: string; index?: Expr; value: Expr; line: number } // index: a place of a list
+  | { k: 'step'; op: '++' | '--'; name: string; index?: Expr; prefix: boolean; line: number }
 
 export type VarType = 'int' | 'long' | 'float' | 'bool' | 'byte' | 'char'
-export type Decl = { name: string; type: VarType; init: Expr | null; isConst: boolean; line: number }
+export type Decl = { name: string; type: VarType; init: Expr | null; isConst: boolean; line: number; list?: { size: Expr | null; items: Expr[] } } // list: int notes[3] = {262, 294, 330};
 
 export type Stmt =
   | { k: 'decl'; decls: Decl[]; line: number }
@@ -357,7 +358,26 @@ class Parser {
     let nm = first
     let ln = line
     for (;;) {
-      if (this.is('[')) throw new Oops(this.tok.line, 'Lists (arrays) like name[ ] come in a later lesson. Use one variable for each number for now.')
+      if (this.eat('[')) {
+        // a list (array): int notes[] = {262, 294, 330};  or  int readings[5];
+        const size = this.is(']') ? null : this.expr()
+        this.need(']', 'A [ was opened but never closed. Add the missing ] .')
+        if (this.is('[')) throw new Oops(this.tok.line, 'Lists inside lists ([ ][ ]) are not in Circuit Kids yet. Use two lists.')
+        const items: Expr[] = []
+        if (this.eat('=')) {
+          this.need('{', `The things in a list go between { }, like int ${nm}[] = {1, 2, 3};`)
+          while (!this.is('}')) {
+            items.push(this.expr())
+            if (!this.eat(',')) break
+          }
+          this.need('}', 'The list needs a } at the end (and a , between two things).')
+        } else if (!size) throw new Oops(ln, `How long is the list? Write int ${nm}[5];  or  int ${nm}[] = {1, 2, 3};`)
+        decls.push({ name: nm, type, init: null, isConst, line: ln, list: { size, items } })
+        if (!this.eat(',')) break
+        ln = this.tok.line
+        nm = this.name('a name')
+        continue
+      }
       const init = this.eat('=') ? this.expr() : null
       if (isConst && !init) throw new Oops(ln, `const ${nm} needs a value: const int ${nm} = 13;`)
       decls.push({ name: nm, type, init, isConst, line: ln })
@@ -473,9 +493,9 @@ class Parser {
     const left = this.ternary()
     const t = this.tok
     if (t.t === 'op' && ['=', '+=', '-=', '*=', '/=', '%='].includes(t.v)) {
-      if (left.k !== 'id') throw new Oops(t.line, 'Only a variable can go on the left of = . The value goes on the right.')
+      if (left.k !== 'id' && left.k !== 'item') throw new Oops(t.line, 'Only a variable can go on the left of = . The value goes on the right.')
       this.p++
-      return { k: 'assign', op: t.v, name: left.name, value: this.assign(), line: t.line }
+      return { k: 'assign', op: t.v, name: left.name, index: left.k === 'item' ? left.index : undefined, value: this.assign(), line: t.line }
     }
     return left
   }
@@ -504,8 +524,8 @@ class Parser {
     if (t.t === 'op' && (t.v === '++' || t.v === '--')) {
       this.p++
       const target = this.unary()
-      if (target.k !== 'id') throw new Oops(t.line, `${t.v} only works on a variable, like ${t.v}count`)
-      return { k: 'step', op: t.v, name: target.name, prefix: true, line: t.line }
+      if (target.k !== 'id' && target.k !== 'item') throw new Oops(t.line, `${t.v} only works on a variable, like ${t.v}count`)
+      return { k: 'step', op: t.v, name: target.name, index: target.k === 'item' ? target.index : undefined, prefix: true, line: t.line }
     }
     if (t.t === 'op' && ['!', '-', '+', '~'].includes(t.v)) {
       this.p++
@@ -518,9 +538,9 @@ class Parser {
     for (;;) {
       const t = this.tok
       if (t.t === 'op' && (t.v === '++' || t.v === '--')) {
-        if (e.k !== 'id') throw new Oops(t.line, `${t.v} only works on a variable, like count${t.v}`)
+        if (e.k !== 'id' && e.k !== 'item') throw new Oops(t.line, `${t.v} only works on a variable, like count${t.v}`)
         this.p++
-        e = { k: 'step', op: t.v, name: e.name, prefix: false, line: t.line }
+        e = { k: 'step', op: t.v, name: e.name, index: e.k === 'item' ? e.index : undefined, prefix: false, line: t.line }
         continue
       }
       return e
@@ -552,6 +572,11 @@ class Parser {
         return { k: 'method', obj: t.v, name, args: this.args(), line: t.line }
       }
       if (this.is('(')) return { k: 'call', name: t.v, args: this.args(), line: t.line }
+      if (this.eat('[')) {
+        const index = this.expr()
+        this.need(']', 'A [ was opened but never closed. Add the missing ] .')
+        return { k: 'item', name: t.v, index, line: t.line }
+      }
       return { k: 'id', name: t.v, line: t.line }
     }
     if (this.eat('(')) {
@@ -692,6 +717,7 @@ export type Compiled =
 function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
   const objects = new Map<string, ObjectClass>()
   const varNames = new Set<string>()
+  const lists = new Set<string>() // names of lists (arrays)
   const funcs = sk.funcs
   let where: Set<string> | null = null
   const noteWord = (w: string) => {
@@ -715,10 +741,17 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
       case 'str':
         return
       case 'id': {
+        if (lists.has(e.name)) throw new Oops(e.line, `${e.name} is a list. Say which place you mean, like ${e.name}[0] for the first one.`)
         if (declared(scopes, e.name) || CONSTANTS.includes(e.name)) return
         if (FUNCTIONS[e.name] || funcs.has(e.name)) throw new Oops(e.line, `${e.name} is a function: it needs brackets, like ${FUNCTIONS[e.name]?.example.replace(';', '') ?? e.name + '()'}`)
         throw new Oops(e.line, `I don't know "${e.name}" yet. Make it first, for example: int ${e.name} = 0;${suggest(e.name, knownNames(scopes))}`)
       }
+      case 'item':
+        if (!declared(scopes, e.name)) throw new Oops(e.line, `I don't know a list called "${e.name}" yet. Make it first, like int ${e.name}[] = {1, 2, 3};${suggest(e.name, knownNames(scopes))}`)
+        if (!lists.has(e.name)) throw new Oops(e.line, `${e.name} is one box, not a list, so it has no [ ].`)
+        noteWord('[ ]')
+        expr(e.index, scopes)
+        return
       case 'bin':
         noteWord(e.op)
         expr(e.a, scopes)
@@ -739,6 +772,12 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
         if (!declared(scopes, e.name)) {
           if (CONSTANTS.includes(e.name)) throw new Oops(e.line, `${e.name} is a fixed Arduino word; it can't be changed.`)
           throw new Oops(e.line, `I don't know "${e.name}" yet. Make the variable first: int ${e.name} = 0;${suggest(e.name, knownNames(scopes))}`)
+        }
+        if (e.index && !lists.has(e.name)) throw new Oops(e.line, `${e.name} is one box, not a list, so it has no [ ].`)
+        if (!e.index && lists.has(e.name)) throw new Oops(e.line, `${e.name} is a list. Say which place you mean, like ${e.name}[0] for the first one.`)
+        if (e.index) {
+          noteWord('[ ]')
+          expr(e.index, scopes)
         }
         if (e.k === 'assign') expr(e.value, scopes)
         return
@@ -788,6 +827,12 @@ function check(sk: Sketch, info: CodeInfo, warnings: CodeError[]) {
           if (top.has(d.name)) throw new Oops(d.line, `There is already a variable called ${d.name} here. Pick another name, or leave out the type to change it: ${d.name} = …;`)
           if (FUNCTIONS[d.name] || CONSTANTS.includes(d.name) || KEYWORDS.includes(d.name))
             throw new Oops(d.line, `"${d.name}" is already an Arduino word. Give your variable a different name.`)
+          if (d.list) {
+            if (d.list.size) expr(d.list.size, scopes)
+            d.list.items.forEach((x) => expr(x, scopes))
+            lists.add(d.name)
+            noteWord('array')
+          } else lists.delete(d.name)
           top.add(d.name)
           varNames.add(d.name)
           noteWord(d.type)

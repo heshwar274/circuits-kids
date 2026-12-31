@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { FREE, UNO, bookKey, canUse } from '../access'
+import { FREE, UNO, bookKey, canUse, courseCap, courseKey } from '../access'
 import type { Access } from '../access'
 import { accessText } from '../accessText'
 import { chapterItems } from '../badges'
-import { allAccess, allBook } from '../openSteps'
+import { COURSES } from '../course'
+import { allAccess, allBook, allCourses } from '../openSteps'
 import { CHAPTERS } from '../path'
 import { BOOKS } from '../schoolBooks'
 import { btnMain, btnSoft, Message, Popup } from './staff'
@@ -62,11 +63,12 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
       else next.delete(k)
     onChange([...next])
   }
+  const setWeek = (grade: number, week: number) => onChange([...[...on].filter((k) => !k.startsWith(`course:${grade}:`)), ...(week ? [courseKey(grade, week)] : [])])
   return (
     <div>
       <div className="grid gap-2 sm:grid-cols-2">
         {[
-          { all: true, label: '✅ Everything', about: 'Also what is added later. But not 📖 My school book: it opens only where you tick it.' },
+          { all: true, label: '✅ Everything', about: 'Also what is added later. But not 📖 My school book and 🤖 My Arduino course: these open only where you tick them.' },
           { all: false, label: '☑️ Only what I tick', about: 'The rest shows its name with a 🔒.' },
         ].map((o) => (
           <label key={o.label} className={`flex cursor-pointer items-start gap-2 rounded-xl bg-white p-3 ring-2 ${(value === null) === o.all ? 'ring-sky-500' : 'ring-slate-200'}`}>
@@ -104,6 +106,27 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
           {CHAPTERS.map((ch, i) =>
             ch.grade ? null : <Group key={ch.from} title={`${ch.emoji} ${ch.title}`} items={chapterItems(i).map((p) => ({ key: p.id, label: `${p.kind === 'lesson' ? '📘' : '🔧'} ${p.title}` }))} on={on} set={set} />,
           )}
+          <Heading>🤖 My Arduino course (new)</Heading>
+          <p className="text-sm font-semibold text-slate-500">In a class, the teacher then opens it week by week on the class card.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onChange([...[...on].filter((k) => !k.startsWith('course:')), ...allCourses()])} className={btnSoft}>Open all five courses</button>
+            <button type="button" onClick={() => onChange([...on].filter((k) => !k.startsWith('course:')))} className={btnSoft}>Lock all</button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {COURSES.map((c) => (
+              <label key={c.grade} className="flex items-center gap-2 rounded-xl p-3 font-extrabold text-slate-800 ring-1 ring-slate-200">
+                <span className="mr-auto">Class {c.grade}</span>
+                <select value={Math.min(courseCap(value, c.grade), c.weeks.length)} onChange={(e) => setWeek(c.grade, Number(e.target.value))} className="rounded-lg border-2 border-slate-200 bg-white px-2 py-1 font-bold">
+                  <option value={0}>🔒 Locked</option>
+                  {c.weeks.map((w) => (
+                    <option key={w.no} value={w.no}>
+                      {w.no === c.weeks.length ? 'All weeks' : w.no === 1 ? 'Week 1' : `Weeks 1 to ${w.no}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
           <Heading>📖 My school book (new, for people who test it)</Heading>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => set(allBook(), true)} className={btnSoft}>Tick the whole book</button>

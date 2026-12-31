@@ -79,7 +79,7 @@ console.log(`${codes.size} different programs; only on the screen: ${[...new Set
 const list = [...codes]
 let good = 0
 await Promise.all(
-  [0, 1].map(async () => {
+  [0, 1, 2].map(async () => { // (the compiler itself decides how many at once: AT_ONCE)
     for (let next = list.shift(); next; next = list.shift()) {
       const [code, ids] = next
       const r = await (await fetch('http://127.0.0.1:8790/compile', { method: 'POST', body: JSON.stringify({ code }) })).json()

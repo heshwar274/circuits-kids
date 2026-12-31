@@ -56,7 +56,7 @@ async function makeClass(env: Env, teacherId: string, name: string): Promise<str
 // logo: the address of the school's logo picture, or null
 // visible: the steps the teacher opened for this class, or null = all of them
 // books: school books opened besides the student's own class ([8] = also the Class 8 book)
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books: number[]; book: boolean }
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books: number[]; book: boolean; course: number; quick: boolean }
 
 function readVisible(raw: string | null): string[] | null {
   if (raw === null) return null
@@ -84,14 +84,14 @@ const logoUrl = (schoolId: string, version: number) => `/api/logo/${schoolId}?v=
 export async function findClass(env: Env, code: string, member = false): Promise<ClassInfo | null> {
   if (!code) return null
   const row = await env.DB.prepare(
-    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible, c.books, c.show_book
+    `SELECT c.code, c.name, s.name AS school, t.name AS teacher, s.id AS school_id, s.logo_version, s.logo IS NOT NULL AS has_logo, c.visible, c.books, c.show_book, c.course_week, c.quick_start
      FROM classes c JOIN teachers t ON t.id = c.teacher_id JOIN schools s ON s.id = t.school_id
      WHERE c.code = ? ${member ? '' : `AND c.active = 1 AND t.status = 'active' AND s.status = 'active'`}`,
   )
     .bind(code)
-    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null; books: string | null; show_book: number }>()
+    .first<{ code: string; name: string; school: string; teacher: string; school_id: string; logo_version: number; has_logo: number; visible: string | null; books: string | null; show_book: number; course_week: number; quick_start: number }>()
   if (!row) return null
-  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible), books: readBooks(row.books), book: !!row.show_book }
+  return { code: row.code, name: row.name, school: row.school, teacher: row.teacher, logo: row.has_logo ? logoUrl(row.school_id, row.logo_version) : null, visible: readVisible(row.visible), books: readBooks(row.books), book: !!row.show_book, course: row.course_week, quick: !!row.quick_start }
 }
 
 // the class for a code a student typed. Only wrong codes are counted, per internet connection: a whole school
@@ -295,7 +295,7 @@ async function teacherDashboard(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
   const [{ results: classes }, { results: students }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, c.books, c.show_book, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+      `SELECT c.code, c.name, c.active, c.created_at, c.visible, c.taught, c.books, c.show_book, c.course_week, c.quick_start, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
        FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`,
     ).bind(t.id),
     env.DB.prepare(
@@ -386,20 +386,66 @@ async function teacherStudentGrade(req: Request, env: Env): Promise<Response> {
   return json({ ok: true })
 }
 
+// 🤖 My Arduino course is open up to this week: 0 (hidden) to 32
+function weekFrom(raw: unknown): number {
+  if (!Number.isInteger(raw) || (raw as number) < 0 || (raw as number) > 32) throw new Problem('That week did not work. Please try again.')
+  return raw as number
+}
+
 // a teaching session: open its lessons and missions for the class, and (taught) remember when it was taught
 async function teacherSession(req: Request, env: Env): Promise<Response> {
   const t = await current<TeacherRow>(req, env, 'teacher')
-  const b = await readBody<{ code: string; session: unknown; steps: unknown; taught: boolean }>(req)
+  const b = await readBody<{ code: string; session: unknown; steps: unknown; taught: boolean; week?: unknown }>(req)
   const code = tidyCode(b.code)
   const okId = (x: unknown): x is string => typeof x === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(x)
   if (!okId(b.session) || !Array.isArray(b.steps) || !b.steps.length || b.steps.length > 50 || !b.steps.every(okId)) throw new Problem('That session did not work. Please try again.')
   const c = await env.DB.prepare('SELECT visible, taught FROM classes WHERE code = ? AND teacher_id = ?').bind(code, t.id).first<{ visible: string | null; taught: string | null }>()
   if (!c) throw new Problem('No such class.', 404)
+  const week = b.week === undefined ? 0 : weekFrom(b.week) // 🤖 a session of the Arduino course opens its week, not single missions
+  const quick = /^q[a-g]-1$/.test(b.session) ? 1 : 0 // 🚀 a Quick start session shows the Quick start
   const open = readVisible(c.visible) // null = everything is open already
-  const visible = open && JSON.stringify([...new Set([...open, ...b.steps])])
+  const visible = open && JSON.stringify([...new Set([...open, ...(week || quick ? [] : b.steps)])])
   const taught = readTaught(c.taught)
   if (b.taught === true) taught[b.session] = Date.now()
-  await env.DB.prepare('UPDATE classes SET visible = ?, taught = ? WHERE code = ?').bind(visible, JSON.stringify(taught), code).run()
+  await env.DB.prepare('UPDATE classes SET visible = ?, taught = ?, course_week = MAX(course_week, ?), quick_start = MAX(quick_start, ?) WHERE code = ?').bind(visible, JSON.stringify(taught), week, quick, code).run()
+  return json({ ok: true })
+}
+
+// 🚀 the Quick start of a class: what each student finished, showed in a test, or got wrong
+async function quickResults(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const code = tidyCode((await readBody<{ code: string }>(req)).code)
+  if (!(await env.DB.prepare('SELECT 1 FROM classes WHERE code = ? AND teacher_id = ?').bind(code, t.id).first())) throw new Problem('No such class.', 404)
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.username, p.avatar, p.grade, json_extract(g.data, '$.completed') AS completed, json_extract(g.data, '$.marks') AS marks
+     FROM players p LEFT JOIN progress g ON g.player_id = p.id WHERE p.class_code = ? ORDER BY p.username COLLATE NOCASE`,
+  )
+    .bind(code)
+    .all<{ id: string; username: string; avatar: string; grade: string | null; completed: string | null; marks: string | null }>()
+  const students = results.map((r) => ({
+    ...r,
+    grade: r.grade ?? '',
+    completed: (readVisible(r.completed ?? '[]') ?? []).filter((id) => /^(q|learn-|first-)/.test(id)),
+    marks: readVisible(r.marks ?? '[]') ?? [],
+  }))
+  return json({ students })
+}
+
+// 🚀 the teacher lets one student skip a Quick start week without the test.
+// (changed inside the database in one go, so nothing else in the student's progress is touched)
+async function quickSkip(req: Request, env: Env): Promise<Response> {
+  const t = await current<TeacherRow>(req, env, 'teacher')
+  const b = await readBody<{ id: string; unit: unknown }>(req)
+  const unit = String(b.unit ?? '')
+  if (!/^q[0a-g]$/.test(unit)) throw new Problem('That week did not work. Please try again.')
+  const id = await myStudent(env, b.id, 't.id', t.id)
+  await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO progress (player_id, data, done_count, total_steps, updated_at) VALUES (?, '{"completed":[],"codes":{}}', 0, 0, ?)`).bind(id, Date.now()),
+    env.DB.prepare(
+      `UPDATE progress SET data = json_set(data, '$.marks', json((SELECT json_group_array(value) FROM
+         (SELECT value FROM json_each(COALESCE(json_extract(progress.data, '$.marks'), '[]')) UNION SELECT ?1)))) WHERE player_id = ?2`,
+    ).bind(`${unit}-skip`, id),
+  ])
   return json({ ok: true })
 }
 
@@ -438,14 +484,14 @@ async function codeOf(env: Env, id: string, step: unknown) {
 // 🔐 for the owner: any student, also without a class
 async function studentForOwner(env: Env, studentId: unknown) {
   const p = await env.DB.prepare(
-    `SELECT p.id, p.class_code, p.access_code, c.name AS class_name, c.visible, t.name AS teacher, s.name AS school FROM players p
+    `SELECT p.id, p.class_code, p.access_code, c.name AS class_name, c.visible, c.course_week, t.name AS teacher, s.name AS school FROM players p
      LEFT JOIN classes c ON c.code = p.class_code LEFT JOIN teachers t ON t.id = c.teacher_id LEFT JOIN schools s ON s.id = t.school_id WHERE p.id = ?`,
   )
     .bind(String(studentId ?? ''))
-    .first<{ id: string; class_code: string | null; access_code: string | null; class_name: string | null; visible: string | null; teacher: string | null; school: string | null }>()
+    .first<{ id: string; class_code: string | null; access_code: string | null; class_name: string | null; visible: string | null; course_week: number | null; teacher: string | null; school: string | null }>()
   if (!p) throw new Problem('No such student.', 404)
   const [work, { access }] = await Promise.all([workOf(env, p.id), accessOf(env, p)])
-  return { ...work, access, visible: readVisible(p.visible), place: [p.class_name, p.teacher, p.school].filter(Boolean).join(' · ') }
+  return { ...work, access, visible: readVisible(p.visible), week: p.course_week, place: [p.class_name, p.teacher, p.school].filter(Boolean).join(' · ') }
 }
 const OWNER = { where: "'owner'", id: 'owner' } as const
 
@@ -502,7 +548,7 @@ async function manageList(env: Env, scope: Scope) {
     ),
     bind(
       env.DB.prepare(
-        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, c.books, c.show_book, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
+        `SELECT c.code, c.teacher_id, c.name, c.active, c.visible, c.taught, c.books, c.show_book, c.course_week, c.quick_start, (SELECT COUNT(*) FROM players p WHERE p.class_code = c.code) AS students
          FROM classes c JOIN teachers t ON t.id = c.teacher_id ${where} ORDER BY c.created_at`,
       ),
     ),
@@ -590,6 +636,16 @@ async function setClassBook(env: Env, scope: Scope, b: { code?: string; show?: b
   return { ok: true }
 }
 
+// 🤖 up to which week My Arduino course is open for a class
+async function setClassCourse(env: Env, scope: Scope, b: { code?: string; week?: unknown }) {
+  const code = tidyCode(b.code)
+  const week = weekFrom(b.week)
+  const c = await env.DB.prepare('SELECT t.school_id FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE c.code = ?').bind(code).first<{ school_id: string }>()
+  if (!c || (scope.schoolId && c.school_id !== scope.schoolId)) throw new Problem('No such class.', 404)
+  await env.DB.prepare('UPDATE classes SET course_week = ? WHERE code = ?').bind(week, code).run()
+  return { ok: true }
+}
+
 // how many student logins a teacher may use, over all their classes.
 // The shares of one school never add up to more than the school's own number (checked in the same UPDATE).
 async function setTeacherSeats(env: Env, scope: Scope, b: { id?: string; seats?: unknown }) {
@@ -616,6 +672,7 @@ const MANAGE = {
   'teacher-class': addClassForTeacher,
   'class-on': setClassOn,
   'class-book': setClassBook,
+  'class-course': setClassCourse,
   'teacher-seats': setTeacherSeats,
 } as const
 
@@ -781,6 +838,22 @@ export const TEACHER_ROUTES: Record<string, Route> = {
     if (!res.meta.changes) throw new Problem('No such class.', 404)
     return json({ ok: true })
   },
+  'POST /api/teacher/class-course': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    const b = await readBody<{ code: string; week: unknown }>(req)
+    const res = await env.DB.prepare('UPDATE classes SET course_week = ? WHERE code = ? AND teacher_id = ?').bind(weekFrom(b.week), tidyCode(b.code), t.id).run()
+    if (!res.meta.changes) throw new Problem('No such class.', 404)
+    return json({ ok: true })
+  },
+  'POST /api/teacher/class-quick': async (req, env) => {
+    const t = await current<TeacherRow>(req, env, 'teacher')
+    const b = await readBody<{ code: string; on: boolean }>(req)
+    const res = await env.DB.prepare('UPDATE classes SET quick_start = ? WHERE code = ? AND teacher_id = ?').bind(b.on === true ? 1 : 0, tidyCode(b.code), t.id).run()
+    if (!res.meta.changes) throw new Problem('No such class.', 404)
+    return json({ ok: true })
+  },
+  'POST /api/teacher/quick-results': quickResults,
+  'POST /api/teacher/quick-skip': quickSkip,
   'POST /api/teacher/student-grade': teacherStudentGrade,
   'POST /api/teacher/session': teacherSession,
   'POST /api/teacher/student': async (req, env) => {

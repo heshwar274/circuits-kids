@@ -3,15 +3,17 @@
 // { ok: true, data } or { ok: false, error, code } with a message kind enough to show a child.
 // ======================================================================
 
-import { hasBook } from './access'
+import { hasBook, hasCourse } from './access'
 import type { Access } from './access'
 import type { How, HowSum } from './howText'
 import type { GameRow, ModuleWork } from './modules/work'
 import type { Player, Progress, SignUpDetails } from './rules'
 
-export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean } // visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
+export type ClassInfo = { code: string; name: string; school: string; teacher: string; logo: string | null; visible: string[] | null; books?: number[]; book?: boolean; course?: number; quick?: boolean } // course: how many weeks of the Arduino course the teacher opened; quick: 🚀 the Quick start is on; visible: the steps the teacher opened, null = all; books: school books opened besides the student's own class
 // 📖 My school book: only where the owner ticked it (/admin → 🔑 Access), and in a class only when the teacher shows it too
 export const bookShown = (a: Account | null | undefined, guest?: Access) => hasBook(a ? a.access : guest) && (!a?.class || !!a.class.book)
+// 🤖 My Arduino course: the same
+export const courseShown = (a: Account | null | undefined, guest?: Access) => hasCourse(a ? a.access : guest) && (!a?.class || !!a.class.course || !!a.class.quick)
 export type Account = { email: string; weeklyEmail: boolean; class: ClassInfo | null; grade?: string; buildNews?: number; access?: Access; code?: { code: string; name: string; works: boolean } | null } // access: what the owner opened (access.ts); code: the owner's access code; grade: the class they study in, '' = not asked yet; buildNews: Free Builds with new stars or a comment
 // face: 3 = 👍, 2 = 😐, 1 = 👎. level: 1 = too easy, 2 = good, 3 = too hard
 export type Opinion = { id: string; face: number; level: number | null; text: string }
@@ -137,7 +139,7 @@ export type AdminPlayer = {
   on_board: number // 1 = something is on the Free Build board now
 }
 // what the owner sees of one student. place = class · teacher · school, '' without a class
-export type OwnerStudent = StudentWork & { access: Access; visible: string[] | null; place: string }
+export type OwnerStudent = StudentWork & { access: Access; visible: string[] | null; week: number | null; place: string } // week: the open weeks of the Arduino course, null = no class
 
 async function adminCall<T>(key: string, method: string, path: string, body?: unknown): Promise<Answer<T>> {
   try {
@@ -185,7 +187,8 @@ export type Student = {
 export type HowRow = { id: string; sum: HowSum } // how the code of this mission was written, in short
 export type StudentWork = { steps: FinishedStep[]; how: HowRow[] }
 export type FinishedStep = { id: string; at: number } // at 0 = finished before the account moved to the cloud
-export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[]; show_book: number } // taught: teaching sessions given, and when
+export type StaffClass = { code: string; teacher_id?: string; name: string; active: number; students: number; visible: string[] | null; taught: Record<string, number>; books: number[]; show_book: number; course_week: number; quick_start: number } // quick_start: 🚀 the Quick start stands before week 1; course_week: weeks of the Arduino course that are open, 0 = hidden; taught: teaching sessions given, and when
+export type QuickRow = { id: string; username: string; avatar: string; grade: string; completed: string[]; marks: string[] } // one student's Quick start (course/quick.ts)
 export type StepCount = { code: string; id: string; n: number } // n students of this class finished this step
 export type TeachMode = 'own' | 'teacher' // own = students learn by themselves; teacher = teach a session, then open it
 export type StaffTeacher = {
@@ -239,10 +242,15 @@ export const TeacherApi = {
   setClassOn: (code: string, active: boolean) => call<{ ok: true }>('POST', 'teacher/class-active', { code, active }),
   setVisible: (code: string, visible: string[] | null) => call<{ ok: true }>('POST', 'teacher/class-visible', { code, visible }),
   setBook: (code: string, show: boolean) => call<{ ok: true }>('POST', 'teacher/class-book', { code, show }),
+  setCourse: (code: string, week: number) => call<{ ok: true }>('POST', 'teacher/class-course', { code, week }),
+  setQuick: (code: string, on: boolean) => call<{ ok: true }>('POST', 'teacher/class-quick', { code, on }),
+  quickResults: (code: string) => call<{ students: QuickRow[] }>('POST', 'teacher/quick-results', { code }),
+  quickSkip: (id: string, unit: string) => call<{ ok: true }>('POST', 'teacher/quick-skip', { id, unit }),
   setBooks: (code: string, books: number[], steps: string[]) => call<{ ok: true }>('POST', 'teacher/class-books', { code, books, steps }),
   setGrade: (id: string, grade: string) => call<{ ok: true }>('POST', 'teacher/student-grade', { id, grade }),
   // open a session's lessons and missions for a class (taught = it was taught just now)
-  session: (code: string, session: string, steps: string[], taught: boolean) => call<{ ok: true }>('POST', 'teacher/session', { code, session, steps, taught }),
+  // week: a session of the Arduino course opens the course up to this week
+  session: (code: string, session: string, steps: string[], taught: boolean, week?: number) => call<{ ok: true }>('POST', 'teacher/session', { code, session, steps, taught, week }),
   student: (id: string) => call<StudentWork>('POST', 'teacher/student', { id }),
   studentCode: (id: string, step: string) => call<{ how: How }>('POST', 'teacher/student-code', { id, step }),
   removeStudent: (id: string) => call<{ ok: true }>('POST', 'teacher/remove-student', { id }),
@@ -282,6 +290,7 @@ export type ManageApi = {
   teacherClass: (id: string, name: string) => Promise<Answer<{ code: string }>>
   classOn: (code: string, active: boolean) => Promise<Answer<{ ok: true }>>
   classBook: (code: string, show: boolean) => Promise<Answer<{ ok: true }>> // 📖 My school book shown or hidden
+  classCourse: (code: string, week: number) => Promise<Answer<{ ok: true }>> // 🤖 weeks of the Arduino course, 0 = hidden
   teacherSeats: (id: string, seats: string) => Promise<Answer<{ ok: true }>> // '' = no limit
 }
 
@@ -295,6 +304,7 @@ function manageApi(post: <T>(path: string, body: unknown) => Promise<Answer<T>>)
     teacherClass: (id, name) => post('teacher-class', { id, name }),
     classOn: (code, active) => post('class-on', { code, active }),
     classBook: (code, show) => post('class-book', { code, show }),
+    classCourse: (code, week) => post('class-course', { code, week }),
     teacherSeats: (id, seats) => post('teacher-seats', { id, seats }),
   }
 }

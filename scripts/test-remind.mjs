@@ -123,6 +123,33 @@ try {
   check(await until(`document.body.innerText.includes('every evening at 6')`), 'the switch is in My account')
   check(await run(`const box = [...document.querySelectorAll('label')].find((l) => l.innerText.includes('every evening at 6')).querySelector('input'); const was = box.checked; box.click(); return was`), 'it says on')
   check(await until(`!localStorage.getItem('ck-remind')`), 'switched off')
+
+  // a new student, with the sign-up form: the grown-up's tick switches it on, and Home does not ask again
+  await run(`await fetch('/api/logout', { method: 'POST' }); localStorage.clear()`)
+  await go()
+  await click('New player')
+  clear()
+  await run(`
+    const form = [...document.querySelectorAll('form')].at(-1)
+    const set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) }
+    const field = (t) => [...form.querySelectorAll('label')].find((l) => l.innerText.toLowerCase().includes(t))?.querySelector('input, select')
+    for (const s of form.querySelectorAll('select')) if (/how old|which class/i.test(s.closest('label')?.innerText.split('\\n')[0] ?? '')) set(s, [...s.options].find((o) => !o.disabled)?.value)
+    set(field('name'), '${name}b')
+    set(form.querySelector('input[type=email]'), 'a@example.com')
+    for (const p of form.querySelectorAll('input[autocomplete="new-password"]')) set(p, 'secret1')
+    form.querySelector('input[type=checkbox]').click()`)
+  await sleep(300)
+  check(await run(`return [...document.querySelectorAll('label')].some((l) => l.innerText.includes('For a grown-up') && l.innerText.includes('every evening at 6'))`), 'sign-up: the grown-up’s box tells about the daily message')
+  if (process.env.SHOTS) {
+    await run(`[...document.querySelectorAll('label')].find((l) => l.innerText.includes('For a grown-up')).scrollIntoView({ block: 'center' })`)
+    writeFileSync(join(process.env.SHOTS, 'remind-signup.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64'))
+  }
+  await click('Create my account')
+  check(await until(`document.body.innerText.includes('Hi ${name}b')`), 'sign-up: the account is made', (await run('return document.body.innerText'))?.slice(-700))
+  got = await comes()
+  check(got[0]?.includes('It works!'), 'sign-up: the first message comes at once', JSON.stringify(got))
+  check(await run(`return !!localStorage.getItem('ck-remind') && !document.body.innerText.includes('One message a day?')`), 'sign-up: Home does not ask again')
+  check(await run(`return (await fetch('/api/account/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret1' }) })).ok`), 'the second test student is deleted')
 } catch (e) {
   check(false, 'the test ran to its end', e.stack)
 } finally {
