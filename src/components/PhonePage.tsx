@@ -203,7 +203,7 @@ export default function PhonePage() {
             }}
           >
             <label htmlFor="code" className="text-2xl font-extrabold text-indigo-700">
-              Type the code from the laptop
+              Type the 6 numbers from the laptop
             </label>
             <p className="mt-2 text-base font-bold text-slate-600">💻 + 📱 You need 2 devices: the lesson is open on the other one. There, tap “Use my real phone” to see the code.</p>
             <input
@@ -211,6 +211,7 @@ export default function PhonePage() {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               inputMode="numeric"
+              autoFocus
               autoComplete="off"
               placeholder="000000"
               className="mt-4 w-full rounded-2xl border-4 border-indigo-200 px-2 py-3 text-center text-4xl font-extrabold tracking-widest text-slate-900 outline-none placeholder:text-slate-200 focus:border-indigo-400"

@@ -94,14 +94,18 @@ export default function RealPhone() {
               <TwoDevices />
               <ol className="mt-2 space-y-1 text-left text-base font-bold text-slate-700">
                 <li>1️⃣ Keep this lesson open on this screen.</li>
-                <li>2️⃣ Take another phone. Scan the code below with its camera.</li>
-                <li>3️⃣ Press ▶ Start here. Then press the buttons on the phone.</li>
+                <li>2️⃣ Take another phone. Scan the picture below with its camera. A website opens.</li>
+                <li>3️⃣ The website asks for a number. Type the 6 numbers from below.</li>
+                <li>4️⃣ Press ▶ Start here. Then press the buttons on the phone.</li>
               </ol>
               {status === 'ready' ? (
                 <>
-                  <QrPicture text={`${SITE}/phone#${code}`} />
+                  {/* the number is not in the picture: the website asks for it */}
+                  <QrPicture text={`${SITE}/phone`} />
                   <p className="text-sm font-bold text-slate-600">
-                    No camera? On the phone, open <b className="break-all text-slate-800">{SITE.replace(/^https?:\/\//, '')}/phone</b> and type:
+                    No camera? On the phone, open <b className="break-all text-slate-800">{SITE.replace(/^https?:\/\//, '')}/phone</b>
+                  </p>
+                  <p className="mt-3 text-base font-extrabold text-slate-700">Type this number on the phone:
                   </p>
                   <p data-code={code} className="mt-1 text-4xl font-extrabold tracking-widest text-slate-900">
                     {code.slice(0, 3)} {code.slice(3)}
