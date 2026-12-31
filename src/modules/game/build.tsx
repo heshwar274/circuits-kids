@@ -1,5 +1,6 @@
-import { lazy } from 'react'
+import { lazy, useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { prepare } from '../../narrator'
 import GameMission from '../GameMission'
 import type { Game, GameLevel } from '../GameMission'
 import type { LevelProps, MissionPlay, MissionProps, Module } from '../types'
@@ -43,8 +44,9 @@ const sumOf = ([concept, short, did, learnt, real]: Card) => ({ concept, short, 
 const three = ([rule, saw, means]: Three) => ({ rule, saw, means })
 
 export function level({ emoji, title, idea, story, expert, ask: [q, ...options], crew: [crewTodo, ...turns], chart, clip: [name, lines, draw, length = 10.5], rule, plays, card }: LevelSpec): GameLevel {
-  const Play = ({ onDone }: LevelProps) => (
-    <TeamLevel
+  const Play = ({ onDone }: LevelProps) => {
+    useEffect(() => prepare([q, crewTodo, `Watch: ${name}`, ...lines.map(([, text]) => text)]), []) // the voices, before they are needed
+    return <TeamLevel
       onDone={onDone}
       expert={expert}
       ask={{ q, options: options.map(([e, n], i) => ({ id: String(i), emoji: e, name: n })) }}
@@ -57,7 +59,7 @@ export function level({ emoji, title, idea, story, expert, ask: [q, ...options],
       rule={three(rule)}
       plays={plays}
     />
-  )
+  }
   return { emoji, title, idea, story, Play, sum: sumOf(card) }
 }
 

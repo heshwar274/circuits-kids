@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { prepare } from '../../narrator'
+import { spokenRule } from '../../voiceLines'
 import { Stage } from '../kit'
 import { useScore } from '../score'
 import { clamp, useDrag } from '../useDrag'
@@ -213,6 +215,13 @@ export function LevelPlay({ look, at, steps, hard, onDone }: { look: Look; at: n
   }
   const round = p.kind === 'quiz' ? p.rounds[n] : null
   const key = `${step}-${part}`
+  // the voices of this step, before they are needed
+  useEffect(() => {
+    prepare([
+      ...now.parts.flatMap((q) => (q.kind === 'clip' ? [q.todo, ...q.lines.map((l) => l.text)] : q.kind === 'quiz' ? q.rounds.map((r) => r.todo) : [(q as Told).todo, (q as Told).see ?? ''])),
+      `${spokenRule(now.rule)} ${now.means}`,
+    ])
+  }, [now])
   return (
     <>
       <Strip steps={look.steps} at={at} label={look.label} />

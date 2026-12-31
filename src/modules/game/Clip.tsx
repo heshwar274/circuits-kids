@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { prepare } from '../../narrator'
 import { Stage } from '../kit'
 import { useRest } from '../score'
 import { playSfx } from './sfx'
@@ -8,7 +9,7 @@ import { useTelling } from './telling'
 // 🎬 A short "inside view" clip (10 to 20 s) that SHOWS how something works, instead of just saying it.
 // draw(t) gets the time in seconds and returns the picture; the lines are captions, each from its own second of the
 // picture. The picture follows the voice (telling.ts): it is never ready before or after the words that explain it.
-// Before the first word the title is shown, like in the cinema. After the last word the picture still moves until the
+// Before the first word its first picture is already there (the coach may still be saying the task). After the last word the picture still moves until the
 // next thing comes, so nothing stands still. When the picture AND the voice have ended, onEnd is called once; 🔁 plays it again.
 
 export type ClipLine = { at: number; text: string }
@@ -31,6 +32,7 @@ export default function Clip({ title, lines, length = 10, w = 460, h = 250, draw
   const t = Math.min(length + 1.5, telling.t)
   useRest(t < length || !heard)
   useEffect(() => {
+    prepare(lines.map((l) => l.text))
     play(lines, length)
     // speak once per play
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,12 +54,6 @@ export default function Clip({ title, lines, length = 10, w = 460, h = 250, draw
         <Stage w={w} h={h} label={`${title}: ${line.text}`}>
           {draw(t)}
         </Stage>
-        {!begun && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900 p-4 text-center" aria-hidden="true">
-            <span className="animate-pulse text-6xl">🎬</span>
-            <span className="text-2xl font-extrabold text-white">{title}</span>
-          </div>
-        )}
       </div>
       <div className="h-1.5 bg-slate-700"><div className="h-full bg-rose-500" style={{ width: `${Math.min(1, t / length) * 100}%` }} /></div>
       <p aria-live="polite" className="min-h-16 px-4 py-2 text-center text-xl font-extrabold text-amber-200">{begun ? line.text : ''}</p>

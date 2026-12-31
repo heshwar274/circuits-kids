@@ -212,7 +212,7 @@ export const WhoClip = ({ onEnd }: End) => (
     draw={(t) => (
       <g>
         <rect width={460} height={250} fill="#ecfeff" />
-        {(['bac', 'fun', 'pro', 'vir'] as const).map((k, i) => t > i * 3 && <g key={k} opacity={ease(t, i * 3, i * 3 + 0.6)}><Germ kind={k} x={65 + i * 110} y={115} t={t} /><Txt x={65 + i * 110} y={190} size={15}>{['Bacteria', 'Fungi', 'Protozoa', 'Virus'][i]}</Txt></g>)}
+        {(['bac', 'fun', 'pro', 'vir'] as const).map((k, i) => (i === 0 || t > i * 3) && <g key={k} opacity={i ? ease(t, i * 3, i * 3 + 0.6) : 1}><Germ kind={k} x={65 + i * 110} y={115} t={t} /><Txt x={65 + i * 110} y={190} size={15}>{['Bacteria', 'Fungi', 'Protozoa', 'Virus'][i]}</Txt></g>)}
         <Txt x={230} y={30} size={12} fill="#64748b">not drawn to scale</Txt>
       </g>
     )}

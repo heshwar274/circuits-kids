@@ -62,7 +62,7 @@ export function LadderClip({ onEnd }: P) {
       onEnd={onEnd}
       length={7.4}
       lines={[{ at: 0, text: 'One kilometre is 1000 metres.' }, { at: 2.6, text: 'One metre is 100 centimetres.' }, { at: 5, text: 'One centimetre is 10 millimetres.' }]}
-      draw={(t) => <g><Paint /><rect width={460} height={250} fill="url(#i2-night)" />{rows.map(([a, b, w], i) => { const at = [0, 2.6, 5][i]; return t > at && <g key={a} opacity={ease(t, at, at + 0.4)} transform={`translate(0 ${18 + i * 78})`}><rect x={24} y={0} width={412} height={64} rx={14} fill="#fff" /><Txt x={42} y={26} size={20} anchor="start">{a}</Txt><Txt x={418} y={26} size={20} anchor="end" fill="#be123c">{`= ${b}`}</Txt><rect x={42} y={38} width={w * ease(t, at + 0.3, at + 1.2) * 1.25} height={14} rx={3} fill="url(#i2-yellow)" /></g> })}</g>}
+      draw={(t) => <g><Paint /><rect width={460} height={250} fill="url(#i2-night)" />{rows.map(([a, b, w], i) => { const at = [0, 2.6, 5][i]; return (i === 0 || t > at) && <g key={a} opacity={i ? ease(t, at, at + 0.4) : 1} transform={`translate(0 ${18 + i * 78})`}><rect x={24} y={0} width={412} height={64} rx={14} fill="#fff" /><Txt x={42} y={26} size={20} anchor="start">{a}</Txt><Txt x={418} y={26} size={20} anchor="end" fill="#be123c">{`= ${b}`}</Txt><rect x={42} y={38} width={w * ease(t, at + 0.3, at + 1.2) * 1.25} height={14} rx={3} fill="url(#i2-yellow)" /></g> })}</g>}
     />
   )
 }

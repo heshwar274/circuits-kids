@@ -2,7 +2,7 @@
 // pausing is easy). Without a recording (no or slow internet, a changed
 // sentence) the phone's own voice reads it. With sound off it just times each sentence instead.
 import { speakAloud } from './phoneVoice'
-import { recordingName } from './voiceLines'
+import { recordingName, splitSentences } from './voiceLines'
 
 export { splitSentences } from './voiceLines'
 
@@ -13,7 +13,7 @@ export const canSpeak = typeof window !== 'undefined' && 'Audio' in window
 
 const FOLDER = '/voice/kore/'
 const BREATH = 250 // ms between two sentences
-const SLOW = 4000 // ms: a recording that has not come by then is left out (slow internet must never stop a game)
+const SLOW = 2500 // ms: a recording that has not come by then is left out (slow internet must never stop a game)
 let patience = SLOW // shorter after one was too slow, until one comes again
 const GAP = 1000 // ms after the last one, before anything new begins
 
@@ -31,14 +31,14 @@ if (player) {
 }
 
 // recordings already fetched; null = there is none
-const KEEP = 40
+const KEEP = 120 // (about 10 kB each)
 const loaded = new Map<string, Promise<string | null>>()
-function load(sentence: string): Promise<string | null> {
+function load(sentence: string, early = false): Promise<string | null> {
   if (!RECORDED) return Promise.resolve(null)
   const name = recordingName(sentence)
   const known = loaded.get(name)
   if (known) return known
-  const url = fetch(`${FOLDER}${name}.mp3`, { signal: AbortSignal.timeout?.(patience) })
+  const url = fetch(`${FOLDER}${name}.mp3`, { signal: AbortSignal.timeout?.(early ? 15000 : patience), priority: early ? 'low' : 'high' })
     .then((r) => {
       patience = SLOW
       return r
@@ -46,7 +46,7 @@ function load(sentence: string): Promise<string | null> {
     // a missing file is answered with the home page
     .then(async (r) => (r.ok && r.headers.get('content-type')?.startsWith('audio') ? URL.createObjectURL(await r.blob()) : null))
     .catch(() => {
-      patience = 700
+      if (!early) patience = 700
       loaded.delete(name) // no internet, or too slow: try again next time
       return null
     })
@@ -57,6 +57,40 @@ function load(sentence: string): Promise<string | null> {
     void old.then((u) => u && URL.revokeObjectURL(u))
   }
   return url
+}
+
+// an early fetch may take long; a sentence that is needed now waits no longer than `patience`.
+// After one was too slow the next ones wait less, until a recording comes again.
+const inTime = (url: Promise<string | null>) =>
+  new Promise<string | null>((ok) => {
+    const t = setTimeout(() => {
+      patience = 700
+      ok(null)
+    }, patience)
+    void url.then((u) => {
+      clearTimeout(t)
+      ok(u)
+    })
+  })
+
+// ⏩ Fetch recordings before they are needed, so a film does not wait for its voice: the first text first, a few at a time.
+// What is asked last goes first. Without sound nothing is fetched.
+let ahead: string[] = []
+let fetching = 0
+export function prepare(texts: string[]) {
+  if (!canSpeak || !RECORDED || localStorage.getItem('sound-muted') === 'yes') return
+  const wanted = texts.flatMap(splitSentences)
+  ahead = [...wanted, ...ahead.filter((s) => !wanted.includes(s))].slice(0, KEEP / 2)
+  while (fetching < 3 && ahead.length) fetchNext()
+}
+function fetchNext() {
+  const sentence = ahead.shift()
+  if (!sentence) return
+  fetching++
+  void load(sentence, true).then(() => {
+    fetching--
+    fetchNext()
+  })
 }
 
 // how long to show a sentence when we are not speaking it
@@ -129,7 +163,7 @@ export function narrate(
 
     const me = ++playing
     const mine = () => !stopped && voice && me === playing
-    void load(sentence).then((url) => {
+    void inTime(load(sentence)).then((url) => {
       if (!mine()) return
       if (!url) {
         // no recording: the phone's own voice
@@ -150,16 +184,29 @@ export function narrate(
       }
       player.onended = () => next(i === sentences.length - 1 && turns.length < 2 ? GAP : BREATH)
       // blocked or broken: still give them time to read the subtitle
+      let gaveUp = false
       const failed = () => {
-        if (over || !mine()) return
+        if (gaveUp || over || !mine()) return
+        gaveUp = true
         onLength(i, readTime(sentence) / 1000)
         next(missing === 'skip' ? 0 : readTime(sentence))
       }
       player.onerror = failed
       player.src = url
+      // the browser took it, but no sound begins: a film must not stand still for that
+      const late = setTimeout(() => {
+        if (over || !mine()) return
+        player.onended = player.onerror = null
+        player.pause()
+        failed()
+      }, 1500)
       player.play().then(() => {
+        clearTimeout(late)
         if (!over && mine()) onLength(i, Number.isFinite(player.duration) ? player.duration : readTime(sentence) / 1000)
-      }, failed)
+      }, () => {
+        clearTimeout(late)
+        failed()
+      })
       // safety net in case the player never says it finished
       timer = setTimeout(() => next(0), readTime(sentence) * 2.5 + 5000)
     })

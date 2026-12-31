@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { splitSentences } from '../../narrator'
+import { prepare, splitSentences } from '../../narrator'
 import { Stage } from '../kit'
 import { useVoice } from '../voice'
 import type { AskOption } from './Ask'
@@ -45,6 +45,12 @@ export default function Story({ title, steps, ask, canSkip, onEnd }: Props) {
     playSfx(step.sfx, from, to)
   })
   const ready = begun && heard && t >= step.length
+  // the voices of this step and all later ones: fetched while the student watches
+  useEffect(() => {
+    prepare([...steps.map((s) => s.text), ask?.text ?? '', ask?.thenSay ?? ''])
+    // once, when the story opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const start = () => {
     click()
     setBegun(true)
