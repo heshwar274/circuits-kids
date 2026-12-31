@@ -143,7 +143,7 @@ export default function TeacherPage() {
             />
           )}
           <a href="/" className="mt-4 block text-center text-sm font-semibold text-slate-500 underline">
-            ← Circuit Kids
+            ⬅ Student login
           </a>
         </div>
       </div>

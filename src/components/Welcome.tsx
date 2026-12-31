@@ -531,7 +531,18 @@ export default function Welcome({ onTry }: { onTry: () => void }) {
         <p className="mt-2 max-w-sm text-center text-xs font-bold text-slate-500">
           Guests can play what is open for everyone, but stars and code are not saved. With an account you can log in on any phone or computer.
         </p>
-        <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 text-xs font-extrabold text-slate-500 underline">
+        {/* the installed app has no address bar: without these, teachers and schools cannot reach their pages */}
+        <nav aria-label="For teachers and schools" className="mt-5 flex flex-wrap justify-center gap-2">
+          {[
+            ['/teacher', '👩‍🏫 Teacher? Log in here'],
+            ['/school', '🏫 School? Log in here'],
+          ].map(([to, label]) => (
+            <a key={to} href={to} className="rounded-full border-2 border-sky-300 bg-white px-4 py-2 text-sm font-extrabold text-sky-700 shadow-sm transition hover:bg-sky-50">
+              {label}
+            </a>
+          ))}
+        </nav>
+        <a href="/privacy" target="_blank" rel="noreferrer" className="mt-4 text-xs font-extrabold text-slate-500 underline">
           🛡️ Privacy
         </a>
       </div>

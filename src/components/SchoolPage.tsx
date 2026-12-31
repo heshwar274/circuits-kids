@@ -64,6 +64,9 @@ export default function SchoolPage() {
               </a>
             }
           />
+          <a href="/" className="mt-4 block text-center text-sm font-semibold text-slate-500 underline">
+            ⬅ Student login
+          </a>
         </div>
       </div>
     )
