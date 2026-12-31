@@ -1,3 +1,4 @@
+import type { Design } from './mySensors'
 import { firstState } from './lab/types'
 import type { LabState } from './lab/types'
 import { create } from 'zustand'
@@ -52,6 +53,7 @@ export type PartType =
   | 'car' // robot car kit
   | 'lab' // 🔬 the experiment part of a school-book experiment: electricity goes through it (lab/types.ts)
   | 'labcell' // 🔬 the same, but it makes the electricity itself
+  | 'mysensor' // 🧪 a sensor the student invented (mySensors.ts)
   | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
 
@@ -67,6 +69,8 @@ export type Part = {
   closed?: boolean // switches: true = ON (the gap is closed)
   knob?: number // potentiometers: wiper position, 0 (end a) to 1 (end b)
   pressed?: boolean // push buttons: true only while a finger is holding it down
+  design?: Design & { name: string; emoji: string } // 🧪 my own sensor: how it is made
+  sense?: number // 🧪 ... and what it feels now, 0 … 1
 }
 
 // e.g. 'pos', 'anode', 'a', 'w', a board pin like 'D13', or a module pin like 'vcc'
@@ -185,6 +189,7 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
   pir: MODULE_PINS,
   sound: MODULE_PINS,
   soil: MODULE_PINS,
+  mysensor: MODULE_PINS,
   servo: [
     { name: 'vcc', dx: 30, dy: 94 },
     { name: 'gnd', dx: 60, dy: 94 },
@@ -242,6 +247,7 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   pir: { x: 520, y: 300 },
   sound: { x: 520, y: 300 },
   soil: { x: 520, y: 300 },
+  mysensor: { x: 520, y: 120 },
   servo: { x: 560, y: 80 },
   rgb: { x: 600, y: 60 },
   display: { x: 480, y: 60 },
@@ -274,6 +280,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   pir: { w: 110, h: 90 },
   sound: { w: 110, h: 90 },
   soil: { w: 110, h: 90 },
+  mysensor: { w: 110, h: 90 },
   servo: { w: 120, h: 100 },
   rgb: { w: 100, h: 150 },
   display: { w: 200, h: 100 },
@@ -328,6 +335,8 @@ type CircuitState = {
   screen: 'home' | 'menu' | 'play' | 'lesson' // home = Lessons / Free Build, menu = the Lessons path
   step: number // where we are on the learning path (PATH), or -1 for Free Build
   completed: string[] // ids of path items the kid has finished
+  goal: string | null // 🎯 what the kid wants to build (goals.ts)
+  setGoal: (id: string) => void
   showLesson: boolean // the lesson after a mission is open
   light: number // how bright the room is, 0 (dark) to 1 (full sun): light sensors react to it
   meterOn: boolean // the voltmeter tool is active
@@ -425,6 +434,12 @@ export function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wi
   return { parts, wires, nextId: parts.length + wires.length + 1 }
 }
 
+// the mission that gets its star as soon as it works (undefined: it has must-try experiments and a quiz first)
+function starNow(step: number): string | undefined {
+  const item = PATH[step]
+  return item?.kind === 'mission' && item.mission.tries ? undefined : item?.id
+}
+
 export const useCircuit = create<CircuitState>((set, get) => ({
   parts: [],
   wires: [],
@@ -436,6 +451,8 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   screen: 'home',
   step: 0,
   completed: [],
+  goal: null,
+  setGoal: (goal) => set({ goal }),
   showLesson: false,
   missionLatched: false,
   tested: false,
@@ -662,7 +679,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   // all steps done: remember it for this mission, and give it its star
   latchMission: () =>
     set((state) => {
-      const id = PATH[state.step]?.id
+      const id = starNow(state.step)
       return {
         missionLatched: true,
         completed: state.demo || !id || state.completed.includes(id) ? state.completed : [...state.completed, id],
@@ -707,7 +724,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
   // opens the animated lesson and records the mission as finished
   openLesson: () =>
     set((state) => {
-      const id = PATH[state.step]?.id
+      const id = starNow(state.step)
       return {
         showLesson: true,
         running: false,

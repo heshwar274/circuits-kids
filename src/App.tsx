@@ -14,11 +14,16 @@ import { refreshAccount, useAuth } from './auth'
 import { bookShown, courseShown } from './cloud'
 import { keepBook } from './installApp'
 import { nextOpenStep, useNextSteps } from './openSteps'
+import { mayInvent } from './mySensors'
+import { nextToGoal } from './goals'
+import { LAB, canUse } from './access'
+import { fitExtras } from './extras'
 import { BadgeCelebration } from './components/Badges'
 
 // 📖 only people who may open the school book ever load it
 const SchoolBook = lazy(() => import('./components/SchoolBook'))
 const CoursePage = lazy(() => import('./components/CoursePage'))
+const SensorLab = lazy(() => import('./components/SensorLab'))
 const TryRover = lazy(() => import('./components/TryRover'))
 
 function App() {
@@ -52,6 +57,7 @@ function App() {
 
   // which page the student came from: leaving a mission or lesson goes back there
   const [from, setFrom] = useState<'classes' | 'book' | 'course'>('classes')
+  const [lab, setLab] = useState(false) // 🧪 my sensor lab
   const [trial, setTrial] = useState(false) // 🚀 the Mars rover game, tried from the front page without an account
   const [bookPlace, setBookPlace] = useState<BookPlace | null>(null)
   const [coursePlace, setCoursePlace] = useState<CoursePlace | null>(null)
@@ -64,7 +70,13 @@ function App() {
 
   const item = PATH[step]
   const open = useNextSteps() // the missions and lessons this student's teacher opened
-  const next = nextOpenStep(open, step)
+  const goal = useCircuit((s) => s.goal)
+  // 🆕 this person has other new things than the app was started with: start it again (only from the first pages, nothing is lost)
+  const opened = useAuth((s) => (s.status === 'in' ? s.account?.access : s.status === 'guest' ? s.guestAccess : undefined))
+  useEffect(() => {
+    if (screen === 'home' || screen === 'menu') fitExtras(opened)
+  }, [opened, screen])
+  const next = nextToGoal(goal, open, step, completed) ?? nextOpenStep(open, step) // 🎯 on the way to the goal: its next step
   useEffect(() => {
     if (screen !== 'home' && screen !== 'menu') return
     if (status === 'guest') void loadGuestAccess()
@@ -85,10 +97,16 @@ function App() {
   // 🏅 a party for each chapter finished (one list of celebrated badges per player)
   const party = <BadgeCelebration key={player?.id ?? 'guest'} />
   if (screen === 'play') return <Playground key={`${step}-${round}`} />
+  if (screen === 'home' && lab && player && canUse(opened ?? [], LAB) && mayInvent(completed))
+    return (
+      <Suspense fallback={<p className="p-8 text-center text-xl font-extrabold text-sky-700">Opening the lab…</p>}>
+        <SensorLab key={player.id} onExit={() => setLab(false)} />
+      </Suspense>
+    )
   if (screen === 'home')
     return (
       <>
-        <Home completed={completed} player={player} onClasses={openFrom('classes')} onSchoolBook={openFrom('book')} onCourse={openFrom('course')} onFreeBuild={() => startStep(-1)} onLogout={logout} />
+        <Home completed={completed} player={player} onClasses={openFrom('classes')} onSchoolBook={openFrom('book')} onCourse={openFrom('course')} onSensorLab={() => setLab(true)} onFreeBuild={() => startStep(-1)} onLogout={logout} />
         <ClassQuestion key={`class-${player?.id ?? 'guest'}`} />
         {party}
       </>

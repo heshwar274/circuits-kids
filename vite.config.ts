@@ -12,7 +12,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   build: {
     copyPublicDir: !isSsrBuild, // the tests are ssr builds: they do not need a copy of the 20,000 recordings
     rolldownOptions: {
-      output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook|ClassGames/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
+      output: { chunkFileNames: (c) => (c.moduleIds.some((id) => /[\\/]src[\\/]modules[\\/]|SchoolBook|ClassGames|ChapterGames|[\\/]src[\\/]teach[\\/](films|pro|periods)[\\/]/.test(id)) ? 'book/[name]-[hash].js' : 'assets/[name]-[hash].js') },
     },
   },
   server: {

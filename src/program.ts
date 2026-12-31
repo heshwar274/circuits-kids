@@ -1,3 +1,4 @@
+import { MUST_TRY } from './extras'
 import { BOARDS, pinCode } from './board'
 import type { BoardType } from './board'
 
@@ -479,6 +480,7 @@ export type Machine = {
   startedAt: number
   out: Outputs
   noteTimes: Map<string, number> // when each phone alert was last sent
+  waited: boolean // this round of the loop had a wait in it
   error: string | null
 }
 
@@ -495,6 +497,7 @@ export function newMachine(program: Program, now: number): Machine {
     startedAt: now,
     out: { drive, tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] },
     noteTimes: new Map(),
+    waited: false,
     error: null,
   }
 }
@@ -571,11 +574,13 @@ export function stepMachine(m: Machine, w: World, now: number): boolean {
     if (now < m.waitUntil) return changed
     const frame = m.stack[m.stack.length - 1]
     if (!frame) {
-      // finished setup → start the loop; finished a loop → start it again (next tick)
+      // finished setup → start the loop; finished a loop → start it again: at once, like a real board
+      // (a loop without any wait: next tick, or it would never end)
       const wasLoop = m.phase === 'loop'
       m.phase = 'loop'
       m.stack = [{ list: m.program.loop, i: 0 }]
-      if (wasLoop || m.program.loop.length === 0) return changed
+      if ((wasLoop && !(MUST_TRY && m.waited)) || m.program.loop.length === 0) return changed
+      m.waited = false
       continue
     }
     if (frame.i >= frame.list.length) {
@@ -604,6 +609,7 @@ export function stepMachine(m: Machine, w: World, now: number): boolean {
       }
       case 'wait':
         // count from when the last wait ended (not from this tick), so many short waits add up to the right time
+        m.waited = true
         m.waitUntil = (now - m.waitUntil < 100 ? m.waitUntil : now) + Math.max(0.01, val(s.secs)) * 1000
         return changed
       case 'repeat': {

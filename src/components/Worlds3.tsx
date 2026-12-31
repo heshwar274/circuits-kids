@@ -1,3 +1,4 @@
+import { EASY_START } from '../extras'
 import { Bubble, Cloud, Fan, Frame, Lamp, Notes, Person, Screen, Siren, Sun, Tappable } from './worldKit'
 import { clamp01, mix } from '../worlds'
 import type { WorldAction, WorldLive } from '../worlds'
@@ -413,8 +414,12 @@ export function GarageProps({ live, onAct }: P) {
 // ======================================================================
 // 🌙 HOUSE AT NIGHT: motion sensor burglar alarm
 // ======================================================================
+// no motion sensor, but a button: it lies under the door mat, and the thief steps on it
+const matOf = (live: B['live']) => (!EASY_START || has(live, 'pir') ? undefined : live.buttons[0])
+
 export function NightBackdrop({ live }: B) {
-  const thief = live.room.motion
+  const mat = matOf(live)
+  const thief = mat ? true : live.room.motion
   return (
     <Frame>
       <rect width="1600" height="900" fill="#0f172a" />
@@ -428,6 +433,7 @@ export function NightBackdrop({ live }: B) {
       <rect x="560" y="420" width="140" height="120" fill={live.lights.length ? '#fde68a' : '#1e293b'} stroke="#334155" strokeWidth="8" />
       <rect x="900" y="420" width="140" height="120" fill="#1e293b" stroke="#334155" strokeWidth="8" />
       <rect x="740" y="560" width="120" height="180" fill="#78350f" />
+      {mat && <rect x="710" y={mat.pressed ? 744 : 736} width="180" height={mat.pressed ? 12 : 20} rx="8" fill="#b45309" stroke="#451a03" strokeWidth="5" />}
       {/* security light */}
       {live.lights.length > 0 && <path d="M 820 320 L 560 740 L 1100 740 Z" fill={live.lights[0]} opacity="0.2" />}
       <circle cx="820" cy="320" r="18" fill={live.lights[0] ?? '#334155'} />
@@ -437,15 +443,22 @@ export function NightBackdrop({ live }: B) {
           <text x="0" y="0" fontSize="150" textAnchor="middle">
             {live.sounding ? '😱' : '🦹'}
           </text>
-          <animateTransform attributeName="transform" type="translate" values={live.sounding ? '1250 760; 1700 760' : '1300 760; 1240 760; 1300 760'} dur={live.sounding ? '1.4s' : '3s'} repeatCount="indefinite" />
+          <animateTransform attributeName="transform" type="translate" values={live.sounding ? (mat ? '800 730; 1700 760' : '1250 760; 1700 760') : mat?.pressed ? '800 730; 804 730; 800 730' : '1300 760; 1240 760; 1300 760'} dur={live.sounding ? '1.4s' : '3s'} repeatCount="indefinite" />
         </g>
       )}
       <Person x={630} y={510} emoji={live.sounding ? '😠' : '😴'} size={80} bob={false} />
-      <Bubble x={1060} y={250} text={thief ? (live.sounding ? 'Run! The alarm! 🏃' : 'Shhh… nobody is awake') : 'All quiet. Zzz…'} w={340} right />
+      <Bubble x={1060} y={250} text={thief ? (live.sounding ? 'Run! The alarm! 🏃' : mat && !mat.pressed ? 'Hehe, an open door!' : 'Shhh… nobody is awake') : 'All quiet. Zzz…'} w={340} right />
     </Frame>
   )
 }
 export function NightProps({ live, onAct }: P) {
+  const mat = matOf(live)
+  if (mat)
+    return (
+      <Frame interactive>
+        <Tappable cx={mat.pressed ? 800 : 1280} cy={690} r={100} label={mat.pressed ? 'Thief goes away' : 'Tap the burglar!'} onTap={() => onAct({ part: mat.id, patch: { pressed: !mat.pressed } })} />
+      </Frame>
+    )
   if (!has(live, 'pir')) return null
   return (
     <Frame interactive>

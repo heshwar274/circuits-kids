@@ -72,6 +72,19 @@ const SCHEMA = [
     seen INTEGER NOT NULL DEFAULT 1
   )`,
   `CREATE INDEX IF NOT EXISTS free_builds_player ON free_builds(player_id)`,
+  // 🧪 sensors invented by students (worker/sensors.ts). seen: the owner looked at it
+  `CREATE TABLE IF NOT EXISTS my_sensors (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    design TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0
+  )`,
+  'CREATE INDEX IF NOT EXISTS my_sensors_player ON my_sensors (player_id)',
+  // 🔔 the devices of the owner that want a notification (worker/push.ts)
+  'CREATE TABLE IF NOT EXISTS owner_push (endpoint TEXT PRIMARY KEY, at INTEGER NOT NULL)',
   // 🎮 chapter games of My school book (games.ts): one row for each student and chapter. data: src/modules/work.ts
   `CREATE TABLE IF NOT EXISTS game_work (
     player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,

@@ -2,6 +2,10 @@ import { BREADBOARD } from './lessonsBreadboard'
 import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
+import { EASY_START, MUST_TRY } from './extras'
+import * as easy from './easy/lessons'
+import { EASY_AFTER, EASY_MISSIONS } from './easy/missions'
+import { withTries } from './mustTry'
 import { BOOK_MISSIONS } from './book'
 import { COURSES, COURSE_MISSIONS, coursePlace } from './course'
 import { QUICK_CHAPTERS, QUICK_TESTS, isQuickTest, quickPlace } from './course/quick'
@@ -18,8 +22,10 @@ export type PathItem =
   | { kind: 'lesson'; id: string; title: string; lesson: LessonData }
 
 const mission = (id: string): PathItem => {
-  const m = MISSIONS.find((x) => x.id === id)
+  let m = MISSIONS.find((x) => x.id === id) ?? EASY_MISSIONS.find((x) => x.id === id)
   if (!m) throw new Error(`Unknown mission: ${id}`)
+  if (EASY_START && EASY_AFTER[id]) m = { ...m, lesson: EASY_AFTER[id] }
+  if (MUST_TRY) m = withTries(m)
   return { kind: 'mission', id, title: m.title, mission: m }
 }
 
@@ -30,8 +36,8 @@ const lesson = (id: string, data: LessonData): PathItem => ({
   lesson: data,
 })
 
-const MAIN_PATH: PathItem[] = [
-  lesson('learn-wires', WIRES), // hands only: how to connect, and why
+// the first steps, right after "how to connect"
+const USUAL_FIRST: PathItem[] = [
   mission('glow'),
   lesson('learn-plus-minus', PLUS_MINUS), // now the names: +, − and GND
   lesson('learn-voltage-current', VOLTAGE_CURRENT),
@@ -41,10 +47,28 @@ const MAIN_PATH: PathItem[] = [
   mission('series'),
   mission('parallel'),
   mission('ohm'),
+]
+// 🌱 easier: after every lesson comes a mission, because students stopped where two lessons came in a row
+const EASY_FIRST: PathItem[] = [
+  mission('glow'),
+  mission('first-alarm'),
+  lesson('learn-plus-minus', easy.PLUS_MINUS),
+  mission('protect'),
+  lesson('learn-voltage-current', easy.VOLTAGE_CURRENT),
+  mission('fast-fan'),
+  lesson('learn-resistors', easy.RESISTORS),
+  mission('ohm'),
+  lesson('learn-series-parallel', easy.SERIES_PARALLEL),
+  mission('series'),
+  mission('parallel'),
+]
+const MAIN_PATH: PathItem[] = [
+  lesson('learn-wires', WIRES), // hands only: how to connect, and why
+  ...(EASY_START ? EASY_FIRST : USUAL_FIRST),
   lesson('learn-switches', SWITCHES),
   mission('switch'),
   mission('lock'),
-  lesson('learn-meter', MULTIMETER),
+  lesson('learn-meter', EASY_START ? easy.MULTIMETER : MULTIMETER),
   mission('detective'),
   lesson('learn-pots', POTENTIOMETERS),
   mission('dimmer'),
@@ -66,6 +90,7 @@ const MAIN_PATH: PathItem[] = [
   lesson('learn-breadboard', BREADBOARD),
   mission('first-breadboard'),
   lesson('learn-arduino', ARDUINO),
+  ...(EASY_START ? [lesson('learn-gnd', easy.GND)] : []),
   lesson('learn-sketch', SKETCH),
   mission('first-sketch'),
   lesson('learn-pins-code', PINS_CODE),
@@ -165,7 +190,9 @@ const chapterSteps = [...LESSON_PATH, ...courseMissions, ...QUICK_CHAPTERS.flatM
 export const CHAPTER_STEPS = chapterSteps.length
 export const PATH: PathItem[] = [...chapterSteps, ...QUICK_TESTS.map((t) => mission(t.mission.id))]
 // how to connect wires and use a breadboard: also shown in My school book, but only where the owner and the teacher opened them
-export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', 'learn-breadboard', 'first-breadboard']
+export const WIRE_LESSONS = ['learn-wires', 'learn-plus-minus', ...(EASY_START ? ['learn-gnd'] : []), 'learn-breadboard', 'first-breadboard']
+// 🌱 the extra steps of the easier start: a teacher's or the owner's list opens them together with this older step
+export const CAME_WITH: Record<string, string> = EASY_START ? { 'first-alarm': 'glow', 'fast-fan': 'learn-voltage-current', 'learn-gnd': 'learn-breadboard' } : {}
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
 

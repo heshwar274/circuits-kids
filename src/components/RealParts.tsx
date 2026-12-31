@@ -1,3 +1,4 @@
+import { EASY_START } from '../extras'
 import { useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Frame } from './worldKit'
@@ -209,7 +210,8 @@ export default function RealParts({ kind, live, onAct }: { kind: WorldKind; live
   const top = Math.max(spot.panel[1], vis.y0 + 130)
   const controls = [
     ...live.switches.map((c) => ({ kind: 'switch' as const, ...c })),
-    ...live.buttons.map((c) => ({ kind: 'button' as const, ...c })),
+    // (the house at night without a motion sensor: the first button lies under the door mat, see Worlds3)
+    ...live.buttons.slice(EASY_START && kind === 'night' && !has('pir') ? 1 : 0).map((c) => ({ kind: 'button' as const, ...c })),
     ...live.pots.map((c) => ({ kind: 'pot' as const, ...c })),
   ].slice(0, 3)
   const last = top + (controls.length - 1) * 88

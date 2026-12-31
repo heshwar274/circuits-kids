@@ -2,6 +2,28 @@ import type { Circuit } from './missions'
 
 // Made by scripts/make-finished.ts (npm run make:finished). Do not change by hand.
 export const FINISHED_CIRCUITS: Record<string, Circuit> = {
+  'first-alarm': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 50, y: 214, volts: 9 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'btn', type: 'button', x: 160, y: 80, pressed: false },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'btn.b', bends: [{ x: 244, y: 172 },{ x: 254, y: 172 }] },
+      { from: 'bz.pos', to: 'btn.a', bends: [{ x: 72, y: 172 },{ x: 166, y: 172 }] },
+      { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 56, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'fast-fan': {
+    parts: [
+      { key: 'bat', type: 'battery', x: -10, y: 188, volts: 9 },
+      { key: 'm', type: 'motor', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'm.b', to: 'bat.pos', bends: [{ x: 110, y: 162 },{ x: 184, y: 162 }] },
+      { from: 'bat.neg', to: 'm.a', bends: [{ x: -4, y: 162 },{ x: 70, y: 162 }] },
+    ],
+  },
   glow: {
     parts: [
       { key: 'bat', type: 'battery', x: -30, y: 249, volts: 9 },

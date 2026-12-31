@@ -246,3 +246,13 @@ body {
   .td-wave { opacity: 1; }
   .td-knob { transform: translateX(13px); }
 }
+
+/* 📄 the report of a student: one sheet of A4 */
+@page report { size: A4 portrait; margin: 9mm; }
+.report-sheet { page: report; }
+.report-sheet > article { zoom: 0.76; }
+
+/* 🧪 the YES line of an invented sensor: only the big handle is drawn, the bar is behind it */
+.sensor-line { appearance: none; background: transparent; cursor: grab; height: 100%; }
+.sensor-line::-webkit-slider-thumb { appearance: none; width: 28px; height: 52px; border-radius: 10px; background: #f59e0b; border: 4px solid #0f172a; }
+.sensor-line::-moz-range-thumb { width: 22px; height: 46px; border-radius: 10px; background: #f59e0b; border: 4px solid #0f172a; }

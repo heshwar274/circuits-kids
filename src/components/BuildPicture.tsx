@@ -25,7 +25,7 @@ export default function BuildPicture({ board, className = '' }: { board: string;
   return (
     <svg viewBox={pic.view} className={`rounded-xl bg-sky-50 ring-1 ring-sky-100 ${className}`} aria-hidden="true">
       {pic.boxes.map(({ p, x, y, w, h }) => {
-        const emoji = LOOK.get(p.type)?.emoji
+        const emoji = p.design?.emoji ?? LOOK.get(p.type)?.emoji
         const size = Math.min(w, h) * 0.62
         return (
           <g key={p.id}>

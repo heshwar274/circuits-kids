@@ -1,3 +1,4 @@
+import { EASY_START } from '../extras'
 import type { SessionText } from './types'
 
 // ======================================================================
@@ -46,7 +47,7 @@ export const CODING_SESSIONS: SessionText[] = [
   // ---------- 1 ----------
   {
     title: 'What is a program?',
-    steps: ['learn-arduino', 'learn-sketch', 'first-sketch'],
+    steps: EASY_START ? ['learn-arduino', 'learn-gnd', 'learn-sketch', 'first-sketch'] : ['learn-arduino', 'learn-sketch', 'first-sketch'],
     hook: 'A robot is standing at your classroom door. It does exactly what you say, and nothing else. What instructions would bring it to your desk? Say them one at a time. What happens if you forget one?',
     ideas: [
       { title: 'Algorithm', text: 'An algorithm is a list of steps in the right order. A recipe is an algorithm. So is the way to your school. A program is an algorithm written in a language a computer can follow.' },

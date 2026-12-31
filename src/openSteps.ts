@@ -6,7 +6,7 @@ import { chapterItems } from './badges'
 import { COURSES } from './course'
 import type { Course } from './course/kit'
 import { BASICS, quickUnits } from './course/quick'
-import { LESSON_PATH, MAIN_STEPS, PATH, trackOfStep } from './path'
+import { CAME_WITH, LESSON_PATH, MAIN_STEPS, PATH, trackOfStep } from './path'
 import { CHAPTER_1 } from './rules'
 import { useCircuit } from './store'
 import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
@@ -21,9 +21,15 @@ import { BOOKS, bookGradeOf, bookSteps } from './schoolBooks'
 
 export type OpenSteps = Set<string> | null
 
+// the extra steps of the easier start (path.ts) open together with an older one
+function withNew(open: Set<string>) {
+  for (const [id, older] of Object.entries(CAME_WITH)) if (open.has(older)) open.add(id)
+  return open
+}
+
 export function openSteps(visible: string[] | null | undefined): OpenSteps {
   if (!visible) return null
-  return new Set(visible.flatMap((id) => (id === CHAPTER_1 ? chapterItems(0).map((p) => p.id) : [id])))
+  return withNew(new Set(visible.flatMap((id) => (id === CHAPTER_1 ? chapterItems(0).map((p) => p.id) : [id]))))
 }
 
 // the missions and lessons of a student's own school book ('Class 8' → the Class 8 book)
@@ -49,7 +55,7 @@ function read(access: Access) {
       return cap ? [...[BASICS, ...quickUnits(c.grade)].flatMap((u) => [...u.steps, u.test]), ...c.weeks.slice(0, cap).flatMap((w) => w.ids)] : []
     })
     const more = [...inBooks, ...inCourses]
-    last = { access, steps: access && new Set([...access, ...more]), lessons: access && new Set([...access, ...more.filter((id) => !LESSONS.has(id))]) }
+    last = { access, steps: access && withNew(new Set([...access, ...more])), lessons: access && withNew(new Set([...access, ...more.filter((id) => !LESSONS.has(id))])) }
   }
   return last
 }

@@ -1,12 +1,15 @@
+import { mayInvent } from '../mySensors'
 import Mascot from './Mascot'
 import ThemeButton from './ThemeButton'
 import { useScreenTheme } from '../theme'
-import { FREE, canUse } from '../access'
+import { FREE, LAB, canUse } from '../access'
 import { classSteps, useAccess, useTeacherSteps } from '../openSteps'
 import type { Player } from '../auth'
 import { BadgeShelf } from './Badges'
 import { chapterItems } from '../badges'
 import { coursePlace } from '../course'
+import { EASY_START } from '../extras'
+import GoalCard from './GoalCard'
 import MyAccount from './MyAccount'
 import InstallButton from './InstallButton'
 import { RemindCard } from './RemindMe'
@@ -22,13 +25,16 @@ type HomeProps = {
   onFreeBuild: () => void
   onSchoolBook: () => void
   onCourse: () => void
+  onSensorLab: () => void
   onLogout: () => void
 }
 
 // the first screen: the big choices
-export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onCourse, onLogout }: HomeProps) {
+export default function Home({ completed, player, onClasses, onFreeBuild, onSchoolBook, onCourse, onSensorLab, onLogout }: HomeProps) {
   const open = useTeacherSteps()
-  const freeOpen = canUse(useAccess(), FREE) // 🔑 locked: the tap shows "Access denied"
+  const access = useAccess()
+  const labOpen = canUse(access, LAB) // 🔑 only where the owner ticked it
+  const freeOpen = canUse(access, FREE) // 🔑 locked: the tap shows "Access denied"
   const path = classSteps(open) // a class sees only what its teacher opened
   const doneCount = path.filter((p) => completed.includes(p.id)).length
   const dark = useScreenTheme((s) => s.dark)
@@ -81,12 +87,13 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
         <div className="mt-6 flex items-end gap-2">
           <Mascot happy={path.length > 0 && doneCount === path.length} />
           <p className="mb-10 max-w-sm rounded-2xl rounded-bl-none border-4 border-sky-300 bg-white px-4 py-2 text-base font-bold text-slate-700 shadow">
-            {player ? `Hi ${player.username}! ` : 'Hi! '}{courseFirst ? 'Your Arduino course is ready. Start there!' : 'Want to open your Lessons, or invent your own circuit in Free Build?'}
+            {player ? `Hi ${player.username}! ` : 'Hi! '}{courseFirst ? 'Your Arduino course is ready. Start there!' : EASY_START ? 'What shall we build today?' : 'Want to open your Lessons, or invent your own circuit in Free Build?'}
           </p>
         </div>
 
         {player && <UnsentNote />}
         {player && <RemindCard key={player.id} playerId={player.id} />}
+        {player && EASY_START && !courseFirst && <GoalCard />}
 
         <div className="mt-8 grid w-full grid-cols-1 gap-6 sm:grid-cols-2">
           <button
@@ -110,6 +117,17 @@ export default function Home({ completed, player, onClasses, onFreeBuild, onScho
             <span className="text-base font-bold text-slate-600">Every part unlocked. Make any circuit you like!</span>
             {news > 0 && <span className="rounded-full bg-white px-4 py-1 font-extrabold text-violet-700">💬 News from your teacher</span>}
           </button>
+
+          {player && freeOpen && labOpen && mayInvent(completed) && (
+            <button
+              onClick={onSensorLab}
+              className="flex flex-col items-center gap-3 rounded-3xl border-4 border-white bg-cyan-200 p-8 shadow-lg transition hover:-translate-y-1 hover:bg-cyan-100 active:scale-95 sm:col-span-2"
+            >
+              <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl">🧪</span>
+              <span className="text-3xl font-extrabold text-slate-800">My sensor lab</span>
+              <span className="text-base font-bold text-slate-600">Invent your own sensor and use it with an Arduino</span>
+            </button>
+          )}
 
           {showCourse && (
           <button

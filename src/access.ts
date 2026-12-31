@@ -1,6 +1,6 @@
 // ======================================================================
 // 🔑 What a person may open: chosen only by the owner (/admin → 🔑 Access). Shared by the app and the server.
-// null = everything, also what is made later, but never 📖 My school book, 🤖 the Arduino courses and 📱 the real phone: these open only where they are ticked. Otherwise a list with:
+// null = everything, also what is made later, but never 📖 My school book, 🤖 the Arduino courses, 📱 the real phone and 🆕 the new things: these open only where they are ticked. Otherwise a list with:
 //   a step id of the Classes page ('glow')    'book:7:3'   = Class 7 book, chapter 3, with its game
 //   'course:7:12' = Class 7 Arduino course up to week 12    'free' = 🎨 Free Build    'uno' = ⬆ upload to a real Arduino    'phone' = 📱 a real phone controls the ESP32 on the screen
 // ======================================================================
@@ -11,10 +11,29 @@ export const DENIED = 'Access denied. Please contact the admin.'
 export const FREE = 'free'
 export const UNO = 'uno'
 export const PHONE = 'phone'
+// 🆕 new things, locked for everybody until the owner ticks them
+export const GUIDES = 'new:guides' // teachers: chapter guides, games on the projector
+export const PLANS = 'new:plans' // teachers: lesson plans, worksheets, chapter tests
+export const FILMS = 'new:films' // teachers: the whole chapter in one period
+export const PRO = 'new:pro' // teachers: 5 technologies for each chapter
+export const REPORT = 'new:report' // teachers and schools: one page about a student
+export const LAB = 'new:lab' // students: my sensor lab
+export const START = 'new:start' // students: easier first steps, "What do you want to build?"
+export const TRIES = 'new:tries' // students: must-try experiments and the "What if?" quiz
+export const NEW_THINGS = [
+  { key: START, emoji: '🌱', name: 'Easier first steps', for: 'students', about: 'Shorter first lessons, 2 more missions, and “What do you want to build?”' },
+  { key: LAB, emoji: '🧪', name: 'My sensor lab', for: 'students', about: 'Invent own sensors. Comes after half of Chapter 5. Needs 🎨 Free Build' },
+  { key: TRIES, emoji: '🔬', name: 'Must-try experiments', for: 'students', about: '3 experiments and a “What if?” quiz. A sample in 3 missions' },
+  { key: REPORT, emoji: '📄', name: 'Student report', for: 'teachers', about: 'One page about a student, to print for the parents' },
+  { key: GUIDES, emoji: '🎮', name: 'Chapter game guides', for: 'teachers', about: 'Prepare a chapter game, and show it on the projector' },
+  { key: PLANS, emoji: '🗓️', name: 'Lesson plans and tests', for: 'teachers', about: 'Class 7: lessons. Class 8: also worksheets and 25-mark tests' },
+  { key: FILMS, emoji: '🎬', name: 'Chapter films', for: 'teachers', about: 'A whole chapter in one period: Chapters 1 to 3 of every class' },
+  { key: PRO, emoji: '🚀', name: 'Beyond the book', for: 'teachers', about: '5 technologies for every chapter' },
+] as const
 export const bookKey = (grade: number, chapter: number) => `book:${grade}:${chapter}`
 export const courseKey = (grade: number, week: number) => `course:${grade}:${week}`
 
-export const canUse = (access: Access, key: string) => (access === null ? !/^((book|course):|phone$)/.test(key) : access.includes(key))
+export const canUse = (access: Access, key: string) => (access === null ? !/^((book|course|new):|phone$)/.test(key) : access.includes(key))
 // 📖 is at least one chapter of the school book open?
 export const hasBook = (access: Access | undefined) => !!access?.some((k) => k.startsWith('book:'))
 // 🤖 is at least one week of an Arduino course open?

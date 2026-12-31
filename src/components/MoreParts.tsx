@@ -674,6 +674,21 @@ export function SensorModule(props: SensorProps) {
   return <g transform={`translate(${props.x}, ${props.y})`}>{inner}</g>
 }
 
+// 🧪 a sensor the student invented: its picture and name on a small board
+export function OwnSensor({ x, y, design, powered, reading, rotation = 0 }: { x: number; y: number; design?: { name: string; emoji: string }; powered: boolean; reading?: string; rotation?: number }) {
+  const name = design?.name ?? ''
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <Slab x={6} y={6} w={98} h={56} rx={6} fill="#0e7490" edge="#164e63" depth={6} sheen={0.5} />
+      <text x="55" y="29" fontSize="21" textAnchor="middle" transform={`rotate(${-rotation} 55 22)`}>{design?.emoji}</text>
+      <Print x={55} y={43} text={name.length > 16 ? `${name.slice(0, 15)}…` : name} rotation={rotation} size={9} />
+      <circle cx="96" cy="14" r="3" fill={powered ? '#4ade80' : '#450a0a'} />
+      {PINS3(rotation)}
+      {powered && <Reading x={55} text={reading} rotation={rotation} />}
+    </g>
+  )
+}
+
 // ======================================================================
 // Servo: an SG90 micro servo (translucent blue) with a white arm
 // ======================================================================

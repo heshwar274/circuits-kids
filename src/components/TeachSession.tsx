@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { allSlides } from '../missions'
 import { canSpeak, narrate, splitSentences } from '../narrator'
 import { CHAPTERS } from '../path'
 import { demoCode, pagesOf } from '../teach'
@@ -156,7 +157,7 @@ export default function TeachSession({ session, className, taught, onTaught, onC
         return (
           <div className="mx-auto max-w-3xl space-y-5 text-center">
             <ul className={`${box} text-left`}>
-              {page.item.lesson.slides.map((s) => (
+              {allSlides(page.item.lesson).map((s) => (
                 <li key={s.title}>▸ {s.title}</li>
               ))}
             </ul>

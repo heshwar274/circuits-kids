@@ -10,7 +10,9 @@ import { allowTry, triesUsedUp, clearTries, ensureSchema } from './db'
 import { checkPassword, hashPassword, randomId, randomToken, sameText, sha256, sign } from './crypto'
 import type { Env } from './env'
 import { buildNews, copyBuild, deleteBuild, myBuild, myBuilds, renameBuild, saveBuild, seenBuilds } from './builds'
-import { FREE } from '../src/access'
+import { FREE, LAB } from '../src/access'
+import { deleteSensor, mySensors, newSensors, ownerSaw, ownerSensors, saveSensor } from './sensors'
+import { ownerNews, pushOn, tellOwner } from './push'
 import { allOpinions, myGames, myOpinions, saveGame, saveOpinion } from './games'
 import { ADMIN_ACCESS_ROUTES, accessOf, codeFull, guestAccess, hasSpot, lookUpCode, mustHave, typedCode } from './access'
 import { DAY, MAX_PROGRESS_BYTES, Problem, SESSION_DAYS, today, cookieToken, friendlyPassword, ip, json, oneOf, readBody, sessionCookie, str } from './http'
@@ -89,7 +91,7 @@ function cleanProgress(raw: unknown): Progress {
   const boards: Record<string, string> = {}
   if (p.boards && typeof p.boards === 'object')
     for (const [k, v] of Object.entries(p.boards)) if (typeof v === 'string' && k.length <= 80 && v.length <= MAX_BOARD) boards[k] = v
-  return { completed: ids(p.completed), codes, boards, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen), marks: ids(p.marks).slice(0, 1000) }
+  return { completed: ids(p.completed), codes, boards, libraries: ids(p.libraries), badgesSeen: ids(p.badgesSeen), marks: ids(p.marks).slice(0, 1000), ...(typeof p.goal === 'string' && p.goal.length <= 20 ? { goal: p.goal } : {}) }
 }
 
 const emptyProgress = (): Progress => ({ completed: [], codes: {}, boards: {}, libraries: [], badgesSeen: [], marks: [] })
@@ -115,6 +117,7 @@ async function saveProgress(env: Env, playerId: string, incoming: Progress, titl
     libraries: incoming.libraries,
     badgesSeen: [...new Set([...(old.badgesSeen ?? []), ...(incoming.badgesSeen ?? [])])],
     marks: [...new Set([...(old.marks ?? []), ...(incoming.marks ?? [])])].slice(0, 1000),
+    goal: incoming.goal ?? old.goal,
   }
   // no room left? the stars and the code matter most: leave the circuits out
   if (JSON.stringify(merged).length > MAX_PROGRESS_BYTES) merged.boards = {}
@@ -368,7 +371,7 @@ async function deleteAccount(req: Request, env: Env): Promise<Response> {
 
 async function removePlayer(env: Env, id: string) {
   await env.DB.batch(
-    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'game_work', 'opinions', 'reset_codes', 'student_push'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
+    ['sessions', 'progress', 'finished', 'how_written', 'free_builds', 'my_sensors', 'game_work', 'opinions', 'reset_codes', 'student_push'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)).concat(env.DB.prepare('DELETE FROM players WHERE id = ?').bind(id)),
   )
 }
 
@@ -503,6 +506,13 @@ async function freeBuilder(req: Request, env: Env): Promise<string> {
   await mustHave(env, p, FREE)
   return p.id
 }
+// 🧪 the sensor lab: only where the owner ticked it
+async function inventor(req: Request, env: Env): Promise<string> {
+  const p = await currentPlayer(req, env)
+  await mustHave(env, p, FREE)
+  await mustHave(env, p, LAB)
+  return p.id
+}
 
 type Route = (req: Request, env: Env) => Promise<Response>
 const ROUTES: Record<string, Route> = {
@@ -529,6 +539,19 @@ const ROUTES: Record<string, Route> = {
   'POST /api/builds/copy': async (req, env) => json(await copyBuild(env, await freeBuilder(req, env), (await readBody<{ id: string }>(req)).id)),
   'POST /api/builds/delete': async (req, env) => json(await deleteBuild(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
   'POST /api/builds/seen': async (req, env) => json(await seenBuilds(env, (await currentPlayer(req, env)).id)),
+  // 🧪 sensors a student invents
+  'GET /api/sensors': async (req, env) => json(await mySensors(env, (await currentPlayer(req, env)).id)),
+  'POST /api/sensors/save': async (req, env) => {
+    const id = await inventor(req, env)
+    return json(await saveSensor(env, id, (await loadProgress(env, id)).completed, await readBody(req)))
+  },
+  'POST /api/sensors/delete': async (req, env) => json(await deleteSensor(env, (await currentPlayer(req, env)).id, (await readBody<{ id: string }>(req)).id)),
+  'GET /api/admin/sensors': async (req, env) => (await requireAdmin(req, env), json(await ownerSensors(env))),
+  'POST /api/admin/sensors-seen': async (req, env) => (await requireAdmin(req, env), json(await ownerSaw(env, await readBody(req)))),
+  'GET /api/admin/push-key': async (req, env) => (await requireAdmin(req, env), json(await pushKey(env))),
+  'POST /api/admin/push': async (req, env) => (await requireAdmin(req, env), json(await pushOn(env, await readBody(req)))),
+  'POST /api/admin/push-test': async (req, env) => (await requireAdmin(req, env), json(await tellOwner(env))),
+  'GET /api/admin/news': async (req, env) => (await requireAdmin(req, env), json(await newSensors(env))),
   'POST /api/account/password': changePassword,
   'POST /api/account/email': setEmail,
   'POST /api/account/delete': deleteAccount,
@@ -536,7 +559,7 @@ const ROUTES: Record<string, Route> = {
   'POST /api/account/grade': setGrade,
   // 🔔 one message a day
   'GET /api/remind/key': async (_req, env) => json(await pushKey(env)),
-  'GET /api/remind': async (req, env) => json(await remindWords(env, (await currentPlayer(req, env)).id)),
+  'GET /api/remind': async (req, env) => json((await ownerNews(req, env)) ?? (await remindWords(env, (await currentPlayer(req, env)).id))),
   'POST /api/remind': async (req, env) => json(await setRemind(env, (await currentPlayer(req, env)).id, await readBody(req))),
   'POST /api/build': buildForUno,
   // 🔑 what is open without a code (guests); is this code right?

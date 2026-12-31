@@ -72,7 +72,7 @@ export type Finished = { circuit: Circuit; program?: Program; code?: string }
 
 export function finishedMission(m: Mission): Finished | null {
   // (🐞 missions come with their circuit already built)
-  const circuit = m.circuit ?? FINISHED_CIRCUITS[m.id]
+  const circuit = (m.partBuilt ? undefined : m.circuit) ?? FINISHED_CIRCUITS[m.id]
   if (!circuit) return null
   return { circuit, program: SOLUTIONS[m.id], code: FINISHED_CODE[m.id] }
 }

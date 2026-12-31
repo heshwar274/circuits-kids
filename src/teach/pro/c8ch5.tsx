@@ -1,0 +1,55 @@
+import { E } from '../../modules/game/art'
+import { mix } from '../../modules/game/ease'
+import { range } from '../../modules/game/tools'
+import { mod, sway } from '../films/tools'
+import { At, Car, Flow, Line, S, Scr, Sky, T } from './kit'
+import type { Pro } from './types'
+
+const PRO: Pro = [
+  {
+    e: '🤏', name: 'A robot hand that holds an egg', job: 'robot', wiki: 'Soft robotics', proof: ['compliant', 'pneumatic', 'surgery'],
+    draw: (t, k) => { const g = k[1] * (0.4 + 0.6 * sway(t, 1)); return <g><Sky c="lab" /><rect x={110} y={24} width={80} height={30} rx={6} fill="#475569" /><S k={k[0]}>{[-1, 1].map((d) => <path key={d} d={`M${150 + d * 30} 54Q${150 + d * mix(64, 60, g)} 100 ${150 + d * mix(70, 30, g)} 150`} stroke="#fb7185" strokeWidth="22" fill="none" strokeLinecap="round" />)}<T x={62} y={150}>rubber fingers</T></S><E x={150} y={160} s={48}>🥚</E><S k={k[1]}><Flow d="M150 6V54" t={t} c="#38bdf8" /><T x={286} y={40}>air blows: they bend</T></S><S k={k[2]}><Scr x={250} y={80} w={180} h={86}><Line x={258} y={88} w={164} h={70} f={(u) => 0.75 * Math.min(1, u * 3) + 0.03 * Math.sin(u * 40 + t)} /><path d="M258 100H422" stroke="#ef4444" strokeWidth="2" strokeDasharray="6 4" /></Scr><T x={350} y={188}>force: 0.6 N, stop</T></S><T x={150} y={228} k={k[3]} ok>tomato, glass, hand: unhurt</T></g> },
+    how: [['Fingers without bones', 'A force can move, stop, turn or deform things. A steel gripper deforms an egg very well. So these fingers are of rubber.'], ['Air bends them', 'Inside are small rooms for air. When air is blown in, one side gets longer, and the finger bends around the egg by itself.'], ['Feel how strong', 'Sensors in the skin measure the force. When it is enough to hold, the robot stops.'], ['It fits every form', 'It needs no exact plan of the egg. The soft finger adapts, like yours.']],
+    num: ['0.6 N', 'About so much an egg weighs, and a little more force holds it. It breaks at about 40 newtons, if you press evenly.'],
+    uses: ['🍅 Picking fruit', '📦 Packing glass', '🏥 Tools inside the body', '🐠 Catching sea animals without hurting them'],
+    hard: 'Rubber tears, gets old and is never quite where the computer thinks. Soft and exact at the same time is very hard.',
+    think: 'What must be held softly where you live: mangoes, birds, old books, people? Design the fingers.',
+  },
+  {
+    e: '🛑', name: 'Brakes that think', job: 'auto', wiki: 'Anti-lock braking system', proof: ['wheel', 'skid', 'steer', 'sensor'],
+    draw: (t, k) => <g><Sky c="day" /><rect y={74} width={460} height={64} fill="#64748b" /><rect y={164} width={460} height={64} fill="#64748b" /><T x={70} y={54} k={k[0]} no>wheel stands: it slides</T><S k={k[0]}><At x={mix(60, 400, Math.min(1, mod(t, 5) / 2.6))} y={124} s={0.8}><Car x={0} y={0} c="#dc2626" /></At></S><S k={k[1]}><At x={mix(60, 280, Math.min(1, mod(t, 5) / 2.6))} y={214} s={0.8}><Car x={0} y={0} c="#2563eb" t={Math.min(mod(t, 5), 2.6)} /></At><T x={100} y={154}>brake, let go, brake</T></S><S k={k[2]}><Scr x={330} y={8} w={118} h={56}><path d={`M336 50${range(8).map(() => 'l7 -30l6 30').join('')}`} stroke="#4ade80" strokeWidth="3" fill="none" strokeDashoffset={-t * 30} strokeDasharray="200 8" /></Scr><T x={254} y={26}>15× a second</T></S><T x={370} y={154} k={k[3]} ok>shorter, and it steers</T></g>,
+    how: [['A sliding wheel is a bad brake', 'Brakes use friction. Whoever brakes hard makes the wheel stand still. Then it slides, and sliding friction is smaller than static friction.'], ['Brake, let go, brake', 'A sensor sees that a wheel is about to stop. The computer lets go for a moment, so that it turns, and brakes again.'], ['Fifteen times a second', 'You feel it as a trembling under the foot. No person could do it so fast.'], ['You can still steer', 'A turning wheel can also go around a curve. So you brake AND drive around the child.']],
+    num: ['0.8 → 0.6', 'So much weaker the grip of rubber on a dry road can become when the wheel slides. On wet roads it is worse.'],
+    uses: ['🚗 All new cars in India', '🏍️ Motorcycles over 125 cc', '✈️ Planes when landing', '🚚 Trucks that would bend in the middle'],
+    hard: 'On sand or gravel a standing wheel digs in and stops earlier. No rule is best for every ground.',
+    think: 'Where do you want much friction, where none? Find something where both must be possible, and switchable.',
+  },
+  {
+    e: '🛰️', name: 'An engine as weak as a sheet of paper', job: 'space', wiki: 'Ion thruster', proof: ['xenon', 'electric', 'ions', 'Dawn'],
+    draw: (t, k) => <g><Sky c="night" /><rect x={90} y={86} width={130} height={80} rx={6} fill="#475569" stroke="#cbd5e1" strokeWidth="3" /><S k={k[0]}>{range(8).map((i) => <circle key={i} cx={106 + (i % 4) * 18} cy={106 + Math.floor(i / 4) * 34 + sway(t + i) * 6} r={6} fill="#a78bfa" />)}<T x={112} y={62}>gas gets a charge</T></S><S k={k[1]}><path d="M190 90V162" stroke="#ef4444" strokeWidth="5" strokeDasharray="6 5" /><path d="M208 90V162" stroke="#3b82f6" strokeWidth="5" strokeDasharray="6 5" /><T x={226} y={194}>two grids: + and −</T></S><S k={k[2]}>{range(12).map((i) => <circle key={i} cx={216 + mod(t * 190 + i * 60, 230)} cy={98 + (i * 23) % 58} r={3.5} fill="#7dd3fc" />)}<T x={350} y={74}>50 km a second!</T></S><S k={k[3]}><path d="M84 126H30m12 -9l-12 9l12 9" stroke="#4ade80" strokeWidth="6" fill="none" /><T x={96} y={226} ok>tiny push, for years</T></S></g>,
+    how: [['Give the gas a charge', 'You know forces that act without touching: magnetic, gravitational and electrostatic. The last one moves this engine. First the gas xenon gets an electric charge.'], ['Two grids with high voltage', 'Behind it are two grids, one positive, one negative. They pull the charged particles, without touching them.'], ['Out at 50 kilometres a second', 'The particles shoot out much faster than from any fire. The probe is pushed the other way.'], ['Little, but for years', 'The push is as weak as a sheet of paper on your hand. But without air nothing brakes. After months it is very fast.']],
+    num: ['0.09 N', 'So weak was the push of a famous one. In the end it had made the probe faster by over 40,000 km/h.'],
+    uses: ['☄️ Probes to asteroids', '📡 Thousands of internet satellites hold their height with it', '🧲 The same force cleans dust from smoke', '🖨️ And brings the powder to the paper in a printer'],
+    hard: 'From the ground it lifts nothing. And its grids are slowly eaten by the particles. The rare gas is expensive: some now use krypton or argon.',
+    think: 'A very small force for a very long time: what in your life or in nature works like this?',
+  },
+  {
+    e: '⚖️', name: 'Weighing yourself where nothing weighs', job: 'space', wiki: 'Weightlessness', proof: ['free fall', 'astronaut', 'aircraft', 'bone'],
+    draw: (t, k) => { const u = mod(t, 6) / 6; const y = 150 - Math.sin(u * Math.PI) * 80; const y2 = Math.sin(t * 2.2) * 26; return <g><Sky c="day" /><path d="M20 150Q130 -10 240 150" stroke="#0369a1" strokeWidth="3" strokeDasharray="7 6" fill="none" opacity={k[0]} /><E x={mix(24, 236, u)} y={y} s={42} turn={mix(0, 90, u)}>✈️</E><T x={128} y={196} k={k[0]}>plane falls like a ball</T><T x={128} y={228} k={k[1]}>inside: 22 s without weight</T><S k={k[2]}><rect x={296} y={36} width={130} height={14} fill="#475569" /><path d={`M360 50${range(8).map((i) => `L${360 + (i % 2 ? 12 : -12)} ${56 + i * (4 + (y2 + 26) / 14)}`).join('')}L360 ${100 + y2}`} stroke="#64748b" strokeWidth="3" fill="none" /><g transform={`translate(0 ${y2})`}><circle cx={360} cy={112} r={12} fill="#c98a55" /><rect x={344} y={124} width={32} height={36} rx={8} fill="#f97316" /></g><T x={372} y={212}>swing on a spring</T></S><T x={360} y={238} k={k[3]} ok>slow swing = much mass</T></g> },
+    how: [['Fall together', 'On a scale you press because the Earth pulls you and the floor stops you. If the floor falls with you, the scale shows zero. This plane flies like a thrown ball.'], ['Floating for 22 seconds', 'So everybody in it floats. The Earth still pulls: weight as we feel it is gone, gravity is not.'], ['But the mass stays', 'In the space station a scale is useless. So the astronaut sits on a spring and swings. Much mass swings slowly.'], ['Calculate the mass', 'From the time of one swing the computer calculates the mass. It is the same as on the Earth, or on the Moon.']],
+    num: ['about 90 %', 'So much of the gravity of the ground is still there at the height of the space station. It falls around the Earth all the time.'],
+    uses: ['👩‍🚀 Training of astronauts, also for Gaganyaan', '🔥 Studying round flames', '🧪 Mixing metals that never mix here', '🦴 Learning about weak bones'],
+    hard: 'Without weight bones lose about one percent a month. Astronauts must do two hours of sport a day, tied to the machine.',
+    think: 'Which game or sport would you invent for a room without weight? What are its rules?',
+  },
+  {
+    e: '🌊', name: 'A robot that flies through the sea', job: 'ocean', wiki: 'Underwater glider', proof: ['buoyancy', 'wings', 'ocean', 'temperature'],
+    draw: (t, k) => { const u = mod(t, 8) / 8; const down = u < 0.5; const x = mix(30, 420, u); const y = down ? mix(70, 200, u * 2) : mix(200, 70, (u - 0.5) * 2); return <g><Sky c="sea" /><path d="M0 40Q58 30 115 40T230 40T345 40T460 40V0H0Z" fill="#e0f2fe" /><path d="M30 70L225 200L420 70" stroke="#e0f2fe" strokeWidth="2.5" strokeDasharray="6 6" fill="none" opacity={k[2]} /><g transform={`translate(${x} ${y}) rotate(${down ? 30 : -30})`}><rect x={-34} y={-9} width={68} height={18} rx={9} fill="#fde047" stroke="#854d0e" strokeWidth="3" /><path d="M-6 -9L-20 -26M-6 9L-20 26" stroke="#854d0e" strokeWidth="6" /><circle cx={22} cy={0} r={4 + (down ? 0 : 4) * k[1]} fill="#0ea5e9" /></g><T x={84} y={226} k={k[0]}>no propeller</T><T x={230} y={90} k={k[1]}>{down ? 'smaller: it sinks' : 'bigger: it rises'}</T><T x={350} y={226} k={k[2]}>wings make it go forward</T><T x={376} y={24} k={k[3]} ok>8 months at sea</T></g> },
+    how: [['No propeller', 'A thing floats when the water it pushes away weighs as much as itself. With this law alone a robot can swim across an ocean.'], ['Make yourself bigger or smaller', 'A pump pushes some oil into a bubble outside. The robot gets bigger, but not heavier: the buoyant force grows and it rises. Oil back in: it sinks.'], ['Wings turn it into a way', 'Small wings change up and down into forward, like a paper plane. In a zigzag it goes through the sea.'], ['Months with one battery', 'The pump works only at the turning points. At the top it sends its numbers by satellite.']],
+    num: ['0.5 litre', 'So little oil decides if a robot of 60 kilograms rises or sinks.'],
+    uses: ['🌀 Warm water that feeds cyclones', '🐋 Listening to whales', '🛢️ Finding oil spills', '🌧️ The Bay of Bengal and the monsoon'],
+    hard: 'It is as slow as a walker. A strong current takes it along. And barnacles grow on it and make it heavy.',
+    think: 'Fish do the same with a bubble of gas. Which machine could you build that moves only by changing its size or its weight?',
+  },
+]
+export default PRO

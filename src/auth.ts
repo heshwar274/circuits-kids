@@ -68,6 +68,7 @@ function joinProgress(theirs: Progress, mine: Progress): Progress {
     libraries: mine.libraries ?? theirs.libraries ?? [],
     badgesSeen: [...new Set([...(theirs.badgesSeen ?? []), ...(mine.badgesSeen ?? [])])],
     marks: [...new Set([...(theirs.marks ?? []), ...(mine.marks ?? [])])],
+    goal: mine.goal ?? theirs.goal,
   }
 }
 
@@ -189,6 +190,7 @@ function fillBoard(p: Progress, alsoGoHome: boolean) {
   useCircuit.setState({
     completed: p.completed.filter((id) => PATH.some((x) => x.id === id)),
     libraries: p.libraries ?? [],
+    goal: p.goal ?? null,
     ...(alsoGoHome ? { screen: 'home' as const, step: -1 } : {}),
   })
   useAuth.setState({ marks: p.marks ?? [] })
@@ -509,6 +511,10 @@ useCircuit.subscribe((state, prev) => {
   let dirty = false
   if (state.completed !== prev.completed) {
     progress = { ...progress, completed: [...new Set([...progress.completed, ...state.completed])] }
+    dirty = true
+  }
+  if (state.goal !== prev.goal) {
+    progress = { ...progress, goal: state.goal ?? undefined }
     dirty = true
   }
   if (state.libraries !== prev.libraries) {

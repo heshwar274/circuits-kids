@@ -237,7 +237,7 @@ const out: Record<string, Circuit> = {}
 let failures = 0
 for (const item of PATH) {
   // (a 🐞 mission of a course starts with its own finished circuit)
-  if (item.kind !== 'mission' || (item.mission.circuit && item.mission.circuit !== FINISHED_CIRCUITS[item.id])) continue
+  if (item.kind !== 'mission' || (item.mission.circuit && !item.mission.partBuilt && item.mission.circuit !== FINISHED_CIRCUITS[item.id])) continue
   const guide = GUIDES[item.id]
   const stage = guide && (FIRST_STAGE.includes(item.id) ? guide[0] : guide[guide.length - 1])
   if (!stage) {

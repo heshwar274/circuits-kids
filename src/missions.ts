@@ -1,3 +1,4 @@
+import type { Tries, WhatIf } from './mustTry'
 import type { Lab, LabState } from './lab/types'
 import type { Part, PartType } from './store'
 import type { Program } from './program'
@@ -196,9 +197,13 @@ export type QuizQuestion = {
   options: string[]
   answer: number // index of the right option
   explain: string // shown once they get it right
+  pic?: WhatIf // 🧠 a "What if?" question: its little circuit (mustTry.ts)
 }
 
-export type LessonData = { title: string; slides: Slide[]; quiz?: QuizQuestion[] }
+// more: extra slides for curious students, opened from the end of the lesson
+export type LessonData = { title: string; slides: Slide[]; quiz?: QuizQuestion[]; more?: Slide[] }
+// everything a lesson has, for the teacher's pages
+export const allSlides = (l: LessonData): Slide[] => [...l.slides, ...(l.more ?? [])]
 
 export type Mission = {
   id: string
@@ -223,6 +228,8 @@ export type Mission = {
   heater?: boolean // a relay switches a (model) heater: it warms the room, and the room cools down by itself
   lab?: Lab // 🔬 a school-book experiment: the little world of its experiment part
   circuit?: Circuit // 🐞 fix-the-bug missions: the circuit is already built when the mission starts
+  partBuilt?: boolean // ... but wires are still missing: the kid adds them (the finished circuit is drawn from its plan)
+  tries?: Tries // 🔬 must-try experiments: the mission only counts after these and the quiz (mustTry.ts)
 }
 
 // on: the button that makes it happen, off: the button that stops it. Sliders only use the title and the two ends.

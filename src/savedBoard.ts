@@ -1,5 +1,6 @@
 import { TERMINALS } from './store'
 import type { HistoryItem, Part, PartType, TerminalRef, Wire } from './store'
+import { MAX_SENSOR_NAME, cleanDesign } from './mySensors'
 import type { Program } from './program'
 import { joinDraft, splitDraft } from './buildRules'
 import type { BuildLink } from './buildRules'
@@ -50,6 +51,11 @@ export function unpackBoard(text: string | undefined) {
     const s = JSON.parse(text) as Packed
     const parts: Part[] = s.p.map(([type, x, y, more], i) => {
       if (!TERMINALS[type as PartType] || !Number.isFinite(x) || !Number.isFinite(y)) throw new Error('unknown part')
+      if (type === 'mysensor') {
+        const design = cleanDesign(more?.design)
+        if (!design) throw new Error('unknown sensor')
+        more = { ...more, design: { ...design, name: String(more?.design?.name ?? '').slice(0, MAX_SENSOR_NAME), emoji: String(more?.design?.emoji ?? '').slice(0, 8) } }
+      }
       return { ...more, ...(type === 'button' && { pressed: false }), id: i + 1, type: type as PartType, x, y }
     })
     const end = (leg: string): TerminalRef => {

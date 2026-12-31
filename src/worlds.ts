@@ -107,6 +107,8 @@ export const worldTip = (kind: WorldKind, types: string[]) => {
 // which world each mission happens in (night: the room with the lights off)
 export const MISSION_WORLDS: Record<string, { kind: WorldKind; night?: boolean }> = {
   // chapters 1–2 (no board)
+  'first-alarm': { kind: 'night' },
+  'fast-fan': { kind: 'room' },
   switch: { kind: 'room', night: true },
   dimmer: { kind: 'livingroom' },
   doorbell: { kind: 'door' },

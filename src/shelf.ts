@@ -55,6 +55,7 @@ export const PART_NAMES: Record<PartType, string> = {
   pir: 'motion sensor',
   sound: 'sound sensor',
   soil: 'soil sensor',
+  mysensor: 'own sensor',
   servo: 'servo',
   rgb: 'RGB LED',
   display: 'screen',

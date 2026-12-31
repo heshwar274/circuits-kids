@@ -40,7 +40,15 @@ function BarButton({ onClick, disabled, title, children }: { onClick: () => void
   )
 }
 
-export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeBuild, onExit, onFinish }: LessonProps) {
+// the lesson, and its 🔬 extra slides when the kid asks for them at the end
+export default function Lesson(props: LessonProps) {
+  const [extra, setExtra] = useState(false)
+  const { more } = props.lesson
+  if (extra && more) return <LessonPlayer key="more" {...props} lesson={{ title: `${props.lesson.title}: more`, slides: more }} />
+  return <LessonPlayer key="main" {...props} onMore={more && (() => setExtra(true))} />
+}
+
+function LessonPlayer({ lesson, onNext, nextLabel = 'Next ➜', onFreeBuild, onExit, onFinish, onMore }: LessonProps & { onMore?: () => void }) {
   const quiz = lesson.quiz ?? NO_QUIZ
   const [seed, setSeed] = useState(newSeed) // the answers are mixed: src/mix.ts
 
@@ -456,7 +464,7 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
         {phase === 'quiz' && (
           <div key={q} className="mt-3 flex flex-col items-center">
             <p className="font-extrabold text-amber-600">
-              🧠 Quiz · question {q + 1} of {quiz.length}
+              🧠 {quiz[q].pic ? 'What if?' : 'Quiz'} · question {q + 1} of {quiz.length}
             </p>
             <h2 className="mt-2 text-center text-2xl font-extrabold text-sky-700">{quiz[q].question}</h2>
 
@@ -562,6 +570,11 @@ export default function Lesson({ lesson, onNext, nextLabel = 'Next ➜', onFreeB
             >
               ↺ Watch the lesson again
             </button>
+            {onMore && (
+              <button onClick={onMore} className="mt-2 rounded-full bg-violet-100 px-5 py-2 font-extrabold text-violet-700 hover:bg-violet-200">
+                🔬 I want to know more
+              </button>
+            )}
             {endButtons}
           </div>
         )}

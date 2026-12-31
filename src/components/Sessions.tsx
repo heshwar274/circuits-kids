@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { allSlides } from '../missions'
 import type { StaffClass, StepCount } from '../cloud'
 import { isOpen, openSteps } from '../openSteps'
 import { coursePlace } from '../course'
@@ -171,7 +172,7 @@ function Notes({ session: s, onClose }: { session: Session; onClose: () => void 
           p.kind === 'lesson' ? (
             <div key={p.id}>
               <h3 className={head}>🎬 Lesson: {p.title}</h3>
-              {p.lesson.slides.map((sl) => (
+              {allSlides(p.lesson).map((sl) => (
                 <p key={sl.title} className="mb-2">
                   <b>{/[.!?]$/.test(sl.title) ? sl.title : `${sl.title}.`}</b> {sl.text}
                   {sl.deeper && <span className="block text-sm text-violet-700">🔬 {sl.deeper}</span>}

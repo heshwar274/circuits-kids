@@ -3,14 +3,18 @@ import type { Answer, BuildsApi, GamesApi, StaffClass, Student, StudentWork } fr
 import { LEVELS, howLevel } from '../howText'
 import type { How, HowLevel, HowSum } from '../howText'
 import { chapterItems } from '../badges'
-import { hasBook } from '../access'
+import { REPORT, canUse, hasBook } from '../access'
 import type { Access } from '../access'
 import { isOpen, studentSteps } from '../openSteps'
 import { CHAPTERS, CHAPTER_ORDER } from '../path'
 import { when } from '../staffText'
 import { CodeReplay, HowBadge } from './CodeReplay'
 import { BuildCards } from './ClassBuilds'
-import { Message, Popup } from './staff'
+import { Message, Popup, btnSoft } from './staff'
+import { StudentReport } from './StudentReport'
+import type { ReportPlace } from './StudentReport'
+import { studentReport } from '../studentReport'
+import type { BookRow } from '../studentReport'
 
 // ======================================================================
 // One student's progress, chapter by chapter (for their teacher and their school).
@@ -21,6 +25,7 @@ const StudentGames = lazy(() => import('./ClassGames').then((m) => ({ default: m
 export function StudentProgress({
   student,
   cls,
+  school,
   access,
   now,
   load,
@@ -33,6 +38,7 @@ export function StudentProgress({
 }: {
   student: Student
   cls: StaffClass | undefined
+  school?: ReportPlace // the school on the report 📄
   access: Access // what the owner opened for the school
   now: number
   load: (id: string) => Promise<Answer<StudentWork>>
@@ -51,6 +57,24 @@ export function StudentProgress({
   const [showGames, setShowGames] = useState(forOwner) // 📖 loaded when opened
   const open = studentSteps({ visible: cls?.visible, grade: student.grade, teacherWeek: cls?.course_week ?? null, done: done ? [...done.keys()] : [], access })
 
+  const [page, setPage] = useState<'report' | 'all'>(canUse(access, REPORT) ? 'report' : 'all') // 🔑 📄 only where the owner ticked it
+  const [book, setBook] = useState<BookRow[] | null | 'loading'>('loading') // 📖 null = not for this school
+  const withReport = canUse(access, REPORT)
+  const withBook = withReport && hasBook(access)
+  useEffect(() => {
+    if (!withBook) return
+    let alive = true
+    void games({ student: student.id }).then((res) => {
+      if (!alive) return
+      if (res.ok) setBook(res.data.games)
+      else setError(res.error)
+    })
+    return () => {
+      alive = false
+    }
+  }, [games, student.id, withBook])
+  const rows = withBook ? book : null
+
   useEffect(() => {
     let alive = true
     void load(student.id).then((res) => {
@@ -67,9 +91,22 @@ export function StudentProgress({
 
   const levels = [...how.values()].filter((h) => h.done).map(howLevel)
   return (
-    <Popup title={`${student.avatar} ${student.username}`} onClose={onClose}>
+    <Popup title={page === 'report' ? '📄 Student report' : `${student.avatar} ${student.username}`} onClose={onClose}>
       {replay && <CodeReplay key={replay.id} title={replay.title} load={() => loadCode(student.id, replay.id)} onBack={() => setReplay(null)} />}
+      {page === 'report' && error && <Message kind="error">{error}</Message>}
+      {page === 'report' && !error && (!done || rows === 'loading') && <p className="font-semibold text-slate-500">Loading…</p>}
+      {page === 'report' && !error && done && rows !== 'loading' && (
+        <StudentReport
+          student={student}
+          place={{ school: '', ...school, className: cls?.name }}
+          now={now}
+          report={studentReport({ name: student.username, joined: student.created_at, lastSeen: student.last_seen_at, done, how, book: rows, open, now })}
+          onAll={() => setPage('all')}
+        />
+      )}
+      {page === 'all' && (
       <div className={replay ? 'hidden' : ''}>
+      {withReport && <button onClick={() => setPage('report')} className={`${btnSoft} mb-3`}>⬅ Report</button>}
       <p className="mb-3 text-sm font-semibold text-slate-500">
         {place ?? cls?.name} · last played {when(student.last_seen_at, now)} · ⭐ {student.done} finished · 🔒 = not open for this student
       </p>
@@ -148,6 +185,7 @@ export function StudentProgress({
         </div>
       )}
       </div>
+      )}
     </Popup>
   )
 }

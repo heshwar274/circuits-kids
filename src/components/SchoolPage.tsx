@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { hasBook, hasCourse } from '../access'
+import { fitExtras } from '../extras'
 import { SchoolApi, schoolBuilds, schoolGames, schoolManage } from '../cloud'
 import type { SchoolHome, StaffClass, Student } from '../cloud'
 import { openSteps } from '../openSteps'
@@ -22,6 +23,15 @@ export default function SchoolPage() {
   const [gamesFor, setGamesFor] = useState<StaffClass | null>(null) // 📖 book results of a class
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+
+  // 🆕 this school has other new lessons than the page was started with: start it again, once, when the page opens
+  const access = data?.school.access
+  const fitted = useRef(false)
+  useEffect(() => {
+    if (access === undefined || fitted.current) return
+    fitted.current = true
+    fitExtras(access)
+  }, [access])
 
   const load = async () => {
     const res = await SchoolApi.me()
@@ -104,7 +114,7 @@ export default function SchoolPage() {
           <ClassGames cls={gamesFor} students={students.filter((s) => s.class_code === gamesFor.code)} api={schoolGames} now={now} onOpen={setStudent} onClose={() => setGamesFor(null)} />
         </Suspense>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.school.access} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} games={schoolGames} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} school={{ school: data.school.name, logo: data.school.logo }} access={data.school.access} now={now} load={SchoolApi.student} loadCode={SchoolApi.studentCode} builds={schoolBuilds} games={schoolGames} onClose={() => setStudent(null)} />}
     </>
   )
 

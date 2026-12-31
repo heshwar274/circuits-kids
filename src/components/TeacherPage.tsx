@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { hasBook, hasCourse } from '../access'
+import { FILMS, GUIDES, PLANS, PRO, canUse, hasBook, hasCourse } from '../access'
+import { fitExtras } from '../extras'
 import { TeacherApi, teacherBuilds, teacherGames } from '../cloud'
 import type { StaffClass, Student, TeacherHome } from '../cloud'
 import { openSteps } from '../openSteps'
@@ -19,6 +20,7 @@ import { Card, ChangePassword, Code, CopyButton, CourseWeeks, LoginBox, Message,
 // the teaching sessions are a big file: loaded only for schools with "Teach by teacher"
 const Sessions = lazy(() => import('./Sessions'))
 const ClassGames = lazy(() => import('./ClassGames'))
+const ChapterGames = lazy(() => import('./ChapterGames'))
 const MissionPicker = lazy(() => import('./MissionPicker'))
 const ClassQuick = lazy(() => import('./ClassQuick'))
 
@@ -82,6 +84,15 @@ export default function TeacherPage() {
   const [buildsFor, setBuildsFor] = useState<StaffClass | null>(null) // 🎨 Free builds of a class
   const [booksFor, setBooksFor] = useState<StaffClass | null>(null)
   const [student, setStudent] = useState<Student | null>(null)
+
+  // 🆕 this school has other new lessons than the page was started with: start it again, once, when the page opens
+  const access = data?.teacher.access
+  const fitted = useRef(false)
+  useEffect(() => {
+    if (access === undefined || fitted.current) return
+    fitted.current = true
+    fitExtras(access)
+  }, [access])
 
   const load = async () => {
     const res = await TeacherApi.me()
@@ -335,6 +346,12 @@ export default function TeacherPage() {
         </Suspense>
       )}
 
+      {[GUIDES, PLANS, FILMS, PRO].some((k) => canUse(data.teacher.access, k)) && (
+        <Suspense fallback={<Card title="🎓 Teach a chapter of the science book">Loading…</Card>}>
+          <ChapterGames classes={classes} access={data.teacher.access} />
+        </Suspense>
+      )}
+
       {teachFirst && (
         <Suspense fallback={<Card title="📽️ Teaching sessions">Loading…</Card>}>
           <Sessions
@@ -410,7 +427,7 @@ export default function TeacherPage() {
           <ClassQuick cls={quickFor} onClose={() => setQuickFor(null)} />
         </Suspense>
       )}
-      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} games={teacherGames} onClose={() => setStudent(null)} />}
+      {student && <StudentProgress student={student} cls={classes.find((c) => c.code === student.class_code)} school={{ school: data.teacher.school }} access={data.teacher.access} now={now} load={TeacherApi.student} loadCode={TeacherApi.studentCode} builds={teacherBuilds} games={teacherGames} onClose={() => setStudent(null)} />}
     </Shell>
   )
 }

@@ -4,6 +4,7 @@
 // ======================================================================
 
 import { hasBook, hasCourse } from './access'
+import type { Design, MySensor } from './mySensors'
 import type { Access } from './access'
 import type { How, HowSum } from './howText'
 import type { GameRow, ModuleWork } from './modules/work'
@@ -78,6 +79,9 @@ export const Cloud = {
   how: (step: string) => call<{ how: How | null }>('GET', `how?step=${encodeURIComponent(step)}`),
   saveHow: (step: string, how: How) => call<{ ok: true }>('PUT', 'how', { step, how }, true),
   // 🎨 saved Free Builds
+  sensors: () => call<{ sensors: MySensor[] }>('GET', 'sensors'),
+  saveSensor: (b: { name: string; emoji: string; design: Design }) => call<{ sensor: MySensor }>('POST', 'sensors/save', b),
+  deleteSensor: (id: string) => call<{ ok: true }>('POST', 'sensors/delete', { id }),
   builds: () => call<{ builds: Build[]; max: number }>('GET', 'builds'),
   openBuild: (id: string) => call<{ name: string; board: string; code: string }>('POST', 'builds/open', { id }),
   saveBuild: (b: { id?: string; name?: string; board: string; code: string }) => call<{ id: string; name: string }>('POST', 'builds/save', b),
@@ -314,6 +318,16 @@ export const adminManage = (key: string) => manageApi((path, body) => adminCall(
 
 // 🔑 access codes: only the owner
 export type AccessCode = { code: string; name: string; access: Access; active: number; works: boolean; max_students: number | null; ends_on: string | null; students: number }
+// 🧪 sensors invented by students, and 🔔 a notification when there is a new one
+export type OwnerSensor = MySensor & { seen: number; username: string; avatar: string; grade: string | null; class_name: string | null; school: string | null }
+export const OwnerSensors = {
+  list: (key: string) => adminCall<{ sensors: OwnerSensor[] }>(key, 'GET', 'sensors'),
+  saw: (key: string, upTo: number) => adminCall<{ ok: true }>(key, 'POST', 'sensors-seen', { upTo }),
+  fresh: (key: string) => adminCall<{ fresh: number }>(key, 'GET', 'news'),
+  pushKey: (key: string) => adminCall<{ key: string }>(key, 'GET', 'push-key'),
+  push: (key: string, endpoint: string, on: boolean) => adminCall<{ ok: true }>(key, 'POST', 'push', { endpoint, on }),
+  pushTest: (key: string) => adminCall<{ sent: number }>(key, 'POST', 'push-test', {}),
+}
 export const ownerOpinions = (key: string) => adminCall<{ opinions: OpinionRow[] }>(key, 'GET', 'opinions')
 export const OwnerAccess = {
   list: (key: string) => adminCall<{ noCode: Access; codes: AccessCode[] }>(key, 'GET', 'access'),

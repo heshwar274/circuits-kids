@@ -15,7 +15,7 @@ const EC = { name: 'ECDSA', namedCurve: 'P-256' }
 // ---------- the key pair: made once, by itself, and kept in the settings table ----------
 
 type Jwk = { x: string; y: string; d: string }
-async function keys(env: Env): Promise<Jwk> {
+export async function keys(env: Env): Promise<Jwk> {
   const read = () => env.DB.prepare("SELECT value FROM settings WHERE key = 'push-keys'").first<{ value: string }>()
   let row = await read()
   if (!row) {
@@ -30,7 +30,7 @@ const publicKey = (k: Jwk) => b64(new Uint8Array([4, ...bytes(k.x), ...bytes(k.y
 export const pushKey = async (env: Env) => ({ key: publicKey(await keys(env)) })
 
 // the proof for the push service that the message comes from this website
-async function vapid(k: Jwk, origin: string, site: string) {
+export async function vapid(k: Jwk, origin: string, site: string) {
   const text = (o: object) => b64(new TextEncoder().encode(JSON.stringify(o)))
   const head = `${text({ typ: 'JWT', alg: 'ES256' })}.${text({ aud: origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: site })}`
   const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', ...k }, EC, false, ['sign'])
@@ -41,7 +41,7 @@ async function vapid(k: Jwk, origin: string, site: string) {
 // ---------- on and off ----------
 
 // the push services of Chrome and Android, Firefox, Edge and Apple: nothing else gets a message
-const SERVICES = /^https:\/\/([\w-]+\.)*(googleapis\.com|mozilla\.com|windows\.com|push\.apple\.com)\//
+export const SERVICES = /^https:\/\/([\w-]+\.)*(googleapis\.com|mozilla\.com|windows\.com|push\.apple\.com)\//
 
 // hello: the student just switched it on, so one message comes at once and they see that it works
 export async function setRemind(env: Env, playerId: string, b: { endpoint?: unknown; on?: unknown; hello?: unknown }) {

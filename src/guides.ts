@@ -19,6 +19,8 @@ export type { Guide, Role, Stage } from './plans'
 export const GUIDES: Record<string, Guide> = {
   // ---------- chapter 1: electricity basics ----------
   glow: one(2, bat, { roles: { led: { type: 'led' } }, nets: [['bat.pos', 'led.anode'], ['led.cathode', 'bat.neg']] }),
+  'first-alarm': one(1, bat, { roles: { btn: { type: 'button' }, bz: { type: 'buzzer' } }, nets: [['bat.pos', 'btn.a'], ['btn.b', 'bz.pos'], ['bz.neg', 'bat.neg']] }),
+  'fast-fan': one(1, bat, { roles: { m: { type: 'motor' } }, nets: [['bat.pos', 'm.a'], ['m.b', 'bat.neg']] }),
   protect: one(1, safeLoop),
   series: one(
     1,

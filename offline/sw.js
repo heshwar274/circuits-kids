@@ -67,14 +67,19 @@ self.addEventListener('activate', (e) => {
 // and without internet or a login a fixed text is shown (a push must always show something)
 self.addEventListener('push', (e) => {
   e.waitUntil(
-    fetch('/api/remind', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    self.registration.pushManager
+      .getSubscription()
+      .catch(() => null)
+      // (X-Push: which device this is. The owner's own device gets news about new sensors)
+      .then((sub) => fetch('/api/remind', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: sub ? { 'X-Push': sub.endpoint } : {} }))
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
       .then((m) =>
         self.registration.showNotification(m?.title || '⚡ Circuit Kids', {
           body: m?.body || 'What will you build today?',
           icon: '/app/icon-192.png',
-          tag: 'daily', // a second one takes the place of the first
+          tag: m?.url ? 'new-sensor' : 'daily', // a second one takes the place of the first
+          data: m?.url || '/',
           renotify: true,
         }),
       ),
@@ -84,8 +89,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close()
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
-      const open = all.find((c) => new URL(c.url).pathname === '/')
-      return open ? open.focus() : self.clients.openWindow('/')
+      const to = e.notification.data || '/'
+      const open = all.find((c) => new URL(c.url).pathname === to.split('#')[0])
+      return open ? open.focus() : self.clients.openWindow(to)
     }),
   )
 })

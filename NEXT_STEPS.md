@@ -3,6 +3,16 @@
 _Saved on 11 December 2026. Pick up from here._
 
 ---
+
+## 🆕 New things behind the owner's ticks (2026-12-31)
+
+Everything that was built but not live is on the website, locked for everybody. The owner opens each thing in /admin → 🔑 Access → 🆕 New things.
+"Everything" does not include them. Keys in `src/access.ts` (`new:…`):
+
+- Students: `new:start` easier first steps + goal, `new:lab` sensor lab, `new:tries` must-try experiments.
+- Teachers (tick for the school): `new:report`, `new:guides`, `new:plans`, `new:films`, `new:pro`.
+
+`new:start` and `new:tries` change the lessons: `src/extras.ts` keeps the choice on the device and starts the app again when another person logs in. The easier lessons are in `src/easy`.
 
 ## 📱 A real phone controls the ESP32 on the screen (built 30 December 2026, live 31 December 2026 only with an access code)
 

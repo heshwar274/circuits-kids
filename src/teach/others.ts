@@ -1,3 +1,4 @@
+import { EASY_START } from '../extras'
 import { make } from './make'
 import type { Short } from './make'
 import type { SessionText } from './types'
@@ -12,7 +13,7 @@ import type { SessionText } from './types'
 const CHAPTER1: Short[] = [
   [
     'The electric loop',
-    ['learn-wires', 'glow', 'learn-plus-minus', 'learn-voltage-current'],
+    EASY_START ? ['learn-wires', 'glow', 'first-alarm', 'learn-plus-minus'] : ['learn-wires', 'glow', 'learn-plus-minus', 'learn-voltage-current'],
     'Why does a torch stop when you take out just one battery? Every other part is still there!',
     [
       ['Voltage is the push', 'Voltage pushes the electric charge, like pressure pushes water in a pipe. A small battery gives 1.5 volts. A wall socket gives 230 volts in many countries: dangerous!'],
@@ -26,7 +27,7 @@ const CHAPTER1: Short[] = [
   ],
   [
     'Resistors protect',
-    ['protect', 'learn-resistors'],
+    EASY_START ? ['protect', 'learn-voltage-current', 'fast-fan', 'learn-resistors'] : ['protect', 'learn-resistors'],
     'A garden hose can fill a bucket, but a fire hose would knock the bucket over. How do we give an LED just enough current?',
     [
       ['Ohm: the unit of resistance', 'Resistance is measured in ohms. More ohms let less current through. It is named after Georg Ohm, a school teacher!'],

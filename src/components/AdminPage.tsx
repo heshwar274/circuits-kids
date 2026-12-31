@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Admin } from '../cloud'
+import { Admin, OwnerSensors } from '../cloud'
 import type { AdminPlayer } from '../cloud'
 import { ageLabel } from '../rules'
 import AdminAccess from './AdminAccess'
 import AdminOpinions from './AdminOpinions'
+import AdminSensors from './AdminSensors'
 import AdminSchools from './AdminSchools'
 import AdminStudent from './AdminStudent'
 
@@ -41,7 +42,21 @@ export default function AdminPage() {
   const [note, setNote] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [student, setStudent] = useState<AdminPlayer | null>(null) // 👀 what this student did
-  const [tab, setTab] = useState<'players' | 'schools' | 'access' | 'opinions'>('players')
+  const [tab, setTab] = useState<'players' | 'schools' | 'access' | 'opinions' | 'sensors'>(window.location.hash === '#sensors' ? 'sensors' : 'players')
+  const [fresh, setFresh] = useState(0) // 🧪 sensors the owner has not seen yet
+  const looked = useCallback(() => setFresh(0), [])
+  const inside = !!data
+  useEffect(() => {
+    if (!inside) return
+    const look = () => document.visibilityState === 'visible' && void OwnerSensors.fresh(key).then((r) => r.ok && setFresh(r.data.fresh))
+    look()
+    const timer = setInterval(look, 60_000) // (the server allows 60 calls in 15 minutes)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [inside, key])
   const [busy, setBusy] = useState(false)
 
   const load = async (k: string) => {
@@ -153,13 +168,14 @@ export default function AdminPage() {
           {stat('email service', mail ? '✅ on' : '⏸️ off')}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(
             [
               ['players', '👧 Players'],
               ['schools', '🏫 Schools & teachers'],
               ['access', '🔑 Access'],
               ['opinions', '💬 Opinions'],
+              ['sensors', `🧪 Sensors${fresh ? ` (${fresh} new)` : ''}`],
             ] as const
           ).map(([t, label]) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-5 py-2 font-extrabold shadow ${tab === t ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
@@ -174,6 +190,8 @@ export default function AdminPage() {
           <AdminAccess adminKey={key} players={players} onPlayers={() => void load(key)} />
         ) : tab === 'opinions' ? (
           <AdminOpinions adminKey={key} />
+        ) : tab === 'sensors' ? (
+          <AdminSensors adminKey={key} fresh={fresh} onSeen={looked} />
         ) : (
         <>
         {note && <p className="rounded-2xl bg-amber-50 px-4 py-3 font-bold text-amber-900">{note}</p>}

@@ -1,0 +1,55 @@
+import { E, Bubbles, Sun } from '../../modules/game/art'
+import { rnd } from '../../modules/game/ease'
+import { range } from '../../modules/game/tools'
+import { loop, mod, sway } from '../films/tools'
+import { Bars, Dna, Flow, Glow, Line, Plant, Ray, S, Sat, Scr, Sky, T, Tank } from './kit'
+import type { Pro } from './types'
+
+const PRO: Pro = [
+  {
+    e: '🛰️', name: 'Seeing hungry plants from space', job: 'mapper', wiki: 'Normalized difference vegetation index', proof: ['infrared', 'red', 'chlorophyll', 'satellite'],
+    draw: (t, k) => <g><Sky c="day" ground="#a16207" y={150} />{range(6).map((i) => <Plant key={i} x={40 + i * 44} y={210} s={0.9} c={i > 3 ? '#ca8a04' : '#16a34a'} sad={i > 3} />)}<Sat x={150 + sway(t, 0.6) * 40} y={36} s={0.9} /><S k={k[0]}><Ray d="M60 156L140 60" c="#dc2626" w={2} /><Ray d="M90 150L156 60" c="#a21caf" w={8} /><T x={70} y={86}>healthy: infrared</T></S><S k={k[1]}><Ray d="M250 156L186 60" c="#dc2626" w={7} /><T x={254} y={104}>ill: much red</T></S><S k={k[2]}><Scr x={326} y={40} w={118} h={96}>{range(20).map((i) => <rect key={i} x={328 + (i % 5) * 23} y={42 + Math.floor(i / 5) * 23} width={22} height={22} fill={['#166534', '#22c55e', '#facc15', '#ef4444'][Math.floor(rnd(i) * 4)]} />)}</Scr><T x={384} y={158}>a colour for each field</T></S><T x={340} y={234} k={k[3]} ok>help before the leaf is yellow</T></g>,
+    how: [['Healthy leaves shine in infrared', 'A healthy leaf swallows red light for photosynthesis. Infrared it does not need and throws it back. We cannot see that; a satellite can.'], ['A hungry leaf is different', 'If water or minerals are missing, the leaf swallows less red light and throws back less infrared.'], ['Calculate one number', 'The computer compares the two colours and gives every spot on Earth one number. So a map appears, new every few days.'], ['Help in time', 'On the map the farmer sees a weak corner one or two weeks before the eye sees it.']],
+    num: ['10 m', 'So small is one spot in the free pictures of some satellites. Your classroom would be one spot.'],
+    uses: ['🌾 Water and fertiliser', '🍚 Estimating the harvest of a whole state', '🌳 Seeing where forest disappears', '🧾 Fair insurance for farmers'],
+    hard: 'In the monsoon, when rice grows, clouds hide the fields. Then one needs radar satellites, and their pictures are much harder to read.',
+    think: 'Satellite pictures are free. Which question about your district could you answer with them?',
+  },
+  {
+    e: '🍃', name: 'A leaf that we build ourselves', job: 'chem', wiki: 'Artificial photosynthesis', proof: ['hydrogen', 'catalyst', 'sunlight', 'water splitting'],
+    draw: (t, k) => <g><Sky c="lab" /><Sun x={50} y={44} r={24} t={t} /><rect x={70} y={110} width={200} height={100} rx={8} fill="#bae6fd" stroke="#0369a1" strokeWidth="4" /><rect x={150} y={96} width={40} height={106} rx={4} fill="#166534" stroke="#052e16" strokeWidth="3" /><T x={196} y={76} k={k[0]}>a dark plate</T><S k={k[0]}><Ray d="M72 58L150 110" c="#facc15" w={6} /></S><S k={k[1]}><Bubbles x={96} y={116} w={46} h={84} t={t} n={7} c="#fff" /><T x={100} y={232}>oxygen</T></S><S k={k[1]}><Bubbles x={198} y={116} w={56} h={84} t={t} n={12} c="#fde047" /><T x={226} y={232}>hydrogen</T></S><S k={k[2]}><Flow d="M272 150H320" t={t} c="#fde047" /><Tank x={326} y={104} w={56} h={90} k={0.7} c="#fde047" t={t} /><T x={376} y={76}>sun in a bottle</T></S><T x={390} y={222} k={k[3]} ok>+ CO₂ = fuel</T></g>,
+    how: [['A plate catches the light', 'A leaf makes food from light, water and air. Chemists copy it. A plate catches the light like chlorophyll.'], ['Water is split', 'The energy of the light splits water. On one side oxygen bubbles rise, as from a water plant, on the other side hydrogen.'], ['Store the sun', 'Hydrogen is a fuel. So the sun of noon can be used at night or in winter.'], ['Add carbon dioxide', 'In a second step hydrogen and CO₂ from the air can become a liquid fuel, as a plant makes sugar.']],
+    num: ['about 1 %', 'So much of the sunlight most plants store. The best artificial leaves reach over 10 %, but not for long.'],
+    uses: ['✈️ Fuel for planes, without oil', '🏭 Steel without coal', '🌾 Fertiliser from sunlight', '🚀 Oxygen and fuel on Mars'],
+    hard: 'A leaf repairs itself every hour. The plate does not: water and light destroy it in days or weeks. Good helpers are rare metals.',
+    think: 'A leaf is cheap, repairs itself and makes more leaves. Which of the three would you copy first?',
+  },
+  {
+    e: '🔦', name: 'The red glow of a leaf', job: 'plant', wiki: 'Chlorophyll fluorescence', proof: ['photosynthesis', 'light', 'stress', 'photosystem'],
+    draw: (t, k) => { const f = Math.max(0, Math.sin(t * 2.4)); return <g><rect width={460} height={250} fill="#0f172a" /><path d="M40 160Q90 60 220 90Q200 200 70 190Z" fill="#14532d" stroke="#22c55e" strokeWidth="3" /><path d="M60 178Q120 130 212 96" stroke="#22c55e" strokeWidth="2" fill="none" /><S k={k[0]}><path d="M20 20L170 90L90 170Z" fill="#3b82f6" opacity={0.15 + f * 0.5} /><T x={94} y={24}>a short blue flash</T></S><S k={k[1]}><Glow x={130} y={136} r={60} c="#ef4444" o={f} /><T x={110} y={220} no>answer: weak red</T></S><S k={k[2]}><Scr x={270} y={50} w={172} h={104}><Line x={278} y={58} w={156} h={88} f={(u) => 0.12 + 0.8 * Math.min(1, u * 7) * Math.exp(-Math.max(0, u - 0.15) * 2.2)} c="#4ade80" /><Line x={278} y={58} w={156} h={88} f={(u) => 0.12 + 0.4 * Math.min(1, u * 7) * Math.exp(-Math.max(0, u - 0.15) * 0.5)} c="#f87171" /></Scr><T x={356} y={176}>green healthy, red stressed</T></S><T x={344} y={228} k={k[3]} ok>leaf stays on the plant</T></g> },
+    how: [['A short, strong flash', 'For the iodine test a leaf must be cut and boiled. This test takes a second. First comes a short blue flash.'], ['The leaf glows red', 'What the leaf cannot use at once, it gives back as weak red light. Our eye does not see it, a sensor does.'], ['The curve tells how well it works', 'A healthy leaf glows, then works and glows less. A thirsty leaf has a different curve.'], ['Test without hurting', 'The leaf stays on the plant and can be measured every day. Satellites see this glow of whole forests.']],
+    num: ['1 to 2 %', 'So little of the light it swallows does a leaf give back as red glow.'],
+    uses: ['🌾 Finding plants that stand heat', '🌳 The health of forests from space', '🥬 Is the salad still fresh?', '🌊 Counting algae in the sea'],
+    hard: 'In sunlight the glow is a hundred times weaker than the light around it. So the device blinks and listens only to its own rhythm.',
+    think: 'Leaves tell when they are thirsty, but not in words. How would you let a plant send you a message?',
+  },
+  {
+    e: '🌾', name: 'Rice with a stronger engine', job: 'gene', wiki: 'C4 carbon fixation', proof: ['maize', 'rice', 'bundle sheath', 'stomata'],
+    draw: (t, k) => <g><Sky c="green" /><T x={90} y={24} k={k[0]}>rice: door wide open</T><rect x={24} y={44} width={180} height={76} rx={10} fill="#bbf7d0" stroke="#15803d" strokeWidth="3" /><S k={k[0]}><path d="M84 120q-10 14 0 22M124 120q10 14 0 22" stroke="#15803d" strokeWidth="8" fill="none" />{range(5).map((i) => <circle key={i} cx={104 + sway(t + i * 2) * 12 - 6} cy={122 + mod(t * 30 + i * 13, 50)} r={4} fill="#38bdf8" />)}<T x={104} y={194} no>much water is lost</T></S><S k={k[1]}><T x={336} y={24}>maize: a pump</T><rect x={246} y={44} width={180} height={76} rx={10} fill="#86efac" stroke="#15803d" strokeWidth="3" /><circle cx={336} cy={82} r={28} fill="#22c55e" stroke="#14532d" strokeWidth="4" />{range(6).map((i) => { const a = i * 1.05; const r = 74 - loop(t * 0.5 + i / 6, 1) * 60; return <circle key={i} cx={336 + Math.cos(a) * r} cy={82 + Math.sin(a) * r * 0.45} r={4} fill="#334155" /> })}</S><S k={k[2]}><path d="M328 120q-3 8 0 16M344 120q3 8 0 16" stroke="#15803d" strokeWidth="8" fill="none" /><T x={340} y={160}>door nearly closed</T></S><S k={k[3]}><Dna x={250} y={190} w={90} t={t} /><T x={350} y={228} ok>pump into rice: +50 %?</T></S></g>,
+    how: [['Rice has the doors wide open', 'Plants take in CO₂ through the stomata. While these are open, water is lost. In heat rice loses much and gets little.'], ['Maize has a pump', 'Maize and sugarcane collect CO₂ in outer cells and pump it into inner ones. There it is ten times denser.'], ['So the doors can stay smaller', 'With the pump the stomata need to open only a little. Maize needs about half as much water for one gram.'], ['Can rice learn it?', 'Researchers from many countries try to build this pump into rice. They need about a dozen changes in its genes.']],
+    num: ['1 of 2', 'So many people in the world live mainly on rice. Half more grain from the same field would change much.'],
+    uses: ['🍚 More food from less land', '💧 Less water', '🌡️ Plants for hotter summers', '🔬 Understanding evolution: nature invented the pump over 60 times'],
+    hard: 'One gene is not enough: the inside of the leaf must be built differently, too. The project has been running since 2008.',
+    think: 'Would you eat such rice? Who should be allowed to sell the seeds: a company, the state, nobody?',
+  },
+  {
+    e: '🍎', name: 'Putting apples to sleep', job: 'food', wiki: 'Controlled atmosphere', proof: ['oxygen', 'carbon dioxide', 'apples', 'storage'],
+    draw: (t, k) => <g><Sky c="lab" /><rect x={30} y={60} width={230} height={150} rx={8} fill="#e0f2fe" stroke="#334155" strokeWidth="6" />{range(12).map((i) => <E key={i} x={66 + (i % 4) * 52} y={96 + Math.floor(i / 4) * 40} s={28}>🍎</E>)}<S k={k[0]}>{range(4).map((i) => <circle key={i} cx={74 + i * 48} cy={86 - loop(t * 0.4 + i / 4, 1) * 14} r={4} fill="#64748b" />)}<T x={104} y={34}>apples breathe after picking</T></S><S k={k[1]}><Flow d="M260 100H310" t={-t} c="#38bdf8" /><Bars x={318} y={60} w={110} h={86} v={[0.9, 0.12]} c={['#38bdf8', '#0369a1']} n={['air', 'store']} /><T x={376} y={34}>oxygen 21 → 1 %</T></S><S k={k[2]}><T x={376} y={172}>0 °C: they sleep</T></S><T x={360} y={222} k={k[3]} ok>crisp after 9 months</T></g>,
+    how: [['Apples breathe', 'A picked apple is still alive. It respires: it uses its sugar and oxygen and gives off CO₂ and water. So it gets soft and wrinkled.'], ['Take the oxygen away', 'In a closed store the oxygen is lowered from 21 to about 1 or 2 percent. Now the apple breathes very slowly.'], ['Cool, but not frozen', 'It is cold, just above freezing. The ripening gas, ethylene, is also taken out, because it wakes the others.'], ['It wakes up fresh', 'After nine months the door opens. The apple tastes nearly like on the first day. So Himachal’s apples are there in summer.']],
+    num: ['about 1 in 6', 'So many fruits and vegetables in India are lost between field and plate.'],
+    uses: ['🍎 Apples and pears', '🥝 Kiwis', '🍌 Bananas that ripen only at the shop', '🥗 Salad in bags with special air'],
+    hard: 'Too little oxygen, and the apple begins to ferment: it tastes of alcohol. Sensors must hold the narrow border for months. And no person may enter: they would faint.',
+    think: 'Which fruit from your area spoils on the way to the city? What would you build: cold, air or a faster way?',
+  },
+]
+export default PRO
