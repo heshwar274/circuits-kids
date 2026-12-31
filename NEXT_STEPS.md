@@ -4,6 +4,16 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 📱 A real phone controls the ESP32 on the screen (built 30 December 2026, live 31 December 2026 only with an access code)
+
+- [x] Typed phone code works in missions 124 to 127 (`npm run test:phone`)
+- [x] "Use my real phone" under the phone on the board: QR code or 6-number code, the phone opens `/phone`. It goes through the internet, not real Bluetooth, and the screen says so
+- [x] One phone per code, no names, nothing is saved. Files: `worker/phoneRoom.ts`, `src/phoneLink.ts`, `src/phoneRules.ts`, `src/components/PhonePage.tsx`, `RealPhone.tsx`, `src/qr.ts`. Check: `npm run test:phone-link` (needs the local server)
+- To try it with a phone on the same Wi-Fi: start the website with `VITE_PHONE_SITE=http://<this computer's address>:5173` and `npx vite --host`
+- [x] 🔑 Opens only where the owner ticks "📱 Real phone controls the ESP32" in /admin → Access ("Everything" does not include it); the server checks it too
+- [ ] The owner tries it with their own phone on the live website
+- [ ] Copy it to the branches school-book and arduino-courses
+
 ## 🔔 Simple questions, real sounds, nothing jumps away (LIVE 30 December 2026)
 
 - [x] 749 hard questions rewritten in all 63 chapters, 75 in the Arduino lessons, missions and labs. Rule: one short clear question
@@ -65,7 +75,7 @@ Then the old order continues: iPhone stay-logged-in → PWA → faster first loa
 
 ---
 
-## 🤖 Arduino course for every class (built 19 December 2026, NOT live: waiting for the owner's check)
+## 🤖 Arduino course for every class (built 19 December 2026, live 31 December 2026 only where the owner ticks it in /admin → 🔑 Access)
 
 - A full year for each of Class 6, 7, 8, 9 and 10, each at its own level: 32 weeks × 2 missions = 64 per class, **320 new missions**. Week 4 of each month is a 🐞 bug hunt + a mini project.
 - A teacher session for every week (160): hook, ideas, code line by line, questions, high-end example, mistakes, homework.

@@ -21,8 +21,10 @@ import { pushKey, remindWords, sendReminders, setRemind, stopRemind } from './re
 import { cleanHow, sumHow } from '../src/howText'
 import { ADMIN_TEACHER_ROUTES, TEACHER_ROUTES, classFull, findClass, hasRoom, serveLogo } from './teachers'
 import type { ClassInfo } from './teachers'
+import { phoneLink } from './phoneRoom'
 
 export { Compiler } from './compiler'
+export { PhoneRoom } from './phoneRoom'
 
 const COOKIE = 'ck_session'
 
@@ -569,7 +571,7 @@ export default {
       await ensureSchema(env.DB)
       return serveLogo(env, logo[1])
     }
-    const route = ROUTES[`${req.method} ${url.pathname}`]
+    const route = url.pathname.startsWith('/api/phone/') ? phoneLink : ROUTES[`${req.method} ${url.pathname}`]
     if (!route) return json({ error: 'Not found.' }, 404)
     try {
       await ensureSchema(env.DB)

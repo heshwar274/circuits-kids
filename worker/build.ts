@@ -28,7 +28,8 @@ function askCompiler(env: Env, code: string): Promise<Response> {
 }
 
 // a student or a teacher who is logged in
-async function whoAsks(req: Request, env: Env): Promise<string> {
+// key: what the owner must have opened for them (src/access.ts)
+export async function whoAsks(req: Request, env: Env, key: string): Promise<string | null> {
   for (const [cookie, table, col] of [
     ['ck_session', 'sessions', 'player_id'],
     ['ck_teacher', 'teacher_sessions', 'teacher_id'],
@@ -39,21 +40,21 @@ async function whoAsks(req: Request, env: Env): Promise<string> {
       .bind(await sha256(token), Date.now())
       .first<{ id: string }>()
     if (!row) continue
-    // 🔑 the owner decides who may upload to a real Arduino
     if (col === 'player_id') {
       const p = await env.DB.prepare('SELECT class_code, access_code FROM players WHERE id = ?').bind(row.id).first<{ class_code: string | null; access_code: string | null }>()
-      if (p) await mustHave(env, p, UNO)
+      if (p) await mustHave(env, p, key)
     } else {
       const s = await env.DB.prepare('SELECT s.access FROM teachers t JOIN schools s ON s.id = t.school_id WHERE t.id = ?').bind(row.id).first<{ access: string | null }>()
-      if (!canUse(readAccess(s?.access), UNO)) throw new Problem(DENIED, 403, 'denied')
+      if (!canUse(readAccess(s?.access), key)) throw new Problem(DENIED, 403, 'denied')
     }
     return row.id
   }
-  throw new Problem('Please log in first, then press ⬆ Upload again.', 401)
+  return null
 }
 
 export async function buildForUno(req: Request, env: Env): Promise<Response> {
-  const who = await whoAsks(req, env)
+  const who = await whoAsks(req, env, UNO) // 🔑 the owner decides who may upload to a real Arduino
+  if (!who) throw new Problem('Please log in first, then press ⬆ Upload again.', 401)
   const { code } = await readBody<{ code?: unknown }>(req)
   if (typeof code !== 'string' || !code.trim()) throw new Problem('There is no code to send yet.')
   if (code.length > MAX_CODE) throw new Problem('This code is too long for an Arduino Uno.', 413)

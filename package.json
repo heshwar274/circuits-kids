@@ -23,6 +23,8 @@
     "test:remind": "node scripts/test-remind.mjs",
     "test:teach": "vite build --ssr scripts/test-teach.ts --outDir node_modules/.cache/test-teach --logLevel error && node node_modules/.cache/test-teach/test-teach.js",
     "test:real": "vite build --ssr scripts/test-real.ts --outDir node_modules/.cache/test-real --logLevel error && node node_modules/.cache/test-real/test-real.js",
+    "test:phone": "vite build --ssr scripts/test-phone.ts --outDir node_modules/.cache/test-phone --logLevel error && node node_modules/.cache/test-phone/test-phone.js",
+    "test:phone-link": "node scripts/test-phone-link.mjs",
     "test:mix": "vite build --ssr scripts/test-mix.ts --outDir node_modules/.cache/test-mix --logLevel error && node node_modules/.cache/test-mix/test-mix.js",
     "test:how": "vite build --ssr scripts/test-how.ts --outDir node_modules/.cache/test-how --logLevel error && node node_modules/.cache/test-how/test-how.js",
     "test:missions": "vite build --ssr scripts/test-missions.ts --outDir node_modules/.cache/test-missions --logLevel error && node node_modules/.cache/test-missions/test-missions.js",

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FREE, UNO, bookKey, canUse, courseCap, courseKey } from '../access'
+import { FREE, PHONE, UNO, bookKey, canUse, courseCap, courseKey } from '../access'
 import type { Access } from '../access'
 import { accessText } from '../accessText'
 import { chapterItems } from '../badges'
@@ -68,7 +68,7 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
     <div>
       <div className="grid gap-2 sm:grid-cols-2">
         {[
-          { all: true, label: '✅ Everything', about: 'Also what is added later. But not 📖 My school book and 🤖 My Arduino course: these open only where you tick them.' },
+          { all: true, label: '✅ Everything', about: 'Also what is added later. But not 📖 My school book, 🤖 My Arduino course and 📱 the real phone: these open only where you tick them.' },
           { all: false, label: '☑️ Only what I tick', about: 'The rest shows its name with a 🔒.' },
         ].map((o) => (
           <label key={o.label} className={`flex cursor-pointer items-start gap-2 rounded-xl bg-white p-3 ring-2 ${(value === null) === o.all ? 'ring-sky-500' : 'ring-slate-200'}`}>
@@ -95,6 +95,7 @@ export function AccessFields({ value, onChange, name }: { value: Access; onChang
             {[
               [FREE, '🎨 Free Build'],
               [UNO, '🔌 Upload to a real Arduino'],
+              [PHONE, '📱 Real phone controls the ESP32 (new)'],
             ].map(([key, label]) => (
               <label key={key} className="flex cursor-pointer items-center gap-2 font-extrabold text-slate-800">
                 <input type="checkbox" checked={canUse(value, key)} onChange={(e) => set([key], e.target.checked)} className="h-5 w-5 accent-sky-600" />

@@ -214,7 +214,7 @@ for (const b of MINE) {
     continue
   }
   played++
-  const modes: Mode[] = b.sketch ? ['typed'] : b.program ? (m.phone ? ['blocks'] : ['blocks', 'typed']) : ['none']
+  const modes: Mode[] = b.sketch ? ['typed'] : b.program ? ['blocks', 'typed'] : ['none']
   for (const mode of modes) {
     const r = play(b, mode)
     if (m.lab) {

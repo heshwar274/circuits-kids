@@ -16,5 +16,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["worker", "src/rules.ts"]
+  "include": ["worker", "src/rules.ts", "src/phoneRules.ts"]
 }

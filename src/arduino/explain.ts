@@ -19,6 +19,8 @@ function question(q: string): string {
   let m: RegExpMatchArray | null
   if ((m = q.match(/^digitalRead\s*\(\s*(\w+)\s*\)\s*==\s*LOW$/))) return `Is the button on ${pin(m[1])} pressed?`
   if ((m = q.match(/^digitalRead\s*\(\s*(\w+)\s*\)\s*==\s*HIGH$/))) return `Is ${pin(m[1])} HIGH (not pressed)?`
+  if ((m = q.match(/^\w+\.switchOn\s*\(\s*"([^"]*)"\s*\)$/))) return `Is the phone switch “${m[1]}” ON?`
+  if ((m = q.match(/^\w+\.held\s*\(\s*"([^"]*)"\s*\)$/))) return `Is the phone button “${m[1]}” held down?`
   if ((m = q.match(/^(\w+)\s*==\s*LOW$/))) return `Is ${m[1]} LOW (pressed)?`
   if ((m = q.match(/^(\w+)\s*(<=|>=|<|>|==|!=)\s*(\w+)$/))) {
     const op = { '<': 'smaller than', '>': 'bigger than', '<=': 'smaller than or equal to', '>=': 'bigger than or equal to', '==': 'equal to', '!=': 'NOT equal to' }[m[2]]
@@ -86,6 +88,11 @@ export function explainLine(raw: string): string | null {
   if ((m = line.match(/^(\w+)\s*=\s*analogRead\s*\(\s*(\w+)\s*\)\s*;?$/))) return `📏 Measure ${pin(m[2])} into box ${m[1]}.`
   if ((m = line.match(/^(\w+)\s*=\s*digitalRead\s*\(\s*(\w+)\s*\)\s*;?$/))) return `👂 Read ${pin(m[2])} into box ${m[1]}.`
   if ((m = line.match(/^(\w+)\s*=\s*([^=;][^;]*);?$/))) return `📦 Put ${m[2].trim()} into box ${m[1]}.`
+  if (/^KidsPhone\s+\w+\s*;?$/.test(line)) return '📱 Make the phone helper.'
+  if (/^WiFi\.begin\s*\(/.test(line)) return '📶 Join the Wi-Fi: its name, then its password.'
+  if ((m = line.match(/^phone\.begin\s*\(\s*"([^"]*)"\s*\)\s*;?$/))) return `📱 The phone sees the board as “${m[1]}”.`
+  if ((m = line.match(/^phone\.show\s*\(\s*"([^"]*)"/))) return `📈 Send “${m[1]}” to the phone.`
+  if ((m = line.match(/^phone\.notify\s*\(\s*"([^"]*)"/))) return `🔔 Phone alert: “${m[1]}”.`
   if (/^#include/.test(line)) return '📚 Use a library (extra words).'
   return null
 }

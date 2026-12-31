@@ -49,6 +49,9 @@ export type Runner = {
   objects: Map<string, { cls: ObjectClass; pin?: string; begun?: boolean }>
   gen: Generator<Pause, void, void>
   loops: number // how many times loop() has run
+  noteTimes: Map<string, number> // phone alert → when it was last sent
+  shownAt: Map<string, number> // phone chart → when it last got a value
+  phoneSent: number // values sent to the phone so far
 }
 
 const MAX_SERIAL = 40
@@ -105,6 +108,9 @@ export function newRunner(sketch: Sketch, board: BoardType, now: number): Runner
     lcdCursor: [0, 0],
     objects: new Map(),
     loops: 0,
+    noteTimes: new Map(),
+    shownAt: new Map(),
+    phoneSent: 0,
   } as unknown as Runner
   r.gen = main(r)
   return r
@@ -627,7 +633,13 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
     addSerial(r, text, name === 'println')
     return I(0)
   }
+  if (obj === 'WiFi') {
+    noWireless(r, line)
+    r.say = `The board joins the Wi-Fi called ${fmtNum(a[0])}.`
+    return I(0)
+  }
   const o = r.objects.get(obj)!
+  if (o.cls === 'Phone') return phoneMethod(r, o, obj, name, a, line)
   if (o.cls !== 'Servo' && o.cls !== 'LCD') return sensorMethod(r, o, obj, name, line)
   if (o.cls === 'Servo') {
     if (name === 'attach') {
@@ -663,6 +675,61 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
       r.say = name === 'backlight' ? 'The screen light turns on.' : 'The screen is ready.'
   }
   return I(0)
+}
+
+// an Arduino Uno has no Wi-Fi or Bluetooth inside
+function noWireless(r: Runner, line: number) {
+  if (r.board !== 'esp32') throw new RunError(line, `The ${BOARDS[r.board].name} has no Wi-Fi or Bluetooth inside, so it can't talk to a phone. Use an ESP32.`)
+}
+
+// 📱 the phone: does the same as the phone blocks (stepMachine in program.ts)
+function phoneMethod(r: Runner, o: { begun?: boolean }, obj: string, name: string, a: Val[], line: number): Val {
+  noWireless(r, line)
+  const w = r.world!
+  const text = fmtNum(a[0])
+  if (name === 'begin') {
+    o.begun = true
+    r.say = `The phone can now find the board. Its name is ${text}.`
+    return I(0)
+  }
+  if (!o.begun) throw new RunError(line, `Start it first: put  ${obj}.begin("my-esp32");  in setup().`)
+  switch (name) {
+    case 'switchOn': {
+      const on = w.phoneSwitch(text)
+      r.say = `The switch ${text} on the phone is ${on ? 'ON' : 'OFF'}.`
+      return I(on ? 1 : 0)
+    }
+    case 'held': {
+      const held = w.phoneHold(text)
+      r.say = held ? `The button ${text} on the phone is held down.` : `Nobody holds the button ${text} on the phone.`
+      return I(held ? 1 : 0)
+    }
+    case 'slider': {
+      const v = w.phoneSlider(text)
+      r.say = `The slider ${text} on the phone is at ${v}.`
+      return I(v)
+    }
+    case 'show': {
+      // sent again in the same moment (a loop without a delay): the newest value counts
+      const list = r.out.phone.get(text) ?? []
+      const keep = r.shownAt.get(text) === r.now ? list.slice(0, -1) : list.slice(-29)
+      r.out.phone = new Map(r.out.phone).set(text, [...keep, num(a[1])])
+      r.shownAt.set(text, r.now)
+      r.phoneSent++
+      r.say = `Sent to the phone: ${text} = ${fmtNum(a[1])}.`
+      return I(0)
+    }
+    default: {
+      // the same alert at most once every 5 seconds, so the phone isn't flooded
+      if (r.now - (r.noteTimes.get(text) ?? -Infinity) >= 5000) {
+        r.noteTimes.set(text, r.now)
+        r.out.notes = [...r.out.notes.slice(-4), text]
+        r.phoneSent++
+      }
+      r.say = `Alert on the phone: ${text}`
+      return I(0)
+    }
+  }
 }
 
 // the sensors with their own library: DHT11, IR remote, keypad, card reader, step counter
@@ -796,7 +863,7 @@ export function stepRunner(r: Runner, w: World, now: number): void {
 // a cheap fingerprint of the outputs, to know whether to redraw
 function outputKey(r: Runner) {
   const drive = [...r.out.drive].map(([p, d]) => `${p}${d.mode === 'out' ? d.duty : 'u'}`).join()
-  return `${drive}|${[...r.out.tones].join()}|${[...r.out.servos].join()}|${r.out.lcd.join('/')}|${r.out.serial.length}:${r.out.serial[r.out.serial.length - 1] ?? ''}`
+  return `${drive}|${[...r.out.tones].join()}|${[...r.out.servos].join()}|${r.out.lcd.join('/')}|${r.out.serial.length}:${r.out.serial[r.out.serial.length - 1] ?? ''}|${r.phoneSent}`
 }
 
 // the variables you can see in the 📦 watch, with their values

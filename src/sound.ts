@@ -76,6 +76,22 @@ function strike(at: number, freq: number, volume: number) {
   }
 }
 
+// one short bell: a message on the phone, or a phone that has just connected
+export function ring() {
+  if (localStorage.getItem(MUTE_KEY) === 'yes') return
+  wakeSound()
+  if (ctx) strike(ctx.currentTime + 0.02, 784, MAX_VOLUME * 2.5)
+}
+// phones only play sound after a finger has touched the page
+export function wakeSound() {
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume()
+  } catch {
+    // no sound available
+  }
+}
+
 let chimeTimer: number | undefined
 
 function startChime(loudness: number) {
