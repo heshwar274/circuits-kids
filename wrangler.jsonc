@@ -22,7 +22,10 @@
     {
       "class_name": "Compiler",
       "scheduling_policy": "durable_object", // its size is in worker/compiler.ts
-      "images": { "uno": { "dockerfile": "./compiler/Dockerfile" } }
+      // the compiler as it was built on 2027-01-01. Building it again with every push made deploys fail.
+      // Changed something in compiler/? Put { "dockerfile": "./compiler/Dockerfile" } here for one push, then the new digest
+      // (npx wrangler versions view <version> --json shows it)
+      "images": { "uno": { "image": "registry.cloudflare.com/b3506ee2842c868ae66784d874242287/circuits-kids-compiler-uno@sha256:1943d09af5713990ab26dde85087be6e3b441270bd1607212f22131627f7d9f9" } }
     }
   ],
   "durable_objects": { "bindings": [{ "name": "COMPILER", "class_name": "Compiler" }, { "name": "PHONE", "class_name": "PhoneRoom" }] },
