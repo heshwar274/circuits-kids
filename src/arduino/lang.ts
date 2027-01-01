@@ -672,6 +672,7 @@ export const METHODS: Record<string, Record<string, { args: number[]; example: s
   },
   WiFi: {
     begin: { args: [1, 2], example: 'WiFi.begin("MyHomeWiFi", "password");' },
+    RSSI: { args: [0], example: 'WiFi.RSSI()', returns: true },
   },
 }
 

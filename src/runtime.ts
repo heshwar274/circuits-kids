@@ -262,6 +262,7 @@ export function useRuntime({ running, program, code, lang, requireResistor, env,
         const ok = state.parts.some((p) => p.type === 'dht' && sim.powered.has(p.id) && node(p.id, 'out') === node(bp.id, pin))
         return ok ? { temp: Math.round(state.room.temp), humidity: Math.round(state.room.humidity) } : null
       },
+      rssi: state.room.rssi,
       irButton: (pin) =>
         state.parts.some((p) => p.type === 'irrecv' && sim.powered.has(p.id) && node(p.id, 'out') === node(bp.id, pin)) ? state.room.irButton : 0,
       bus: (kind) => {

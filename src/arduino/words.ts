@@ -101,6 +101,7 @@ export const WORDS: Word[] = [
   { word: 'slider', group: 'Libraries', meaning: 'Where a slider on the phone stands, 0 to 100.', example: 'int speed = phone.slider("Speed");', complete: 'slider("Speed")' },
   { word: 'show', group: 'Libraries', meaning: 'Sends a number to a chart on the phone.', example: 'phone.show("Temperature", 25);', complete: 'show("Temperature", 25);' },
   { word: 'notify', group: 'Libraries', meaning: 'Sends an alert to the phone.', example: 'phone.notify("Water me!");', complete: 'notify("Water me!");' },
+  { word: 'RSSI', group: 'Libraries', meaning: 'How strongly the ESP32 hears the Wi-Fi: a number below 0. Nearer to 0 is stronger.', example: 'int now = WiFi.RSSI();', complete: 'RSSI()' },
   { word: 'pulseIn', group: 'Libraries', meaning: 'Measures how long a pin stays HIGH, in microseconds. Used with the HC-SR04 distance sensor.', example: 'long time = pulseIn(10, HIGH);', complete: 'pulseIn(10, HIGH)' },
 ]
 

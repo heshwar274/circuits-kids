@@ -13,9 +13,18 @@ export function useLabClock(lab: Lab | undefined, running: boolean, power: LabPo
   })
   useEffect(() => {
     if (!lab || !running) return
+    // 🕵️ where code measures this world, both must keep the same time, also on a slow phone: late ticks are caught up
+    const real = !!lab.module || !!lab.noPart
+    let last = performance.now()
     const id = window.setInterval(() => {
       const st = useCircuit.getState()
-      st.setLab(stepLab(lab, st.lab, TICK, now.current))
+      const time = performance.now()
+      let left = real ? Math.min(0.5, (time - last) / 1000) : TICK
+      last = time
+      let next = st.lab
+      for (; left > 0.001; left -= TICK) next = stepLab(lab, next, Math.min(TICK, left), now.current)
+      st.setLab(next)
+      if (lab.room) st.setRoom(lab.room(next))
     }, TICK * 1000)
     return () => window.clearInterval(id)
   }, [lab, running])

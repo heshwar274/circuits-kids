@@ -53,6 +53,8 @@ export type PartType =
   | 'car' // robot car kit
   | 'lab' // 🔬 the experiment part of a school-book experiment: electricity goes through it (lab/types.ts)
   | 'labcell' // 🔬 the same, but it makes the electricity itself
+  | 'labmod' // 🕵️ the secret missions' own sensor module
+  | 'labmod2' // 🕵️ the same with two signal legs
   | 'mysensor' // 🧪 a sensor the student invented (mySensors.ts)
   | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
@@ -166,6 +168,13 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'a', dx: 8, dy: 45 },
     { name: 'b', dx: 142, dy: 45 },
   ],
+  labmod: MODULE_PINS,
+  labmod2: [
+    { name: 'vcc', dx: 25, dy: 84 },
+    { name: 'gnd', dx: 55, dy: 84 },
+    { name: 'out', dx: 85, dy: 84 },
+    { name: 'out2', dx: 115, dy: 84 },
+  ],
   labcell: [
     { name: 'neg', dx: 8, dy: 45 },
     { name: 'pos', dx: 142, dy: 45 },
@@ -255,6 +264,8 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   car: { x: 520, y: 260 },
   lab: { x: 330, y: 260 },
   labcell: { x: 330, y: 260 },
+  labmod: { x: 520, y: 300 },
+  labmod2: { x: 500, y: 300 },
   ...fromSensors(() => ({ x: 520, y: 300 })),
 }
 
@@ -288,6 +299,8 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   car: { w: 170, h: 130 },
   lab: { w: 150, h: 90 },
   labcell: { w: 150, h: 90 },
+  labmod: { w: 110, h: 90 },
+  labmod2: { w: 140, h: 90 },
   ...fromSensors((s) => ({ w: s.w, h: s.h })),
 }
 
@@ -297,9 +310,10 @@ export type Room = SensorRoom & {
   distance: number // cm, from a distance sensor to the nearest thing
   motion: boolean // someone is moving in front of a motion sensor
   sound: number // 0 quiet … 1 a loud clap
+  rssi: number // dBm, how strongly the ESP32 hears the Wi-Fi
   moisture: number // 0 dry soil … 1 soaking wet
 }
-export const DEFAULT_ROOM: Room = { temp: 22, distance: 100, motion: false, sound: 0, moisture: 0.6, ...DEFAULT_SENSOR_ROOM }
+export const DEFAULT_ROOM: Room = { temp: 22, distance: 100, motion: false, sound: 0, rssi: -50, moisture: 0.6, ...DEFAULT_SENSOR_ROOM }
 
 // Where a terminal is on the board. Parts rotate around their centre,
 // so the terminal turns with them.

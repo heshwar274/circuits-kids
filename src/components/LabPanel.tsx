@@ -64,10 +64,12 @@ function Control({ c, s, set }: { c: LabControl; s: LabState; set: (patch: LabSt
   }
 }
 
-type Props = { lab: Lab; s: LabState; view: LabView; done: boolean; set: (patch: LabState) => void; onRun: (go: boolean) => void; onClose: () => void }
+type Props = { lab: Lab; s: LabState; view: LabView; done: boolean; set: (patch: LabState) => void; onRun: (go: boolean) => void; onClose: () => void; code?: LabCode }
+// 🕵️ an experiment with code: what the code says, without leaving the experiment
+type LabCode = { ready: boolean; serial: string[]; trouble: { line: number; library?: string } | null; open: () => void }
 
 // 🔬 the experiment beside the board: the problem, the guess, the moving scene and what you can do in it
-export default function LabPanel({ lab, s, view, done, set, onRun, onClose }: Props) {
+export default function LabPanel({ lab, s, view, done, set, onRun, onClose, code }: Props) {
   const guessed = s.guess >= 0
   const seed = useSeed()
   const { guess } = lab
@@ -97,7 +99,24 @@ export default function LabPanel({ lab, s, view, done, set, onRun, onClose }: Pr
           <p className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700" aria-live="polite">
             {lab.say(s, view)}
           </p>
-          {!view.running && (
+          {code && (code.trouble || code.serial.length > 0) && (
+            <div className="rounded-xl bg-slate-900 px-3 py-2 font-mono text-sm font-bold text-emerald-300" aria-live="polite">
+              {code.trouble ? (
+                <button onClick={code.open} className="text-left text-amber-300 underline">{code.trouble.library ? '📚 Your code needs a library. Open 🧩 Code and install it.' : `🐞 Your code has a mistake on line ${code.trouble.line}. Open 🧩 Code.`}</button>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-300">🧩 Your code says:</p>
+                  {code.serial.slice(-3).map((l, i) => <p key={i} className="truncate">{l}</p>)}
+                </>
+              )}
+            </div>
+          )}
+          {!view.running && code && !code.ready && (
+            <button onClick={code.open} className={`${btn} bg-indigo-500 text-white hover:bg-indigo-400`}>
+              🧩 First write your code
+            </button>
+          )}
+          {!view.running && (!code || code.ready) && (
             <button onClick={() => onRun(true)} className={`${btn} bg-green-500 text-white hover:bg-green-400`}>
               ▶ Start: bring it to life
             </button>

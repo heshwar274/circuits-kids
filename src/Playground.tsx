@@ -31,9 +31,10 @@ import { useBoardView } from './useBoardView'
 import { usePhone, useTouchScreen, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
 import LabPanel from './components/LabPanel'
-import LabPart from './components/LabPart'
+import LabPart, { LabModule } from './components/LabPart'
 import { labAmps } from './lab/types'
 import { useLabClock } from './lab/useLab'
+import { labPartType } from './lab/types'
 import SensorControls from './components/SensorControls'
 import { NEW_SENSORS, SENSOR_INFO, isNewSensor, lampLight } from './sensors'
 import { SOLUTIONS } from './solutions'
@@ -172,9 +173,9 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
 
 // parts that need power from VCC and GND to work
 const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
-const MODULE_PARTS: PartType[] = ['mysensor', 'temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS]
+const MODULE_PARTS: PartType[] = ['mysensor', 'temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', 'labmod', 'labmod2', ...NEW_SENSORS]
 const SNAP_DISTANCE = 24
-const isLabPart = (t: PartType) => t === 'lab' || t === 'labcell'
+const isLabPart = (t: PartType) => t === 'lab' || t === 'labcell' || t === 'labmod' || t === 'labmod2'
 
 // a wire laid along the points the kid tapped: straight lines with softly rounded corners
 type Pt = { x: number; y: number }
@@ -437,7 +438,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const shelfAll = [
     ...SHELF_ALL.filter((s) => !current || current.parts.includes(s.type) || (s.type === 'breadboard' && current.parts.some(isBoard) && current.parts.some(canPlug))), // (a breadboard may be used with every board)
     // 🔬 the experiment part stands on the shelf of its own mission only
-    ...(current?.lab ? [{ type: (current.lab.cell ? 'labcell' : 'lab') as PartType, name: current.lab.part.name, emoji: current.lab.part.emoji, color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' as ShelfCat }] : []),
+    ...(current?.lab && !current.lab.noPart ? [{ type: labPartType(current.lab), name: current.lab.part.name, emoji: current.lab.part.emoji, color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' as ShelfCat }] : []),
   ]
   // Free Build has every part, so it shows one category at a time
   const shelf = current ? shelfAll : shelfAll.filter((s) => s.cat === shelfCat)
@@ -553,22 +554,22 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const setCode = useCircuit((s) => s.setCode)
   const lang = useCircuit((s) => s.lang)
   const setLang = useCircuit((s) => s.setLang)
-  const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room }, heater: !!current?.heater })
-  // the code in the editor, checked as it is typed (for mission steps)
-  const libraries = useCircuit((s) => s.libraries)
-  const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code, libraries) } : null), [lang, code, libraries])
   // 🔬 the experiment of this mission
   const lab = current?.lab
   const labState = useCircuit((s) => s.lab)
   const setLab = useCircuit((s) => s.setLab)
   const labWire = lab?.wire(labState)
+  const runtime = useRuntime({ running, program, code, lang, requireResistor, env: { light, room, lab: labWire }, heater: !!current?.heater })
+  // the code in the editor, checked as it is typed (for mission steps)
+  const libraries = useCircuit((s) => s.libraries)
+  const typed = useMemo(() => (lang === 'code' ? { src: code, result: compile(code, libraries) } : null), [lang, code, libraries])
   const env: Environment = { light, room, lab: labWire, carDistance: carDistance(runtime.car) }
   const sim = simulate(parts, wires, requireResistor, env, runtime.drive)
   const labPart = lab && parts.find((p) => isLabPart(p.type))
   const labVolts = (term: string) => (labPart ? sim.voltageAt({ partId: labPart.id, term }) : null)
   const labPower = {
     on: running && sim.lit.size + sim.sounding.size + sim.motors.size > 0,
-    amps: running && lab && labWire && labPart ? labAmps(labWire, labVolts(lab.cell ? 'pos' : 'a'), labVolts(lab.cell ? 'neg' : 'b')) : 0,
+    amps: running && lab && !lab.module && labWire && labPart ? labAmps(labWire, labVolts(lab.cell ? 'pos' : 'a'), labVolts(lab.cell ? 'neg' : 'b')) : 0,
   }
   useLabClock(lab, running, labPower)
   const boardPart = parts.find((p) => isBoard(p.type))
@@ -748,6 +749,16 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     if (ldrControls && light <= 0.35 && (!anyLit || maxNow <= 0.5) && flags.includes('ldrBright')) newFlags.push('ldrDark')
     if (allColorSet.size >= 3) newFlags.push('threeColours')
     if (buttonRings) newFlags.push('rang')
+    if (reading !== null && lab?.meter) {
+      // 🕵️ both probes where this experiment is measured
+      const want = lab.meter.map((leg) => {
+        const [type, term] = leg.split('.')
+        const p = parts.find((x) => x.type === type)
+        return p && sim.nodeOf({ partId: p.id, term })
+      })
+      const got = probes.map((r) => sim.nodeOf(r))
+      if (want[0] !== want[1] && want.every((n) => n && got.includes(n))) newFlags.push('metered')
+    }
     if (reading !== null && measuredPart) newFlags.push(`meas:${measuredPart.type}`)
   }
   const facts = computeFacts({
@@ -1013,6 +1024,13 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const codeAvailable = sandbox || missionHasBoard || !!boardPart
   // the code starts closed: first build, then open it with 🧩 Code. (An experiment's panel is open at once, except on phones)
   const [codeOpen, setCodeOpen] = useState(() => !!lab && !window.matchMedia('(max-width: 767px), (max-height: 500px)').matches)
+  // 🕵️ an experiment with code has both in one panel: 🔬 and 🧩 as two tabs
+  const labCode = !!lab && missionHasBoard
+  const [labTab, setLabTab] = useState<'lab' | 'code'>('lab')
+  const openPanel = (tab: 'lab' | 'code') => {
+    setCodeOpen(!(codeOpen && labTab === tab))
+    setLabTab(tab)
+  }
   // the code area's width: drag its left edge to widen it; the board shrinks to match
   const [codeWidth, setCodeWidth] = useState(() => Math.max(CODE_MIN, Number(localStorage.getItem('code-width')) || CODE_MIN))
   const widthDrag = useRef<{ x: number; w: number } | null>(null)
@@ -2163,7 +2181,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               {p.type === 'motor' && <Motor x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} rotation={p.rotation ?? 0} />}
               {p.type === 'pump' && <Pump x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} />}
               {p.type === 'emagnet' && <Electromagnet x={p.x} y={p.y} on={running && sim.motors.has(p.id)} />}
-              {isLabPart(p.type) && <LabPart x={p.x} y={p.y} lab={lab} now={labWire} amps={labPower.amps} rotation={p.rotation ?? 0} />}
+              {(p.type === 'labmod' || p.type === 'labmod2') && <LabModule x={p.x} y={p.y} lab={lab} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />}
+              {(p.type === 'lab' || p.type === 'labcell') && <LabPart x={p.x} y={p.y} lab={lab} now={labWire} amps={labPower.amps} rotation={p.rotation ?? 0} />}
               {p.type === 'transistor' && <Transistor x={p.x} y={p.y} on={running && sim.transistorsOn.has(p.id)} rotation={p.rotation ?? 0} />}
               {isBoard(p.type) && (
                 <Board
@@ -2755,7 +2774,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 )}
               </div>
             )}
-            <SensorControls types={NEW_SENSORS.filter((t) => has(t))} words={current?.words} materials={current?.materials} cards={current?.cards} />
+            <SensorControls types={NEW_SENSORS.filter((t) => has(t) && !(t === 'irrecv' && lab?.room))} words={current?.words} materials={current?.materials} cards={current?.cards} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
             {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
               <div>
@@ -2967,7 +2986,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 )}
                 {isBoard(selPart.type) && (
                   <button
-                    onClick={() => setCodeOpen(true)}
+                    onClick={() => {
+                      setLabTab('code')
+                      setLabTab('code')
+              setCodeOpen(true)
+                    }}
                     className="mt-2 w-full rounded-full bg-indigo-500 py-1.5 text-sm font-extrabold text-white hover:bg-indigo-400"
                   >
                     🧩 Open the code
@@ -3109,7 +3132,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               message
             )}
             {(codeNext || (tryStage === 'do' && !!tryNow?.change.program && !running)) && !codeOpen && (
-              <button onClick={() => setCodeOpen(true)} className="pointer-events-auto mr-1 mt-1 rounded-full bg-indigo-500 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-indigo-400">
+              <button onClick={() => {
+                      setLabTab('code')
+                      setCodeOpen(true)
+                    }} className="pointer-events-auto mr-1 mt-1 rounded-full bg-indigo-500 px-3 py-1 text-sm font-extrabold text-white shadow hover:bg-indigo-400">
                 🧩 Open the code
               </button>
             )}
@@ -3295,14 +3321,31 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             <span className="h-16 w-1.5 rounded-full bg-indigo-300 transition group-hover:h-24 group-hover:bg-indigo-500" />
           </div>
           )}
-          <div className={compact ? 'min-h-0 flex-1' : 'h-full'}>
-          {lab ? (
+          <div className={labCode ? `flex flex-col gap-1.5 ${compact ? 'min-h-0 flex-1' : 'h-full'}` : compact ? 'min-h-0 flex-1' : 'h-full'}>
+          {labCode && (
+            <div className="flex shrink-0 gap-1.5" role="tablist">
+              {([['lab', '🔬 Experiment'], ['code', '🧩 Code']] as const).map(([tab, name]) => (
+                <button
+                  key={tab}
+                  role="tab"
+                  aria-selected={labTab === tab}
+                  onClick={() => setLabTab(tab)}
+                  className={`flex-1 rounded-full py-1.5 text-sm font-extrabold shadow transition ${labTab === tab ? 'bg-sky-500 text-white' : 'bg-white text-slate-700 hover:bg-sky-50'} ${tab === 'code' && codeNext && labTab !== 'code' ? 'animate-pulse ring-4 ring-amber-400' : ''}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={labCode ? 'min-h-0 flex-1' : 'contents'}>
+          {lab && !(labCode && labTab === 'code') ? (
             <LabPanel
               lab={lab}
               s={labState}
               view={{ running, ...labPower }}
               done={missionDone}
               set={setLab}
+              code={labCode ? { ready: facts.includes('typedOk') && facts.includes('code'), serial: runtime.out.serial, trouble: runtime.view.error ?? runtime.view.runError, open: () => setLabTab('code') } : undefined}
               onRun={setRunning}
               onClose={() => setCodeOpen(false)}
             />
@@ -3317,7 +3360,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 if (go && helpOpen) closeHelp()
                 setRunning(go)
                 // phones: ▶ from the code shows the board, so you see what your code does
-                if (go && compact && !runtime.stepping) setCodeOpen(false)
+                if (go && labCode && !runtime.stepping) setLabTab('lab')
+                else if (go && compact && !runtime.stepping) setCodeOpen(false)
               }}
               trace={traceNow}
               free={!!demo}
@@ -3351,6 +3395,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               }}
             />
           )}
+          </div>
           </div>
         </aside>
       )}
@@ -3390,10 +3435,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           {/* 🔬 first, so it is in sight on a phone */}
           {lab && (
             <button
-              onClick={() => setCodeOpen(!codeOpen)}
+              onClick={() => openPanel('lab')}
               className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
                 compact ? 'h-11 px-2.5' : 'h-14 px-4'
-              } ${codeOpen ? 'border-sky-500 bg-sky-300' : 'border-white bg-sky-100 hover:bg-sky-200'}`}
+              } ${codeOpen && labTab === 'lab' ? 'border-sky-500 bg-sky-300' : 'border-white bg-sky-100 hover:bg-sky-200'}`}
             >
               <span className="text-2xl">🔬</span>
               <span className="font-extrabold">Experiment</span>
@@ -3429,11 +3474,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             ))}
           {codeAvailable && !sandbox && (
             <button
-              onClick={() => setCodeOpen(!codeOpen)}
+              onClick={() => (labCode ? openPanel('code') : setCodeOpen(!codeOpen))}
               title="Write code for your board with blocks"
               className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border-4 text-slate-800 shadow-lg transition hover:-translate-y-1 active:scale-95 ${
                 compact ? 'h-11 px-2.5' : shelfAll.length > 4 ? 'h-12 px-3' : 'h-14 px-4'
-              } ${codeOpen ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'} ${codeNext && !codeOpen ? 'animate-pulse ring-4 ring-amber-400' : ''}`}
+              } ${codeOpen && (!labCode || labTab === 'code') ? 'border-indigo-500 bg-indigo-300' : 'border-white bg-indigo-100 hover:bg-indigo-200'} ${codeNext && !codeOpen ? 'animate-pulse ring-4 ring-amber-400' : ''}`}
             >
               <span className="text-2xl">🧩</span>
               <span className="font-extrabold">Code</span>

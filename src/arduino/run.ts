@@ -635,6 +635,11 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
   }
   if (obj === 'WiFi') {
     noWireless(r, line)
+    if (name === 'RSSI') {
+      const v = r.world!.rssi ?? -50
+      r.say = `The Wi-Fi arrives with a strength of ${v}. Nearer to 0 is stronger.`
+      return I(v)
+    }
     r.say = `The board joins the Wi-Fi called ${fmtNum(a[0])}.`
     return I(0)
   }

@@ -453,6 +453,7 @@ export type World = {
   phoneHold: (name: string) => boolean
   phoneSlider: (name: string) => number
   dht: (pin: string) => { temp: number; humidity: number } | null // a powered DHT11 whose DATA goes to this pin
+  rssi?: number // the strength of the Wi-Fi (ESP32)
   irButton: (pin: string) => number // a powered IR receiver on this pin: the button pressed, 0 = none
   bus: (kind: 'keypad' | 'card' | 'steps') => number // a powered keypad / card reader / step counter on SDA+SCL
   floating?: (pin: string) => boolean // the pin is joined to nothing that holds it HIGH or LOW

@@ -4,6 +4,7 @@
 // All parts stand in one row above the board (or battery). Each group of joined legs gets its own
 // horizontal lane between them, so no two different wires ever lie on top of each other.
 // A small search picks the order of the parts and lanes with the fewest crossings.
+import './ticked' // (also the lessons that open only with a tick)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { BOARDS, isBoard } from '../src/board'
 import { FINISHED_CIRCUITS } from '../src/finishedCircuits'

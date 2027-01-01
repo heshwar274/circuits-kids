@@ -2,7 +2,7 @@
 // All steps must pass with the program, and the last ones must NOT pass without it.
 // Run: npm run test:missions (after npm run make:finished). Give a word to play only missions with that id,
 // and a part like 1/3 to play one third of them (several parts can run side by side).
-import { firstState, labAmps, stepLab } from '../src/lab/types'
+import { firstState, labAmps, labPartType, stepLab } from '../src/lab/types'
 import { compile } from '../src/arduino/lang'
 import { newRunner, runRunner } from '../src/arduino/run'
 import { BOARDS, isBoard } from '../src/board'
@@ -12,6 +12,8 @@ import { COURSE_MISSIONS } from '../src/course'
 import type { CourseMission } from '../src/course/kit'
 import type { Act, BookMission } from '../src/book/kit'
 import { computeFacts } from '../src/facts'
+import { SECRETS } from '../src/secret'
+import type { SecretMission } from '../src/secret/kit'
 import { FINISHED_CIRCUITS } from '../src/finishedCircuits'
 import type { Status } from '../src/missions'
 import { EMPTY_PROGRAM, newMachine, programToCode, stepMachine } from '../src/program'
@@ -33,7 +35,7 @@ const fail = (what: string) => {
 const nothing = (): Outputs => ({ drive: new Map(), tones: new Map(), servos: new Map(), lcd: ['', ''], serial: [], phone: new Map(), notes: [] })
 
 type Mode = 'blocks' | 'typed' | 'none' | 'buggy' // buggy: what a 🐞 mission starts with
-function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
+function play(b: BookMission & Partial<CourseMission> & Partial<SecretMission>, mode: Mode) {
   const m = b.mission
   const { parts, wires } = buildCircuit(FINISHED_CIRCUITS[m.id])
   const board = parts.find((p) => isBoard(p.type))
@@ -46,15 +48,16 @@ function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
   const typing = mode === 'typed' || (mode === 'buggy' && m.code !== undefined)
   const blocks = mode === 'blocks' ? b.program! : mode === 'buggy' && m.starter ? m.starter : EMPTY_PROGRAM
   const machine = !typing && board ? newMachine(blocks, 0) : null
-  const src = mode === 'buggy' ? (m.code ?? '') : (b.sketch ?? (b.program && type ? programToCode(b.program, type) : ''))
-  const compiled = typing ? compile(src) : null
+  let src = mode === 'buggy' ? (m.code ?? '') : (b.sketch ?? (b.program && type ? programToCode(b.program, type) : ''))
+  if (b.rounds?.[0].sketch && mode === 'typed') src = b.rounds[0].sketch
+  let compiled = typing ? compile(src) : null
   if (compiled && !compiled.ok) {
     if (mode === 'buggy') return null // a mistake the checker finds: nothing to play
     fail(`${m.id}: typed code does not compile: line ${compiled.error.line}: ${compiled.error.msg}\n${src}`)
     return null
   }
-  const runner = compiled?.ok ? newRunner(compiled.sketch, type!, 0) : null
-  const out = machine?.out ?? runner?.out ?? nothing()
+  let runner = compiled?.ok ? newRunner(compiled.sketch, type!, 0) : null
+  let out = machine?.out ?? runner?.out ?? nothing()
   let lab = m.lab && firstState(m.lab)
   const env = () => ({ light: m.lamp ? lampLight(room.distance) : sun, room, lab: m.lab?.wire(lab!) })
   let status!: Status
@@ -142,11 +145,13 @@ function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
     }
     for (const end = t + (a.secs ?? 1.5) * 1000; t < end; t += TICK) {
       if (m.lab) {
-        const p = parts.find((x) => x.type === 'lab' || x.type === 'labcell')!
-        const sim = simulate(parts, wires, true, env())
-        const v = (term: string) => sim.voltageAt({ partId: p.id, term })
+        const p = parts.find((x) => x.type === labPartType(m.lab!))
+        const sim = simulate(parts, wires, true, env(), out.drive as BoardDrive)
+        const v = (term: string) => (p ? sim.voltageAt({ partId: p.id, term }) : null)
         const e = m.lab.wire(lab!)
-        lab = stepLab(m.lab, lab!, TICK / 1000, { on: sim.lit.size + sim.sounding.size + sim.motors.size > 0, amps: m.lab.cell ? labAmps(e, v('pos'), v('neg')) : labAmps(e, v('a'), v('b')) })
+        if (m.lab.room) room = { ...room, ...m.lab.room(lab!) }
+        if (m.lab.meter) flags.add('metered') // (the two probes of the voltmeter)
+        lab = stepLab(m.lab, lab!, TICK / 1000, { on: sim.lit.size + sim.sounding.size + sim.motors.size > 0, amps: m.lab.module || m.lab.noPart ? 0 : m.lab.cell ? labAmps(e, v('pos'), v('neg')) : labAmps(e, v('a'), v('b')) })
         if (Object.values(lab).some((x) => !Number.isFinite(x))) fail(`${m.id}: a number of the experiment is broken: ${JSON.stringify(lab)}`)
         look()
       }
@@ -166,6 +171,7 @@ function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
           phoneSlider: (name) => phone.sliders[name] ?? 50,
           dht: (pin) => (has('dht', (p) => joined(p, 'out', pin)) ? { temp: Math.round(room.temp), humidity: Math.round(room.humidity) } : null),
           irButton: (pin) => (has('irrecv', (p) => joined(p, 'out', pin)) ? room.irButton : 0),
+          rssi: room.rssi,
           bus: (kind) => {
             const ok = has({ keypad: 'keypad', card: 'rfid', steps: 'accel' }[kind], (p) => joined(p, 'sda', def!.sda) && joined(p, 'scl', def!.scl))
             return !ok ? 0 : kind === 'keypad' ? room.keypadCode : kind === 'card' ? room.card : room.steps
@@ -195,14 +201,26 @@ function play(b: BookMission & Partial<CourseMission>, mode: Mode) {
   }
   look()
   if (mode === 'blocks' || mode === 'typed' || (!b.program && !b.sketch)) m.steps.slice(0, b.guide[0].wiring + 1).forEach((s) => !s.check(status) && fail(`${m.id}: wiring step does not pass: ${s.label}`))
-  b.play.forEach(act)
+  if (!b.rounds) b.play.forEach(act)
+  b.rounds?.forEach((round, i) => {
+    if (i && round.sketch && mode === 'typed') {
+      // the code is changed: only some flags stay, and the new code starts
+      src = round.sketch
+      compiled = compile(src)
+      if (!compiled.ok) return fail(`${m.id}: round ${i + 1} does not compile: ${compiled.error.msg}`)
+      runner = newRunner(compiled.sketch, type!, t)
+      out = runner.out
+      ;[...flags].forEach((f) => m.keepFlags?.includes(f) || flags.delete(f))
+    }
+    round.play.forEach(({ secs, ...lab }, k) => act({ lab: { ...(i + k ? {} : { guess: 0 }), ...lab }, secs }))
+  })
   return { status, log, failed: m.steps.filter((s) => !s.check(status)).map((s) => s.label), flags }
 }
 
 const args = process.argv.slice(2)
 const [part, parts] = args.find((a) => /^\d+\/\d+$/.test(a))?.split('/').map(Number) ?? [1, 1]
 const only = args.find((a) => !a.includes('/'))
-const ALL: (BookMission & Partial<CourseMission>)[] = [...BOOK_MISSIONS, ...COURSE_MISSIONS]
+const ALL: (BookMission & Partial<CourseMission> & Partial<SecretMission>)[] = [...SECRETS, ...BOOK_MISSIONS, ...COURSE_MISSIONS]
 const ids = ALL.map((b) => b.mission.id)
 ids.filter((x, i) => ids.indexOf(x) !== i).forEach((x) => fail(`two missions are called ${x}`))
 let played = 0
@@ -221,7 +239,7 @@ for (const b of MINE) {
       m.lesson.slides.forEach((x) => Object.keys(x.lab!.state).forEach((k) => k !== 't' && !(k in m.lab!.start) && fail(`${m.id}: the lesson uses "${k}", which the experiment does not have`)))
       m.lab.controls.forEach((c) => !(c.key in m.lab!.start) && fail(`${m.id}: ${c.key} has no start value`))
       b.play.forEach((a) => Object.keys(a.lab ?? {}).forEach((k) => k !== 'guess' && !(k in m.lab!.start) && fail(`${m.id}: the test sets "${k}", which does not exist`)))
-      const idle = play({ ...b, play: [{ lab: { guess: 0 }, secs: 12 }] }, mode)
+      const idle = play({ ...b, rounds: undefined, play: [{ lab: { guess: 0 }, secs: 12 }] }, mode)
       if (idle && !idle.failed.length) fail(`${m.id}: finishes by itself, with nothing done in the experiment`)
     }
     if (r?.failed.length) {

@@ -37,6 +37,8 @@ export const SHELF_ALL: { type: PartType; name: string; emoji: string; color: st
 export const PART_NAMES: Record<PartType, string> = {
   lab: 'experiment part', // (a mission gives it its own name)
   labcell: 'experiment part',
+  labmod: 'secret sensor',
+  labmod2: 'secret sensor',
   battery: 'battery',
   led: 'LED',
   resistor: 'resistor',

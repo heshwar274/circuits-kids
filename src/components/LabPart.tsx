@@ -1,5 +1,6 @@
 import type { Electric, Lab } from '../lab/types'
 import { OPEN } from '../lab/types'
+import { HeaderPins } from './MoreParts'
 
 // 🔬 the experiment part on the board: a little stage between its two legs
 export default function LabPart({ x, y, lab, now, amps, rotation = 0 }: { x: number; y: number; lab?: Lab; now?: Electric; amps: number; rotation?: number }) {
@@ -25,6 +26,35 @@ export default function LabPart({ x, y, lab, now, amps, rotation = 0 }: { x: num
           <text x={133} y={34} fontSize={17} fontWeight={900} fill="#dc2626" textAnchor="middle">+</text>
         </>
       )}
+    </g>
+  )
+}
+
+// 🕵️ the sensor module of a secret mission: power, ground and one or two signal legs
+export function LabModule({ x, y, lab, powered, rotation = 0 }: { x: number; y: number; lab?: Lab; powered: boolean; rotation?: number }) {
+  const two = lab?.module === 2
+  const w = two ? 128 : 98
+  const names = lab?.legs ?? ['VCC', 'GND', 'OUT', 'OUT 2']
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <rect x={6} y={6} width={w} height={58} rx={7} fill="#0e7490" stroke="#164e63" strokeWidth={3} />
+      <text x={22} y={23} fontSize={20} textAnchor="middle" dominantBaseline="central">
+        {lab?.part.emoji ?? '🔬'}
+      </text>
+      <text x={35} y={26} fontSize={two ? 11 : 9} fontWeight={800} fill="#fff">
+        {lab?.part.name ?? 'sensor'}
+      </text>
+      <circle cx={w - 4} cy={14} r={3} fill={powered ? '#4ade80' : '#450a0a'} />
+      <HeaderPins
+        rotation={rotation}
+        y={84}
+        pins={[
+          { x: 25, name: names[0], color: '#dc2626' },
+          { x: 55, name: names[1], color: '#111827' },
+          { x: 85, name: names[2] },
+          ...(two ? [{ x: 115, name: names[3] }] : []),
+        ]}
+      />
     </g>
   )
 }

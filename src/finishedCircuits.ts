@@ -2,6 +2,16 @@ import type { Circuit } from './missions'
 
 // Made by scripts/make-finished.ts (npm run make:finished). Do not change by hand.
 export const FINISHED_CIRCUITS: Record<string, Circuit> = {
+  glow: {
+    parts: [
+      { key: 'bat', type: 'battery', x: -30, y: 249, volts: 9 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'led.anode', to: 'bat.pos', bends: [{ x: 60, y: 223 },{ x: 164, y: 223 }] },
+      { from: 'bat.neg', to: 'led.cathode', bends: [{ x: -24, y: 207 },{ x: 80, y: 207 }] },
+    ],
+  },
   'first-alarm': {
     parts: [
       { key: 'bat', type: 'battery', x: 50, y: 214, volts: 9 },
@@ -14,6 +24,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'bat.neg', to: 'bz.neg', bends: [{ x: 56, y: 188 },{ x: 98, y: 188 }] },
     ],
   },
+  protect: {
+    parts: [
+      { key: 'bat', type: 'battery', x: 35, y: 249, volts: 9 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'led.anode', to: 'bat.pos', bends: [{ x: 190, y: 223 },{ x: 229, y: 223 }] },
+      { from: 'r.b', to: 'led.cathode', bends: [{ x: 134, y: 207 },{ x: 210, y: 207 }] },
+      { from: 'bat.neg', to: 'r.a', bends: [{ x: 41, y: 207 },{ x: 46, y: 207 }] },
+    ],
+  },
   'fast-fan': {
     parts: [
       { key: 'bat', type: 'battery', x: -10, y: 188, volts: 9 },
@@ -24,17 +46,7 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'bat.neg', to: 'm.a', bends: [{ x: -4, y: 162 },{ x: 70, y: 162 }] },
     ],
   },
-  glow: {
-    parts: [
-      { key: 'bat', type: 'battery', x: -30, y: 249, volts: 9 },
-      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
-    ],
-    wires: [
-      { from: 'led.anode', to: 'bat.pos', bends: [{ x: 60, y: 223 },{ x: 164, y: 223 }] },
-      { from: 'bat.neg', to: 'led.cathode', bends: [{ x: -24, y: 207 },{ x: 80, y: 207 }] },
-    ],
-  },
-  protect: {
+  ohm: {
     parts: [
       { key: 'bat', type: 'battery', x: 35, y: 249, volts: 9 },
       { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
@@ -73,18 +85,6 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'r.b', to: 'led.cathode', bends: [{ x: 264, y: 223 },{ x: 340, y: 223 }] },
       { from: 'r2.a', to: 'bat.neg', bends: [{ x: 46, y: 207 },{ x: 106, y: 207 }] },
       { from: 'bat.neg', to: 'r.a', bends: [{ x: 106, y: 207 },{ x: 176, y: 207 }] },
-    ],
-  },
-  ohm: {
-    parts: [
-      { key: 'bat', type: 'battery', x: 35, y: 249, volts: 9 },
-      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
-      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
-    ],
-    wires: [
-      { from: 'led.anode', to: 'bat.pos', bends: [{ x: 190, y: 223 },{ x: 229, y: 223 }] },
-      { from: 'r.b', to: 'led.cathode', bends: [{ x: 134, y: 207 },{ x: 210, y: 207 }] },
-      { from: 'bat.neg', to: 'r.a', bends: [{ x: 41, y: 207 },{ x: 46, y: 207 }] },
     ],
   },
   switch: {
@@ -127,6 +127,16 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'led.anode', to: 'bat.pos', bends: [{ x: 190, y: 223 },{ x: 229, y: 223 }] },
       { from: 'r.b', to: 'led.cathode', bends: [{ x: 134, y: 207 },{ x: 210, y: 207 }] },
       { from: 'bat.neg', to: 'r.a', bends: [{ x: 41, y: 207 },{ x: 46, y: 207 }] },
+    ],
+  },
+  'secret-cable': {
+    parts: [
+      { key: 'bat', type: 'battery', x: -5, y: 194, volts: 9 },
+      { key: 'x', type: 'labmod', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'x.vcc', to: 'bat.pos', bends: [{ x: 65, y: 168 },{ x: 189, y: 168 }] },
+      { from: 'bat.neg', to: 'x.gnd', bends: [{ x: 1, y: 152 },{ x: 95, y: 152 }] },
     ],
   },
   dimmer: {
@@ -236,6 +246,16 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'tr.e', to: 'bat.neg', bends: [{ x: 185, y: 223 },{ x: 206, y: 223 }] },
       { from: 'rl.b', to: 'led.anode', bends: [{ x: 494, y: 207 },{ x: 550, y: 207 }] },
       { from: 'tr.c', to: 'led.cathode', bends: [{ x: 225, y: 223 },{ x: 570, y: 223 }] },
+    ],
+  },
+  'secret-eye': {
+    parts: [
+      { key: 'bat', type: 'labcell', x: 15, y: 150 },
+      { key: 'r', type: 'resistor', x: 40, y: 40, ohms: 100000 },
+    ],
+    wires: [
+      { from: 'r.b', to: 'bat.pos', bends: [{ x: 134, y: 124 },{ x: 157, y: 124 }] },
+      { from: 'bat.neg', to: 'r.a', bends: [{ x: 23, y: 124 },{ x: 46, y: 124 }] },
     ],
   },
   'first-breadboard': {
@@ -355,6 +375,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
     ],
   },
   'code-sos': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -25, y: 249 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 25, y: 207 },{ x: 46, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 3, y: 223 },{ x: 210, y: 223 }] },
+    ],
+  },
+  'secret-light': {
     parts: [
       { key: 'B', type: 'arduino', x: -25, y: 249 },
       { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
@@ -487,6 +519,17 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'led.cathode', to: 'r2.a', bends: [{ x: 340, y: 223 },{ x: 396, y: 223 }] },
     ],
   },
+  'secret-house': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -65, y: 194 },
+      { key: 'x', type: 'labmod', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 18, y: 378 },{ x: -83, y: 378 },{ x: -83, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -37, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 125, y: 152 },{ x: 273, y: 152 },{ x: 273, y: 378 },{ x: 62, y: 378 }] },
+    ],
+  },
   tune: {
     parts: [
       { key: 'B', type: 'arduino', x: -75, y: 214 },
@@ -595,6 +638,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
       { from: 'B.GND2', to: 'mic.gnd', bends: [{ x: 73, y: 223 },{ x: 95, y: 223 }] },
       { from: 'mic.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
+    ],
+  },
+  'secret-clap': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -50, y: 194 },
+      { key: 'x', type: 'labmod2', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 33, y: 378 },{ x: -68, y: 378 },{ x: -68, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -22, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.D2', bends: [{ x: 125, y: 152 },{ x: 242, y: 152 }] },
+      { from: 'x.out2', to: 'B.D3', bends: [{ x: 155, y: 168 },{ x: 220, y: 168 }] },
     ],
   },
   plant: {
@@ -803,6 +858,22 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'ir.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
     ],
   },
+  'secret-key': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 45, y: 265 },
+      { key: 'ir', type: 'irrecv', x: 40, y: 95 },
+      { key: 'r', type: 'resistor', x: 180, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 310, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'ir.vcc', bends: [{ x: 128, y: 449 },{ x: 27, y: 449 },{ x: 27, y: 207 },{ x: 65, y: 207 }] },
+      { from: 'ir.out', to: 'B.D11', bends: [{ x: 125, y: 207 },{ x: 139, y: 207 }] },
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 95, y: 239 },{ x: 186, y: 239 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
+      { from: 'B.GND2', to: 'ir.gnd', bends: [{ x: 73, y: 223 },{ x: 95, y: 223 }] },
+      { from: 'ir.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
+    ],
+  },
   doorlock: {
     parts: [
       { key: 'B', type: 'arduino', x: 25, y: 220 },
@@ -884,6 +955,20 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.D10', to: 'car.echo', bends: [{ x: 91, y: 224 },{ x: 190, y: 224 }] },
     ],
   },
+  'secret-motor': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -5, y: 230 },
+      { key: 'x', type: 'labmod', x: 40, y: 60 },
+      { key: 'bz', type: 'buzzer', x: 180, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 78, y: 414 },{ x: -23, y: 414 },{ x: -23, y: 172 },{ x: 65, y: 172 }] },
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 125, y: 172 },{ x: 333, y: 172 },{ x: 333, y: 414 },{ x: 122, y: 414 }] },
+      { from: 'B.D8', to: 'bz.pos', bends: [{ x: 155, y: 204 },{ x: 212, y: 204 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: 23, y: 188 },{ x: 95, y: 188 }] },
+      { from: 'x.gnd', to: 'bz.neg', bends: [{ x: 95, y: 188 },{ x: 238, y: 188 }] },
+    ],
+  },
   weather: {
     parts: [
       { key: 'B', type: 'arduino', x: 105, y: 252 },
@@ -927,6 +1012,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.3V3', to: 't.vcc', bends: [{ x: -4, y: 358 },{ x: -53, y: 358 },{ x: -53, y: 152 },{ x: 65, y: 152 }] },
       { from: 'B.GND2', to: 't.gnd', bends: [{ x: -4, y: 168 },{ x: 95, y: 168 }] },
       { from: 't.out', to: 'B.D34', bends: [{ x: 125, y: 152 },{ x: 243, y: 152 },{ x: 243, y: 358 },{ x: 194, y: 358 }] },
+    ],
+  },
+  'secret-wifi': {
+    parts: [
+      { key: 'B', type: 'esp32', x: 5, y: 249 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+    ],
+    wires: [
+      { from: 'B.D2', to: 'r.b', bends: [{ x: 212, y: 207 },{ x: 224, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 36, y: 223 },{ x: 80, y: 223 }] },
     ],
   },
   smartplant: {

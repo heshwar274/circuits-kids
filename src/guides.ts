@@ -2,6 +2,7 @@ import { bat, buzzerOn, esp, i2c, ledOn, lightInto, module3, onBreadboard, one, 
 import type { Guide, Stage } from './plans'
 import { BOOK_MISSIONS } from './book'
 import { COURSE_MISSIONS } from './course'
+import { SECRETS } from './secret'
 export type { Guide, Role, Stage } from './plans'
 
 // ======================================================================
@@ -159,7 +160,7 @@ export const GUIDES: Record<string, Guide> = {
   btrobot: one(0, esp, { roles: { car: { type: 'car' } }, nets: [['car.vcc', 'B.PWR'], ['car.gnd', 'B.GND'], ['car.left', 'B.D25'], ['car.right', 'B.D26']] }),
 
   // ---------- My school book ----------
-  ...Object.fromEntries([...BOOK_MISSIONS, ...COURSE_MISSIONS].map((b) => [b.mission.id, b.guide])),
+  ...Object.fromEntries([...BOOK_MISSIONS, ...COURSE_MISSIONS, ...SECRETS].map((b) => [b.mission.id, b.guide])),
 }
 
 // the plan for the step the kid is on

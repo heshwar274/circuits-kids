@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { PartType, Room } from '../store'
 
 // ======================================================================
 // 🔬 Experiments: a school-book mission without an Arduino. One part of the circuit (the experiment part)
@@ -9,7 +10,7 @@ import type { ReactNode } from 'react'
 export type LabState = Record<string, number> // every experiment also has t (seconds run) and guess (−1 = not yet)
 
 // between the two legs of the experiment part: a resistance, and a push if it makes electricity itself
-export type Electric = { ohms: number; volts?: number }
+export type Electric = { ohms: number; volts?: number; outs?: number[] } // outs: a module's signals, 0 … 1 of its power
 export const OPEN = 1e9 // ohms of a gap
 export const CLOSED = 1 // ohms of good metal
 export const contact = (closed: boolean): Electric => ({ ohms: closed ? CLOSED : OPEN }) // two metal strips: they touch, or not
@@ -28,6 +29,13 @@ export type LabView = LabPower & { running: boolean }
 export type Lab = {
   part: { name: string; emoji: string; help: string }
   cell: boolean // it makes electricity itself (+ and − leg), instead of letting it through
+  module?: 1 | 2 // 🕵️ it is a sensor module instead (VCC, GND and one or two signal legs) …
+  legs?: string[] // … with these names on its legs
+  meter?: [string, string] // 🕵️ where the voltmeter's two probes belong, like 'labmod.out'
+  lit?: (s: LabState) => boolean // in the lesson's picture: is the LED on?
+  alive?: number // in the lesson its little world goes on, and begins again after so many seconds
+  noPart?: boolean // 🕵️ nothing to wire: the code meets this world through the air (light, radio)
+  room?: (s: LabState) => Partial<Room> // what the other sensors feel of it
   problem: string // the real problem, in one or two sentences
   guess: { question: string; options: string[]; answer: number; why: string }
   start: LabState
@@ -38,6 +46,9 @@ export type Lab = {
   draw: (s: LabState, v: LabView) => ReactNode // inside an SVG of 400 × 240
   model?: string // what is pretend about it
 }
+
+// which part stands on the board for this experiment
+export const labPartType = (lab: Lab): PartType => (lab.module === 2 ? 'labmod2' : lab.module ? 'labmod' : lab.cell ? 'labcell' : 'lab')
 
 export const firstState = (lab: Lab): LabState => ({ t: 0, guess: -1, ...lab.start })
 

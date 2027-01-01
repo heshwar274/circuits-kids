@@ -3,7 +3,18 @@
 _Saved on 11 December 2026. Pick up from here._
 
 ---
-
+
+## 🕵️ Secret missions (LIVE 1 January 2027, only with the owner's tick "Secret missions")
+One rare mission in every chapter of Lessons (not in My school book), each right after a known one:
+1. The broken cable under the road (after Detective)
+2. The LED that can see (after Street light)
+3. Talk with light, and trick the spy (after Code SOS)
+4. The house that tells on you (after Night light)
+5. Find the thief with your ears (after Clap)
+6. Stop the car thief (after TV remote)
+7. The motor that will break next week (after Robot car)
+8. The Wi-Fi that sees through walls (after Dashboard)
+
 ## 🆕 New things behind the owner's ticks (2026-12-31)
 
 Everything that was built but not live is on the website, locked for everybody. The owner opens each thing in /admin → 🔑 Access → 🆕 New things.

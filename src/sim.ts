@@ -66,7 +66,7 @@ export type BoardDrive = Map<string, PinDrive>
 
 // sensors with an OUT pin that gives a voltage (the HC-SR04 distance sensor answers with timing instead)
 const SENSOR_TYPES = ['temp', 'pir', 'sound', 'soil'] as const
-const MODULE_TYPES = [...SENSOR_TYPES, 'mysensor', 'distance', 'servo', 'display', 'relay', 'car', ...NEW_SENSORS] as string[]
+const MODULE_TYPES = [...SENSOR_TYPES, 'mysensor', 'distance', 'servo', 'display', 'relay', 'car', 'labmod', 'labmod2', ...NEW_SENSORS] as string[]
 const isSensor = (t: string) => (SENSOR_TYPES as readonly string[]).includes(t)
 
 // a sensor's signal voltage, for a given supply voltage
@@ -341,9 +341,9 @@ function solveCircuit(
     relays.forEach((r, k) => relayOn[k] && stamp(at(r, 'com'), at(r, 'no'), 1 / SWITCH_ON_RESISTANCE))
     sources.forEach((s) => stamp(s.node, s.gnd, s.g, s.v * s.g))
     modules.forEach((m, k) => {
-      if (!powered[k] || !(isSensor(m.type) || isNewSensor(m.type) || m.design)) return
+      if (!powered[k] || !(isSensor(m.type) || isNewSensor(m.type) || m.design || m.type === 'labmod' || m.type === 'labmod2')) return
       const supply = volts ? vAt(volts, at(m, 'vcc')) - vAt(volts, at(m, 'gnd')) : 0
-      const outs: [string, number][] = isNewSensor(m.type) ? sensorOutputs(m.type, supply, room) : [['out', m.design ? Math.max(0, supply) * outPart(m.design, m.sense ?? 0) : sensorVolts(m.type, supply, room)]]
+      const outs: [string, number][] = m.type === 'labmod' || m.type === 'labmod2' ? (m.type === 'labmod' ? ['out'] : ['out', 'out2']).map((t, i) => [t, Math.max(0, supply) * (env.lab?.outs?.[i] ?? 0)]) : isNewSensor(m.type) ? sensorOutputs(m.type, supply, room) : [['out', m.design ? Math.max(0, supply) * outPart(m.design, m.sense ?? 0) : sensorVolts(m.type, supply, room)]]
       outs.forEach(([term, v]) => stamp(at(m, term), at(m, 'gnd'), 1 / MODULE_OUT_OHMS, v / MODULE_OUT_OHMS))
     })
     batteries.forEach((b, k) => {

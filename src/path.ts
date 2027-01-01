@@ -2,7 +2,8 @@ import { BREADBOARD } from './lessonsBreadboard'
 import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
-import { EASY_START, MUST_TRY } from './extras'
+import { EASY_START, MUST_TRY, SECRET_MISSIONS_ON } from './extras'
+import { SECRET_AFTER } from './secret'
 import * as easy from './easy/lessons'
 import { EASY_AFTER, EASY_MISSIONS } from './easy/missions'
 import { withTries } from './mustTry'
@@ -175,7 +176,7 @@ const MAIN_PATH: PathItem[] = [
 const withSensorLessons = MAIN_PATH.flatMap((item) => {
   const before = SENSOR_LESSON_BEFORE.filter(([, m]) => m === item.id).map(([id]) => lesson(`learn-sensor-${id}`, SENSOR_LESSONS[id]))
   // 📚 the servo is the first part that needs a library
-  return [...(item.id === 'wave' ? [lesson('learn-libraries', LIBRARIES_ARDUINO)] : []), ...before, item]
+  return [...(item.id === 'wave' ? [lesson('learn-libraries', LIBRARIES_ARDUINO)] : []), ...before, item, ...(SECRET_MISSIONS_ON && SECRET_AFTER[item.id] ? [mission(SECRET_AFTER[item.id])] : [])]
 })
 
 // 📖 the missions made for the school books: one chapter per class, after the main path.
@@ -199,6 +200,7 @@ export const CAME_WITH: Record<string, string> = {
   'learn-libraries': 'wave',
   'learn-libraries-esp32': 'phonelight',
   ...(EASY_START ? { 'first-alarm': 'glow', 'fast-fan': 'learn-voltage-current', 'learn-gnd': 'learn-breadboard' } : {}),
+  ...(SECRET_MISSIONS_ON ? Object.fromEntries(Object.entries(SECRET_AFTER).map(([older, id]) => [id, older])) : {}), // 🕵️
 }
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS

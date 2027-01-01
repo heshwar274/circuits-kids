@@ -102,6 +102,9 @@ export function computeFacts(i: Input): string[] {
     const test = simulate(parts.map((p) => ({ ...p, pressed: true, closed: true })), i.wires, i.requireResistor, i.env)
     if (parts.some((p) => p.type === 'emagnet' && test.motors.has(p.id))) f.push('magnetWired')
   }
+  // 🕵️ an LED used as a sensor, with a resistor from leg to leg
+  const eye = parts.find((p) => p.type === 'labcell')
+  if (eye && parts.some((p) => p.type === 'resistor' && ['a,b', 'b,a'].some((w) => w.split(',').every((t, k) => sim.nodeOf({ partId: p.id, term: t }) === sim.nodeOf({ partId: eye.id, term: ['pos', 'neg'][k] }))) && sim.nodeOf({ partId: eye.id, term: 'pos' }) !== sim.nodeOf({ partId: eye.id, term: 'neg' }))) f.push('eyeWired')
   // 🔬 the experiment part: with it closed the circuit works, with a gap it does not
   if (types.has('lab') || types.has('labcell')) {
     const works = (lab: Electric) => {
