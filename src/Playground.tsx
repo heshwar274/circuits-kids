@@ -361,7 +361,7 @@ function CloseX({ onClick, label, className }: { onClick: () => void; label: str
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-sm font-extrabold leading-none text-white shadow hover:bg-rose-500 active:scale-95 ${className}`}
+      className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white close-x bg-rose-600 text-sm font-extrabold leading-none text-white shadow hover:bg-rose-500 active:scale-95 ${className}`}
     >
       ✕
     </button>
@@ -2527,7 +2527,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         {compact && !hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
           <div
             ref={zoomRef}
-            className={`absolute z-10 flex gap-1.5 ${tidy && !phone ? 'top-3' : 'top-1/2 -translate-y-1/2 flex-col'} ${
+            className={`absolute z-10 gap-1.5 ${tidy && !phone ? 'flex top-3' : `top-1/2 -translate-y-1/2 ${phone && short ? 'grid grid-cols-2' : 'flex flex-col'}`} ${
               !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
             }`}
           >
@@ -2542,17 +2542,19 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 🧰
               </button>
             )}
+            {/* 📱 the QR code, in sight (it was hidden behind 🧰) */}
+            {phone && boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && <RealPhone look={zoomButton} onConnected={() => setToolsOpen(true)} />}
           </div>
         )}
 
         {/* 👆 first time on a touch screen: how to move around the board (a bubble next to the ✋ button) */}
-        {!hideCircuit && moveTip && !moveMode && !tidy && !(touch && pending) && (
+        {!hideCircuit && moveTip && !(phone && selected) && !moveMode && !tidy && !(touch && pending) && (
           <button
             onClick={closeMoveTip}
-            className={`absolute z-10 w-56 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-left text-sm font-bold text-slate-700 shadow-xl ${
+            className={`absolute z-10 rounded-2xl border-amber-300 bg-amber-50 text-left font-bold ${compact ? 'w-44 border-2 p-2 text-xs' : 'w-56 border-4 p-3 text-sm'} text-slate-700 shadow-xl ${
               !compact ? 'bottom-3 left-1/2 -translate-x-1/2' : 'top-1/2 -translate-y-1/2'
             } ${
-              !compact ? '' : !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : 'right-14'
+              !compact ? '' : !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : phone && short ? 'right-[6.75rem]' : 'right-14'
             }`}
           >
             <span className="block font-extrabold text-amber-700">👆 Move around the board</span>
@@ -2572,7 +2574,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
         {/* the world's name, tip and buttons (top-left of the board) */}
         {world && (
-          <div className="absolute left-3 top-3 z-10 flex max-w-[60%] flex-wrap items-center gap-2">
+          <div className={`absolute z-10 flex flex-wrap items-center ${compact ? 'phone-pills left-2 top-2 max-w-[75%] gap-1' : 'left-3 top-3 max-w-[60%] gap-2'}`}>
             {showWorld ? (
               <>
                 <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-emerald-700 shadow">
@@ -2802,7 +2804,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         )}
 
         {showOhm && info && !hideCircuit && (
-          <div ref={ohmRef} className="pointer-events-none absolute left-3 top-3 w-64 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-slate-700 shadow">
+          <div ref={ohmRef} className={`pointer-events-none absolute left-3 top-3 rounded-2xl border-4 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-slate-700 shadow ${compact ? 'phone-box w-48' : 'w-64'}`}>
             <p className="text-base font-extrabold text-amber-700">⚡ Ohm's law: I = V ÷ R</p>
             <p className="mt-1">
               Battery {info.volts} V − LED {info.ledDrop.toFixed(1)} V
@@ -2827,7 +2829,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
 
         {/* inspector (top-right) when something is selected */}
         {picked.length > 0 && !hideCircuit && (
-          <div className={`${phone ? 'absolute inset-x-2 bottom-2 z-20' : 'absolute right-3 top-3 z-10 w-64'} rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}>
+          <div className={`${phone ? 'absolute bottom-2 left-2 right-14 z-20 max-w-sm' : 'absolute right-3 top-3 z-10 w-64'} ${compact ? 'phone-box' : ''} rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}>
             <CloseX onClick={() => setPicked([])} label="Close this box" className="float-right ml-2" />
             <p className="font-extrabold text-slate-700">☑️ {picked.length} parts selected</p>
             <p className="mt-1 text-xs font-bold text-slate-500">Their wires go too. Shift/Ctrl-click a part to add or remove it.</p>
@@ -2845,8 +2847,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           <div
             ref={inspectorRef}
             className={`${
-              phone ? 'absolute inset-x-2 bottom-2 z-20' : `absolute top-3 w-64 ${!infoLeft ? 'right-3' : showOhm && info ? 'left-72' : 'left-3'}`
-            } max-h-[calc(100%-1rem)] overflow-y-auto rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}
+              phone ? 'absolute bottom-2 left-2 right-14 z-20 max-w-sm' : `absolute top-3 w-64 ${!infoLeft ? 'right-3' : showOhm && info ? 'left-72' : 'left-3'}`
+            } ${compact ? 'phone-box' : ''} max-h-[calc(100%-1rem)] overflow-y-auto rounded-2xl border-4 border-sky-300 bg-white p-3 shadow-lg`}
           >
             {/* tapping the part (or wire) again opens the box again */}
             <CloseX onClick={() => select(null)} label="Close this box" className="sticky top-0 z-10 float-right ml-2" />
@@ -3063,7 +3065,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             title={voltMin ? 'Show Volt' : 'Hide Volt (click again to bring him back)'}
             className="pointer-events-auto relative shrink-0 rounded-full transition hover:scale-105"
           >
-            <Mascot happy={flowing} small={voltMin} />
+            <Mascot happy={flowing} small={voltMin || compact} />
             {voltMin && (
               <span className="absolute -right-1 -top-1 rounded-full bg-amber-400 px-1.5 text-xs shadow">💬</span>
             )}
@@ -3071,7 +3073,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           {!voltMin && (
           <div
             className={`relative rounded-2xl rounded-bl-none border-4 font-bold text-slate-700 shadow ${
-              compact ? 'mb-6 max-w-[min(24rem,calc(100vw-7.5rem))] px-3 py-1.5 text-sm' : 'mb-10 max-w-sm px-4 py-2 text-base'
+              compact ? 'phone-box phone-talk mb-3 max-w-[min(20rem,calc(100vw-9.25rem))]' : 'mb-10 max-w-sm px-4 py-2 text-base'
             } ${hint ? 'border-yellow-300 bg-yellow-50' : 'border-sky-300 bg-white'}`}
           >
             {/* Volt stays, small: a click on him brings his box back */}

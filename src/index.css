@@ -256,3 +256,15 @@ body {
 .sensor-line { appearance: none; background: transparent; cursor: grab; height: 100%; }
 .sensor-line::-webkit-slider-thumb { appearance: none; width: 28px; height: 52px; border-radius: 10px; background: #f59e0b; border: 4px solid #0f172a; }
 .sensor-line::-moz-range-thumb { width: 22px; height: 46px; border-radius: 10px; background: #f59e0b; border: 4px solid #0f172a; }
+
+/* 📱 on phones Volt and the information boxes stay small, so the board stays in sight (Playground.tsx) */
+.phone-box { padding: 0.4rem 0.55rem; border-width: 2px; border-radius: 0.9rem; font-size: 0.8rem; line-height: 1.25; }
+.phone-box p { margin-top: 0; font-size: 0.75rem; line-height: 1.25; }
+.phone-box p + p { margin-top: 0.15rem; }
+.phone-box > div { margin-top: 0.35rem; gap: 0.35rem; }
+.phone-box button:not(.close-x) { margin-top: 0; padding-block: 0.35rem; padding-inline: 0.5rem; font-size: 0.75rem; line-height: 1.1; }
+.phone-box p + button:not(.close-x) { margin-top: 0.3rem; }
+.phone-box > .close-x.sticky:has(~ .flex-wrap) { margin-bottom: -0.9rem; }
+.phone-talk { border-bottom-left-radius: 0; }
+.phone-talk > button:not(.close-x) { display: inline-block; margin: 0.3rem 0.3rem 0 0; }
+.phone-pills > * { padding: 0.15rem 0.6rem; font-size: 0.72rem; line-height: 1.25; }
