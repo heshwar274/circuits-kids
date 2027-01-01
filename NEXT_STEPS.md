@@ -4,6 +4,12 @@ _Saved on 11 December 2026. Pick up from here._
 
 ---
 
+## 🎬 "Where is this used?" films (3 samples LIVE 1 January 2027, only with the tick)
+After a sensor mission one video shows where the world uses the same sensor. It runs by itself, without buttons,
+and nothing else can be used until it ends. Samples: Parking helper, Heat alarm, Step counter.
+Opens only with the owner's tick "Where is it used? films" (/admin → Access).
+After the user's OK: the other 20 sensor missions + the 8 secret missions. Files: `src/uses`, check: `npm run test:uses`.
+
 ## 🕵️ Secret missions (LIVE 1 January 2027, only with the owner's tick "Secret missions")
 One rare mission in every chapter of Lessons (not in My school book), each right after a known one:
 1. The broken cable under the road (after Detective)

@@ -32,6 +32,8 @@ import { usePhone, useTouchScreen, useShortScreen } from './useScreen'
 import { libraryById } from './libraries'
 import LabPanel from './components/LabPanel'
 import LabPart, { LabModule } from './components/LabPart'
+import UseFilm from './components/UseFilm'
+import { filmSeen, keepFilmSeen, filmFor } from './uses'
 import { labAmps } from './lab/types'
 import { useLabClock } from './lab/useLab'
 import { labPartType } from './lab/types'
@@ -81,7 +83,7 @@ import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { CHAPTERS, PATH, isBookStep, nextLabel, trackOfStep } from './path'
 import { isOpen, nextOpenStep, useAccess, useNextSteps } from './openSteps'
-import { LAB, canUse } from './access'
+import { LAB, USES, canUse } from './access'
 import { goalOf, goalState, goalWords, nextToGoal } from './goals'
 import type { Mission, Status } from './missions'
 
@@ -430,6 +432,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const requireResistor = current ? current.requireResistor : true
   const [shelfCat, setShelfCat] = useState<ShelfCat>('basics')
   const ownSensors = useMySensors((s) => s.list)
+  const filmsOpen = canUse(useAccess(), USES)
   const labOpen = canUse(useAccess(), LAB) // 🔑 only where the owner ticked it
   useEffect(() => {
     if (sandbox && labOpen) void loadSensors()
@@ -937,6 +940,16 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const mustTry = triesLeft && !demo && !completed.includes(current!.id)
   const tryNow = tries && tryStage ? tries.list[tryNo] : undefined
   const exploring = missionDone && popup === 'closed' && !tryNow
+  // 🎬 where is it used? One video after the mission, before anything else. The first time it comes by itself
+  const useFilm = filmsOpen ? filmFor(current?.id) : undefined
+  const [filmOn, setFilmOn] = useState(false)
+  const [filmOver, setFilmOver] = useState(false)
+  const filmDue = !!useFilm && !demo && !filmOver && missionDone && popup === 'open' && !showLesson && !mustTry && !filmSeen(playerId, current!.id)
+  const endFilm = (seen: boolean) => {
+    if (seen) keepFilmSeen(playerId, current!.id)
+    setFilmOver(true)
+    setFilmOn(false)
+  }
 
   // how long the last flash and the last dark time were
   const [beat, setBeat] = useState({ on: 0, off: 0 })
@@ -1052,7 +1065,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // at the front door the buzzer is a calling bell: ding… dong…; elsewhere it beeps (or plays the code's note)
   useBuzzSound(
     running ? Math.max(0, ...sim.sounding.values()) : 0,
-    muted,
+    muted || filmOn || filmDue, // (quiet: the film speaks)
     runtime.out.tones.size ? [...runtime.out.tones.values()][0] : 880,
     world === 'door' && !runtime.out.tones.size && parts.some((p) => p.type === 'button') && !parts.some((p) => p.type === 'reed' || p.type === 'keypad'),
   )
@@ -3239,7 +3252,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         )}
 
         {/* mission complete: keep exploring, or watch the lesson? */}
-        {missionDone && popup === 'open' && !showLesson && !mustTry && (
+        {useFilm && (filmOn || filmDue) && <UseFilm load={useFilm} onEnd={endFilm} />}
+        {missionDone && popup === 'open' && !showLesson && !mustTry && !filmDue && !filmOn && (
           <div className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-4">
             <div className="m-auto flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-6 text-center shadow-2xl">
               <Mascot happy />
@@ -3249,6 +3263,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 {onMyOwn ? 'You built it without any help. That counts for skipping this part!' : demo ? 'Keep showing the circuit, or watch the lesson together?' : tries ? 'Now the short lesson and 5 “What if?” questions. Then the mission is yours!' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
                 {ideas.length > 0 && !tries && ' Volt has some fun experiments for you to try!'}
               </p>
+              {useFilm && (
+                <button onClick={() => setFilmOn(true)} className="mt-4 rounded-full bg-violet-100 px-5 py-2 font-extrabold text-violet-800 shadow hover:bg-violet-200">
+                  🎬 {demo ? 'Show the film: where is it used?' : 'Watch the film again'}
+                </button>
+              )}
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <button
                   onClick={keepExploring}
