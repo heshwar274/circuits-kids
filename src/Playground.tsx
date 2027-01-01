@@ -83,7 +83,7 @@ import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { CHAPTERS, PATH, isBookStep, nextLabel, trackOfStep } from './path'
 import { isOpen, nextOpenStep, useAccess, useNextSteps } from './openSteps'
-import { LAB, USES, canUse } from './access'
+import { LAB, USES, PHONE, canUse } from './access'
 import { goalOf, goalState, goalWords, nextToGoal } from './goals'
 import type { Mission, Status } from './missions'
 
@@ -585,6 +585,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const programInfo = lang === 'blocks' ? blockInfo : { ...blockInfo, ...typedPhone, usesLcd: !!runtime.view.info?.usesLcd, count: runtime.view.info?.statements ?? 0 }
   // 📱 the same phone, on a real phone
   const hasPhone = boardType === 'esp32' && programInfo.usesPhone
+  const qrHere = compact && (!!current?.phone || hasPhone) // the round 📱 QR button on the board of a phone
+  const qrTablet = canUse(useAccess(), PHONE) && touch && !compact && !!current?.phone // a tablet: the QR button beside the board, also from the start
   useRealPhone(
     {
       running: running && hasPhone,
@@ -1054,7 +1056,8 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     meterOn ||
     hasLdr ||
     ['mysensor', 'temp', 'distance', 'soil', 'pir', 'sound', 'car', ...NEW_SENSORS].some((t) => has(t as PartType)) ||
-    (boardType === 'esp32' && (programInfo.usesPhone || !!current?.phone))
+    (boardType === 'esp32' && (programInfo.usesPhone || !!current?.phone)) ||
+    qrTablet
   const [night, setNight] = useState(() => localStorage.getItem('board-theme') !== 'day')
 
   // ---------- the real-life world behind the board ----------
@@ -2559,7 +2562,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         {compact && !hideCircuit && !(touch && pending) && ( // away while a finger lays a wire: they can cover a dot
           <div
             ref={zoomRef}
-            className={`absolute z-10 gap-1.5 ${tidy && !phone ? 'flex top-3' : `top-1/2 -translate-y-1/2 ${phone && short ? 'grid grid-cols-2' : 'flex flex-col'}`} ${
+            className={`absolute z-10 gap-1.5 ${tidy && !phone ? 'flex top-3' : `top-1/2 -translate-y-1/2 ${short && (phone || qrHere) ? 'grid grid-cols-2' : 'flex flex-col'}`} ${
               !phone && !(tidy && !selected && !picked.length) && (showTools || selected || picked.length > 0) ? 'right-[17.25rem]' : 'right-2'
             }`}
           >
@@ -2574,8 +2577,15 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 🧰
               </button>
             )}
-            {/* 📱 the QR code, in sight (it was hidden behind 🧰) */}
-            {phone && boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && <RealPhone look={zoomButton} onConnected={() => setToolsOpen(true)} />}
+            {/* 📱 the QR code, in sight from the moment a phone mission opens, before the ESP32 is on the board */}
+            {qrHere && <RealPhone look={zoomButton} built={hasPhone} onConnected={() => setToolsOpen(true)} />}
+          </div>
+        )}
+
+        {/* in the real-life view the other round buttons are away: the QR code stays */}
+        {hideCircuit && qrHere && (
+          <div className="absolute right-2 top-1/2 z-10 -translate-y-1/2">
+            <RealPhone look={zoomButton} built={hasPhone} onConnected={() => setToolsOpen(true)} />
           </div>
         )}
 
@@ -2586,7 +2596,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             className={`absolute z-10 rounded-2xl border-amber-300 bg-amber-50 text-left font-bold ${compact ? 'w-44 border-2 p-2 text-xs' : 'w-56 border-4 p-3 text-sm'} text-slate-700 shadow-xl ${
               !compact ? 'bottom-3 left-1/2 -translate-x-1/2' : 'top-1/2 -translate-y-1/2'
             } ${
-              !compact ? '' : !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : phone && short ? 'right-[6.75rem]' : 'right-14'
+              !compact ? '' : !phone && (showTools || selected || picked.length > 0) ? 'right-[20.5rem]' : short && (phone || qrHere) ? 'right-[6.75rem]' : 'right-14'
             }`}
           >
             <span className="block font-extrabold text-amber-700">👆 Move around the board</span>
@@ -2789,7 +2799,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             )}
             <SensorControls types={NEW_SENSORS.filter((t) => has(t) && !(t === 'irrecv' && lab?.room))} words={current?.words} materials={current?.materials} cards={current?.cards} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
-            {boardType === 'esp32' && (programInfo.usesPhone || current?.phone) && (
+            {((boardType === 'esp32' && (programInfo.usesPhone || current?.phone)) || qrTablet) && (
               <div>
                 <Phone
                   link={phoneLink}
@@ -2802,7 +2812,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   inputs={runtime.phone}
                   onInput={runtime.setPhoneInput}
                 />
-                <RealPhone />
+                <RealPhone built={hasPhone} />
               </div>
             )}
           </div>

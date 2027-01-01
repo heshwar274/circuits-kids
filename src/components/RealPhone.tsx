@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { create } from 'zustand'
 import { PHONE, canUse } from '../access'
 import { useAccess } from '../openSteps'
 import { endLink, openLink, usePhoneLink } from '../phoneLink'
@@ -48,15 +49,21 @@ function TwoDevices() {
   )
 }
 
-// look: on an upright phone it is one round button on the board; onConnected = what a tap does once the phone is in
-export default function RealPhone({ look, onConnected }: { look?: string; onConnected?: () => void }) {
+// which button opened the QR box. Kept here, because turning the phone draws the buttons again and must not close it
+const useBox = create<{ open: 'round' | 'wide' | null }>(() => ({ open: null }))
+
+// look: on a phone it is one round button on the board; onConnected = what a tap does once the phone is in;
+// built = the ESP32 and its phone code are there
+export default function RealPhone({ look, built = true, onConnected }: { look?: string; built?: boolean; onConnected?: () => void }) {
   const { status, code, phoneOn } = usePhoneLink()
   const mayUse = canUse(useAccess(), PHONE) // 🔑 only where the owner ticked it; nobody else sees the button
-  const [open, setOpen] = useState(false)
+  const me = look ? 'round' : 'wide'
+  const open = useBox((s) => s.open === me)
+  const setOpen = (on: boolean) => useBox.setState({ open: on ? me : null })
   const upright = usePhone()
   const sideways = useShortScreen()
   const small = upright || sideways // little room: the QR code and the number come first
-  const rings = !!look || !upright // on an upright phone both buttons can be there: one bell is enough
+  const rings = !!look || !small // on a phone both buttons can be there: one bell is enough
   const was = useRef(phoneOn)
   useEffect(() => {
     if (phoneOn && !was.current && rings) ring()
@@ -134,8 +141,9 @@ export default function RealPhone({ look, onConnected }: { look?: string; onConn
                   </p>
                   </div>
                   </div>
+                  {!built && <p className="mt-2 rounded-xl bg-green-50 px-3 py-2 text-sm font-bold text-green-800">🔧 Your circuit or code is not ready yet. You can connect now. The buttons come on the other phone when your code runs.</p>}
                   {small && how}
-                  <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800">Only 1 device? Close this, and use the phone drawn on this screen{upright ? ': tap 🧰' : ''}.</p>
+                  <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800">Only 1 device? Close this, and use the phone drawn on this screen{upright && built ? ': tap 🧰' : ''}.</p>
                   <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800">
                     🌐 Your phone connects through the internet. A real ESP32 uses its own WiFi or Bluetooth.
                   </p>
