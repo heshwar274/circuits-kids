@@ -1,6 +1,6 @@
 // 🔧 Proves the explore tasks of Chapters 1 and 2 (src/exploreTasks.ts): every task can be done with its worked example,
 // is not already done before anything was changed, and the numbers in the explanations are right. Run: npm run test:explore
-import './ticked'
+import './tickedStart'
 import { EXPLORE_TASKS, beginWith, exampleOf, finishedOf } from '../src/exploreTasks'
 import type { Look, Play } from '../src/exploreTasks'
 import { EXPLORE_IDS } from '../src/exploreIds'
@@ -69,7 +69,7 @@ for (const [id, x] of Object.entries(EXPLORE_TASKS)) {
 
 // every mission of Chapters 1 and 2 has tasks that must be done
 const end = PATH.findIndex((p) => p.id === CHAPTERS[2].from)
-for (const p of PATH.slice(0, Math.min(end, MAIN_STEPS))) if (p.kind === 'mission' && !SECRET_MISSIONS.includes(p.id)) check(!!p.mission.mustExplore || !!p.mission.tries, `${p.id}: nothing must be explored`)
+for (const p of PATH.slice(0, Math.min(end, MAIN_STEPS))) if (p.kind === 'mission' && !SECRET_MISSIONS.includes(p.id)) check(!!p.mission.mustExplore, `${p.id}: nothing must be explored`)
 // and nowhere else
 for (const p of PATH.slice(end)) if (p.kind === 'mission') check(!p.mission.mustExplore, `${p.id}: explore tasks outside Chapters 1 and 2`)
 

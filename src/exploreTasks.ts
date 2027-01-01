@@ -10,7 +10,6 @@ import type { LedColor, Part, PartType, TerminalRef, Wire } from './store'
 // The student does all three on the board, sees why, and then the mission gets its star.
 // The app checks each one with the simulator. Every task also has a worked example: 🤖 Volt puts it on the board
 // for a student who is stuck, and `npm run test:explore` uses it to prove that the task can be done.
-// (The mission "protect" has its own three experiments with a guess: mustTry.ts.)
 // ======================================================================
 
 // what the board looks like now, and how it was when the task began
@@ -183,6 +182,32 @@ export const EXPLORE_TASKS: Record<string, ExploreTasks> = {
         plays: [PRESS],
       },
       turnBuzzer,
+    ],
+  },
+  protect: {
+    begin: { ohms: 330, color: 'red' },
+    list: [
+      {
+        todo: 'Tap the resistor and pick 100 Ω. Press Start. What happens to the LED?',
+        hint: 'Tap the resistor on the board. A box opens with all the sizes. 100 Ω is the smallest one.',
+        why: 'It pops! A small resistor lets too much current through, and the LED gets too hot.',
+        moments: [tried(100, 'pop')],
+        example: (c) => set(c, 'r', { ohms: 100 }),
+      },
+      {
+        todo: 'Now pick 10 kΩ and press Start. Can you still see the LED glow?',
+        hint: 'Tap the resistor on the board. 10 kΩ is the biggest size in the box.',
+        why: 'No, it looks dark. A very big resistor lets almost no current through.',
+        moments: [{ label: 'Dark with 10 kΩ', ok: (l) => l.running && ohm(l, 10000) && !lit(l) && !popped(l) && l.sim.dim.size > 0 }],
+        example: (c) => set(c, 'r', { ohms: 10000 }),
+      },
+      {
+        todo: 'Take the resistor out and close the gap with a wire. Press Start. What happens to the LED?',
+        hint: 'Delete the resistor. Then draw a wire from the short leg of the LED to battery −.',
+        why: 'It pops! Now nothing slows the current, so far too much rushes through the LED.',
+        moments: [{ label: 'Pop without a resistor', ok: (l) => popped(l) && tryWith(l, (p) => (p.type === 'resistor' ? { ...p, ohms: 1e9 } : p)).burnt.size > 0 }],
+        example: (c) => join(drop(c, 'r'), 'led.cathode>bat.neg'),
+      },
     ],
   },
   'fast-fan': {

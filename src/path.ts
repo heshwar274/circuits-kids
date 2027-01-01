@@ -28,7 +28,8 @@ const mission = (id: string): PathItem => {
   let m = MISSIONS.find((x) => x.id === id) ?? EASY_MISSIONS.find((x) => x.id === id)
   if (!m) throw new Error(`Unknown mission: ${id}`)
   if (EASY_START && EASY_AFTER[id]) m = { ...m, lesson: EASY_AFTER[id] }
-  if (MUST_TRY) m = withExplore(withTries(m))
+  if (MUST_TRY) m = withTries(m)
+  m = withExplore(m) // 🔧 Chapters 1 and 2, for everybody
   return { kind: 'mission', id, title: m.title, mission: m }
 }
 
