@@ -7,6 +7,7 @@ import { SECRET_AFTER } from './secret'
 import * as easy from './easy/lessons'
 import { EASY_AFTER, EASY_MISSIONS } from './easy/missions'
 import { withTries } from './mustTry'
+import { withExplore } from './exploreIds'
 import { BOOK_MISSIONS } from './book'
 import { COURSES, COURSE_MISSIONS, coursePlace } from './course'
 import { QUICK_CHAPTERS, QUICK_TESTS, isQuickTest, quickPlace } from './course/quick'
@@ -27,7 +28,7 @@ const mission = (id: string): PathItem => {
   let m = MISSIONS.find((x) => x.id === id) ?? EASY_MISSIONS.find((x) => x.id === id)
   if (!m) throw new Error(`Unknown mission: ${id}`)
   if (EASY_START && EASY_AFTER[id]) m = { ...m, lesson: EASY_AFTER[id] }
-  if (MUST_TRY) m = withTries(m)
+  if (MUST_TRY) m = withExplore(withTries(m))
   return { kind: 'mission', id, title: m.title, mission: m }
 }
 

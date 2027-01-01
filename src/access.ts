@@ -25,7 +25,7 @@ export const SECRETS = 'new:secrets' // students: 🕵️ a secret mission in ev
 export const NEW_THINGS = [
   { key: START, emoji: '🌱', name: 'Easier first steps', for: 'students', about: 'Shorter first lessons, 2 more missions, and “What do you want to build?”' },
   { key: LAB, emoji: '🧪', name: 'My sensor lab', for: 'students', about: 'Invent own sensors. Comes after half of Chapter 5. Needs 🎨 Free Build' },
-  { key: TRIES, emoji: '🔬', name: 'Must-try experiments', for: 'students', about: '3 experiments and a “What if?” quiz. A sample in 3 missions' },
+  { key: TRIES, emoji: '🔬', name: 'Must-try experiments', for: 'students', about: 'Chapters 1 and 2: 3 explore tasks in every mission that must be done. Also a “What if?” quiz in 3 missions' },
   { key: SECRETS, emoji: '🕵️', name: 'Secret missions', for: 'students', about: '8 rare missions, one in every chapter of Lessons: see through walls with Wi-Fi, stop a car thief …' },
   { key: USES, emoji: '🎥', name: 'Where is it used? films', for: 'students', about: 'After a sensor mission one video: in cars, in space, in hospitals … A sample in 3 missions' },
   { key: REPORT, emoji: '📄', name: 'Student report', for: 'teachers', about: 'One page about a student, to print for the parents' },

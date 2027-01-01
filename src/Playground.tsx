@@ -60,6 +60,9 @@ import Mascot from './components/Mascot'
 import Lesson from './components/Lesson'
 import { TryGuess, TrySeen, TryTask } from './components/MustTry'
 import { isDone, keepTries, triesDone, turnLeds, watchTime } from './mustTry'
+import { EXPLORE_TASKS, beginWith, exampleOf } from './exploreTasks'
+import type { Look } from './exploreTasks'
+import { ExploreBox, ExploreWhy } from './components/ExploreTasks'
 import {
   useCircuit,
   TERMINALS,
@@ -936,12 +939,21 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const [tryNo, setTryNo] = useState(() => (current?.tries && !demo ? triesDone(playerId, current.id) : 0))
   const [tryStage, setTryStage] = useState<'guess' | 'do' | 'seen' | null>(null)
   const [guess, setGuess] = useState(0)
+  const [taskStart, setTaskStart] = useState<Look['start'] | null>(null) // the circuit at the start of an explore task
   const before = useRef<Pick<ReturnType<typeof useCircuit.getState>, 'parts' | 'wires' | 'history' | 'program' | 'code' | 'lang'> | null>(null)
   const triesLeft = !!tries && tryNo < tries.list.length
   // a teacher's demo and a mission finished earlier may go on without them
-  const mustTry = triesLeft && !demo && !completed.includes(current!.id)
+  // 🔧 Chapters 1 and 2: the explore ideas are tasks that must be done (exploreTasks.ts)
+  const tasks = current?.mustExplore ? EXPLORE_TASKS[current.id] : undefined
+  const tasksKey = `${current?.id}:explore`
+  const [taskNo, setTaskNo] = useState(() => (current?.mustExplore && !demo ? triesDone(playerId, `${current.id}:explore`) : 0))
+  const [taskStage, setTaskStage] = useState<'do' | 'seen' | null>(null)
+  const [taskSeen, setTaskSeen] = useState<number[]>([])
+  const taskNow = tasks && taskStage ? tasks.list[taskNo] : undefined
+  const mustExplore = !!tasks && taskNo < tasks.list.length && !demo && !completed.includes(current!.id)
+  const mustTry = (triesLeft && !demo && !completed.includes(current!.id)) || mustExplore
   const tryNow = tries && tryStage ? tries.list[tryNo] : undefined
-  const exploring = missionDone && popup === 'closed' && !tryNow
+  const exploring = missionDone && popup === 'closed' && !tryNow && !taskNow
   // 🎬 where is it used? One video after the mission, before anything else. The first time it comes by itself
   const useFilm = filmsOpen ? filmFor(current?.id) : undefined
   const [filmOn, setFilmOn] = useState(false)
@@ -986,6 +998,57 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
     const timer = setTimeout(() => setTryStage('seen'), watchTime(tryNow) * 1000)
     return () => clearTimeout(timer)
   }, [trySeen, tryNow])
+
+  // 🔧 which parts of this explore task are true right now
+  const taskOk = (() => {
+    if (!taskNow || taskStage !== 'do' || !taskStart) return -1
+    const look: Look = { parts, wires, sim, running, light, probes, start: taskStart, safe: requireResistor }
+    const open = taskNow.moments.map((_, i) => i).filter((i) => !taskSeen.includes(i))
+    return (taskNow.inOrder ? open.slice(0, 1) : open).find((i) => taskNow.moments[i].ok(look)) ?? -1
+  })()
+  useEffect(() => {
+    if (taskOk < 0) return
+    const timer = setTimeout(() => setTaskSeen((s) => (s.includes(taskOk) ? s : [...s, taskOk])), 400) // (not while a slider rushes past)
+    return () => clearTimeout(timer)
+  }, [taskOk])
+  const taskDone = !!taskNow && taskStage === 'do' && taskSeen.length === taskNow.moments.length
+  useEffect(() => {
+    if (!taskDone) return
+    const timer = setTimeout(() => setTaskStage('seen'), 2500)
+    return () => clearTimeout(timer)
+  }, [taskDone])
+  const beginTask = (no: number) => {
+    setTaskNo(no)
+    setTaskSeen([])
+    setTaskStage('do')
+    setVoltMin(false)
+  }
+  const startTasks = () => {
+    if (!tasks) return
+    const s = useCircuit.getState()
+    const ready = { parts: beginWith(tasks, s.parts), wires: s.wires }
+    before.current = { ...ready, history: s.history, program: s.program, code: s.code, lang: s.lang }
+    setTaskStart(ready)
+    useCircuit.setState({ parts: ready.parts, running: false, selected: null, probes: [] })
+    setPopup('closed')
+    beginTask(taskNo)
+  }
+  const nextTask = () => {
+    if (!tasks || !current) return
+    if (before.current) useCircuit.setState({ ...before.current, running: false, selected: null, probes: [] })
+    const n = taskNo + 1
+    keepTries(playerId, tasksKey, n)
+    if (n < tasks.list.length) return beginTask(n)
+    setTaskNo(n)
+    setTaskStage(null)
+    completeStep(current.id) // all tasks done: now the mission gets its star
+    setPopup('open')
+  }
+  // 🤖 Volt puts the worked example on the board; the student presses Start and looks
+  const showTask = () => {
+    if (!current) return
+    useCircuit.setState({ ...exampleOf(current.id, taskNo), history: [], running: false, selected: null, probes: [] })
+  }
 
   // the quiz is done too: now the mission gets its star
   const missionId = current?.id
@@ -1136,7 +1199,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   // 🏠 real-life view: on ▶ Start the circuit hides and the parts live in the world
   const realLife = showWorld && !!world && REAL_LIFE_WORLDS.includes(world)
   const [showCircuit, setShowCircuit] = useState(false) // 🔧 peek at the circuit again
-  const hideCircuit = realLife && !showCircuit
+  const hideCircuit = realLife && !showCircuit && !taskNow // (an explore task is done on the circuit)
   useEffect(() => {
     if (showWorld) {
       const t = window.setTimeout(() => {
@@ -1263,7 +1326,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (running && sim.boardShorted) message = `Short circuit! The board's ${powerPin} pin is joined straight to GND. Take that wire away!`
   if (heldBack && wiringProblem) message = `🔌 Almost! ${wiringProblem.text}`
   if (untested) message = '✅ Your code looks right! Now press ▶ Start once to test it on the board.'
-  if (missionDone && !exploring && !anyBurnt) message = mustTry ? 'Yay, it works! 🎉 Now the experiments.' : 'Yay! Mission complete! 🎉'
+  if (missionDone && !exploring && !anyBurnt) message = mustTry ? `Yay, it works! 🎉 Now the ${tasks ? 'explore tasks' : 'experiments'}.` : 'Yay! Mission complete! 🎉'
   if (wireDropped) message = 'I took that wire away. To start again, tap a dot, then tap the dot where the wire should end.'
 
   if (onMyOwn && !missionDone && !anyBurnt && !sim.shorted && !untested) message = `🎯 Show what you know! Build this without help: ${steps.find((x) => !x.done)?.label ?? ''}`
@@ -1281,7 +1344,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   if (running && sim.baseTooMuch) mistakeParts = ofType('transistor')
   if (running && boardPart && (sim.overloadedPins.length || sim.boardShorted)) mistakeParts = [boardPart.id]
   if (heldBack && wiringProblem) mistakeParts = wiringProblem.parts
-  const mistake = mistakeParts.length && !onMyOwn && !tryNow ? message : null
+  const mistake = mistakeParts.length && !onMyOwn && !tryNow && !taskNow ? message : null
   const [shrugged, setShrugged] = useState<string | null>(null) // the mistake hint the kid closed
 
   // stuck: no step done for 2 minutes (the clock restarts with every step, and after "Got it")
@@ -1923,7 +1986,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                     ⭐ {isBookStep(step) ? '' : `${step + 1}. `}{current.title}
                   </span>
                   <span className="hidden min-w-0 truncate text-sm font-bold text-slate-500 lg:inline">
-                    {missionDone ? (mustTry ? '🔬 It works! Now the experiments' : '🎉 Mission complete!') : nextStepLabel ? `Next: ${nextStepLabel}` : ''}
+                    {missionDone ? (mustTry ? (tasks ? '🔧 It works! Now the explore tasks' : '🔬 It works! Now the experiments') : '🎉 Mission complete!') : nextStepLabel ? `Next: ${nextStepLabel}` : ''}
                   </span>
                   <span className={`ml-auto h-2.5 w-20 shrink-0 overflow-hidden rounded-full bg-yellow-200 ${phone ? 'hidden' : ''}`}>
                     <span
@@ -1935,7 +1998,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                     {doneCount}/{steps.length} {showSteps ? '▲' : '▼'}
                   </span>
                 </button>
-                {missionDone && !mustTry && !tryNow && (
+                {missionDone && !mustTry && !tryNow && !taskNow && (
                   <button
                     onClick={watchLesson}
                     className={`shrink-0 rounded-full bg-green-500 font-extrabold text-white shadow hover:bg-green-400 ${phone ? 'px-3 py-1 text-sm' : 'px-4 py-1.5'}`}
@@ -2828,7 +2891,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             <span className="whitespace-nowrap text-sm font-extrabold text-amber-700">
               {current ? `⭐ ${current.title} · ${doneCount}/${steps.length}` : '🎨 Free Build'}
             </span>
-            {missionDone && !mustTry && !tryNow && (
+            {missionDone && !mustTry && !tryNow && !taskNow && (
               <button
                 onClick={watchLesson}
                 className="whitespace-nowrap rounded-full bg-green-500 px-3 py-1 text-sm font-extrabold text-white hover:bg-green-400"
@@ -3129,7 +3192,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 🔧 Explore mode · click “{demo ? '🎓 Lesson' : 'Lesson & next ➜'}” at the top when you're ready
               </p>
             )}
-            {tryNow && tryStage === 'do' ? (
+            {taskNow && taskStage === 'do' ? (
+              <ExploreBox key={taskNo} t={taskNow} no={taskNo} of={tasks!.list.length} seen={taskSeen} warning={sim.shorted || (running && !taskDone && (sim.baseTooMuch || anyBurnt || anyDim)) ? message : null} onShow={showTask} />
+            ) : tryNow && tryStage === 'do' ? (
               <TryTask
                 key={tryNo}
                 t={tryNow}
@@ -3245,8 +3310,26 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
         )}
         {tries && tryStage === 'seen' && <TrySeen key={tryNo} tries={tries} no={tryNo} guess={guess} onNext={nextTry} />}
 
+        {taskNow && taskStage === 'seen' && <ExploreWhy key={`why-${taskNo}`} t={taskNow} no={taskNo} of={tasks!.list.length} onNext={nextTask} />}
+
+        {/* 🔧 it works: now the explore tasks */}
+        {missionDone && popup === 'open' && !showLesson && mustExplore && (
+          <div className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-4">
+            <div className="m-auto flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-6 text-center shadow-2xl">
+              <Mascot happy />
+              <h2 className="mt-2 text-3xl font-extrabold text-sky-700">🎉 It works!</h2>
+              <p className="mt-2 text-lg font-bold text-slate-600">
+                Now {taskNo ? `${tasks!.list.length - taskNo} more` : tasks!.list.length} explore task{tasks!.list.length - taskNo === 1 ? '' : 's'} on your board. Do {tasks!.list.length - taskNo === 1 ? 'it' : 'them all'} to get your star ⭐
+              </p>
+              <button onClick={startTasks} autoFocus className="mt-5 rounded-full bg-green-700 px-6 py-3 text-lg font-extrabold text-white shadow hover:bg-green-600">
+                🔧 Start the tasks ➜
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 🔬 it works: now the experiments */}
-        {missionDone && popup === 'open' && !showLesson && mustTry && (
+        {missionDone && popup === 'open' && !showLesson && mustTry && !mustExplore && (
           <div className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-4">
             <div className="m-auto flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-6 text-center shadow-2xl">
               <Mascot happy />
@@ -3267,11 +3350,11 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
           <div className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-4">
             <div className="m-auto flex w-full max-w-md flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-6 text-center shadow-2xl">
               <Mascot happy />
-              <h2 className="mt-2 text-3xl font-extrabold text-sky-700">{tries && !demo && !completed.includes(current!.id) ? '🔬 All experiments done!' : '🎉 Mission complete!'}</h2>
+              <h2 className="mt-2 text-3xl font-extrabold text-sky-700">{tries && !demo && !completed.includes(current!.id) ? '🔬 All experiments done!' : tasks && !demo ? '⭐ You did it all!' : '🎉 Mission complete!'}</h2>
               {goal && !!toGoal && <p className="mt-2 rounded-full bg-amber-100 px-4 py-1 text-lg font-extrabold text-amber-900">{goal.emoji} {goalWords(goal, toGoal)}</p>}
               <p className="mt-2 text-lg font-bold text-slate-600">
-                {onMyOwn ? 'You built it without any help. That counts for skipping this part!' : demo ? 'Keep showing the circuit, or watch the lesson together?' : tries ? 'Now the short lesson and 5 “What if?” questions. Then the mission is yours!' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
-                {ideas.length > 0 && !tries && ' Volt has some fun experiments for you to try!'}
+                {onMyOwn ? 'You built it without any help. That counts for skipping this part!' : demo ? 'Keep showing the circuit, or watch the lesson together?' : tries ? 'Now the short lesson and 5 “What if?” questions. Then the mission is yours!' : tasks ? 'The mission is yours. Now watch the short lesson.' : 'You did it! Do you want to keep playing with your circuit, or watch the lesson and move on?'}
+                {ideas.length > 0 && !tries && !tasks && ' Volt has some fun experiments for you to try!'}
               </p>
               {useFilm && (
                 <button onClick={() => setFilmOn(true)} className="mt-4 rounded-full bg-violet-100 px-5 py-2 font-extrabold text-violet-800 shadow hover:bg-violet-200">
@@ -3279,12 +3362,15 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 </button>
               )}
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <button
-                  onClick={keepExploring}
-                  className="rounded-full bg-sky-100 px-5 py-3 font-extrabold text-sky-700 shadow hover:bg-sky-200"
-                >
-                  🔧 Keep exploring
-                </button>
+                {/* (where the explore tasks must be done, there is nothing left to choose) */}
+                {(demo || !(tasks || (tries && PATH.findIndex((p) => p.id === current!.id) < PATH.findIndex((p) => p.id === CHAPTERS[2].from)))) && (
+                  <button
+                    onClick={keepExploring}
+                    className="rounded-full bg-sky-100 px-5 py-3 font-extrabold text-sky-700 shadow hover:bg-sky-200"
+                  >
+                    🔧 Keep exploring
+                  </button>
+                )}
                 <button
                   onClick={onMyOwn ? exitToMenu : watchLesson}
                   className="rounded-full bg-green-500 px-5 py-3 font-extrabold text-white shadow hover:bg-green-400"

@@ -238,6 +238,7 @@ export type Mission = {
   circuit?: Circuit // 🐞 fix-the-bug missions: the circuit is already built when the mission starts
   partBuilt?: boolean // ... but wires are still missing: the kid adds them (the finished circuit is drawn from its plan)
   tries?: Tries // 🔬 must-try experiments: the mission only counts after these and the quiz (mustTry.ts)
+  mustExplore?: true // 🔧 the explore ideas as tasks that must be done: the mission only counts after them (exploreTasks.ts)
 }
 
 // on: the button that makes it happen, off: the button that stops it. Sliders only use the title and the two ends.

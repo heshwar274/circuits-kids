@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import WhatIfPicture from './WhatIfPicture'
-import { useVoice } from '../modules/voice'
+import { useSaid } from '../modules/voice'
 import { pictureOf } from '../mustTry'
 import type { Tries, Try } from '../mustTry'
 import { mixOrder, PAGE_SEED } from '../mix'
 
 // 🔬 The three screens of one must-try experiment: guess → do it → why.
 
-function Card({ children, label }: { children: React.ReactNode; label: string }) {
+export function Card({ children, label }: { children: React.ReactNode; label: string }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-40 flex overflow-y-auto bg-sky-900/40 p-3">
       <div className="m-auto flex w-full max-w-lg flex-col items-center rounded-3xl border-4 border-yellow-300 bg-white p-4 text-center shadow-2xl">{children}</div>
@@ -17,11 +17,6 @@ function Card({ children, label }: { children: React.ReactNode; label: string })
 const Counter = ({ no, of }: { no: number; of: number }) => (
   <p className="font-extrabold text-amber-700">🔬 Experiment {no + 1} of {of}</p>
 )
-// say the task aloud when it appears
-function useSaid(text: string) {
-  const { say } = useVoice()
-  useEffect(() => say(text), [text]) // eslint-disable-line react-hooks/exhaustive-deps
-}
 
 export function TryGuess({ tries, no, onGuess, onExit }: { tries: Tries; no: number; onGuess: (option: number) => void; onExit: () => void }) {
   const t = tries.list[no]

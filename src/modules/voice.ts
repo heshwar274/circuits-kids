@@ -29,3 +29,8 @@ export function useVoice() {
   return { say, tell, quiet, toggle }
 }
 
+// say the task aloud when it appears
+export function useSaid(text: string) {
+  const { say } = useVoice()
+  useEffect(() => say(text), [text]) // eslint-disable-line react-hooks/exhaustive-deps
+}

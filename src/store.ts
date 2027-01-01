@@ -448,10 +448,10 @@ export function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wi
   return { parts, wires, nextId: parts.length + wires.length + 1 }
 }
 
-// the mission that gets its star as soon as it works (undefined: it has must-try experiments and a quiz first)
+// the mission that gets its star as soon as it works (undefined: it has must-try experiments or explore tasks first)
 function starNow(step: number): string | undefined {
   const item = PATH[step]
-  return item?.kind === 'mission' && item.mission.tries ? undefined : item?.id
+  return item?.kind === 'mission' && (item.mission.tries || item.mission.mustExplore) ? undefined : item?.id
 }
 
 export const useCircuit = create<CircuitState>((set, get) => ({
