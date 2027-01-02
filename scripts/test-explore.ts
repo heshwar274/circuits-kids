@@ -5,12 +5,12 @@ import { EXPLORE_TASKS, beginWith, exampleOf, finishedOf } from '../src/exploreT
 import type { Look, Play } from '../src/exploreTasks'
 import { EXPLORE_IDS } from '../src/exploreIds'
 import { CHAPTERS, MAIN_STEPS, PATH } from '../src/path'
-import { SECRET_AFTER } from '../src/secret'
+import { EXTRA_MISSIONS } from '../src/secret'
 import { simulate } from '../src/sim'
 import { buildCircuit, RESISTOR_VALUES } from '../src/store'
 import type { Part, TerminalRef } from '../src/store'
 
-const SECRET_MISSIONS = Object.values(SECRET_AFTER)
+const SECRET_MISSIONS = EXTRA_MISSIONS.map((b) => b.mission.id)
 let [failures, checks] = [0, 0]
 const check = (ok: boolean, what: string) => {
   checks++

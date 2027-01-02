@@ -2,7 +2,7 @@ import { COURSE_MISSIONS } from './course'
 import { FINISHED_CIRCUITS } from './finishedCircuits'
 import type { Circuit, Mission } from './missions'
 import type { Program } from './program'
-import { SECRETS } from './secret'
+import { EXTRA_MISSIONS } from './secret'
 import { SOLUTIONS } from './solutions'
 
 // ======================================================================
@@ -68,7 +68,7 @@ export const FINISHED_CODE: Record<string, string> = {
 
 // the course missions that only typed code can do (functions, lists)
 COURSE_MISSIONS.forEach((c) => c.sketch && (FINISHED_CODE[c.mission.id] = c.sketch))
-SECRETS.forEach((b) => b.sketch && (FINISHED_CODE[b.mission.id] = b.sketch)) // 🕵️
+EXTRA_MISSIONS.forEach((b) => b.sketch && (FINISHED_CODE[b.mission.id] = b.sketch)) // 🕵️
 
 export type Finished = { circuit: Circuit; program?: Program; code?: string }
 

@@ -5,6 +5,7 @@ import { simulate } from './sim'
 import type { BoardDrive, Environment } from './sim'
 import { BOARDS, isBoard } from './board'
 import type { BoardType } from './board'
+import { moreWorld } from './moreSensors'
 import { newMachine, stepMachine } from './program'
 import type { Machine, Outputs, Program, World } from './program'
 import { compile } from './arduino/lang'
@@ -263,6 +264,7 @@ export function useRuntime({ running, program, code, lang, requireResistor, env,
         return ok ? { temp: Math.round(state.room.temp), humidity: Math.round(state.room.humidity) } : null
       },
       rssi: state.room.rssi,
+      ...moreWorld(type, bp.id, state.parts, sim, state.room),
       irButton: (pin) =>
         state.parts.some((p) => p.type === 'irrecv' && sim.powered.has(p.id) && node(p.id, 'out') === node(bp.id, pin)) ? state.room.irButton : 0,
       bus: (kind) => {

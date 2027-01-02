@@ -86,7 +86,10 @@ import { simulate, MAX_SAFE_CURRENT, ldrOhms } from './sim'
 import type { Environment } from './sim'
 import { CHAPTERS, PATH, isBookStep, nextLabel, trackOfStep } from './path'
 import { isOpen, nextOpenStep, useAccess, useNextSteps } from './openSteps'
-import { LAB, USES, PHONE, canUse } from './access'
+import { PARTS_ON } from './extras'
+import { MORE_PARTS } from './moreSensors'
+import { LAB, USES, PHONE, READY, canUse } from './access'
+import { hasReadyCode, isBugHunt, putCodeBack } from './readyCode'
 import { goalOf, goalState, goalWords, nextToGoal } from './goals'
 import type { Mission, Status } from './missions'
 
@@ -178,9 +181,9 @@ const PART_HELP: Partial<Record<PartType, { title: string; text: string }>> = {
 
 // parts that need power from VCC and GND to work
 const SENSOR_PARTS: PartType[] = ['temp', 'distance', 'pir', 'sound', 'soil']
-const MODULE_PARTS: PartType[] = ['mysensor', 'temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', 'labmod', 'labmod2', ...NEW_SENSORS]
+const MODULE_PARTS: PartType[] = ['mysensor', 'temp', 'distance', 'pir', 'sound', 'soil', 'servo', 'display', 'relay', 'car', 'labmod', 'labmod2', 'labmod3', ...NEW_SENSORS]
 const SNAP_DISTANCE = 24
-const isLabPart = (t: PartType) => t === 'lab' || t === 'labcell' || t === 'labmod' || t === 'labmod2'
+const isLabPart = (t: PartType) => t === 'lab' || t === 'labcell' || t === 'labmod' || t === 'labmod2' || t === 'labmod3'
 
 // a wire laid along the points the kid tapped: straight lines with softly rounded corners
 type Pt = { x: number; y: number }
@@ -442,7 +445,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   }, [sandbox, labOpen])
   const partName = (t: PartType) => (isLabPart(t) ? current?.lab?.part.name ?? PART_NAMES[t] : PART_NAMES[t])
   const shelfAll = [
-    ...SHELF_ALL.filter((s) => !current || current.parts.includes(s.type) || (s.type === 'breadboard' && current.parts.some(isBoard) && current.parts.some(canPlug))), // (a breadboard may be used with every board)
+    ...SHELF_ALL.filter((s) => (current ? current.parts.includes(s.type) : PARTS_ON || !(MORE_PARTS as readonly string[]).includes(s.type)) || (!!current && (s.type === 'breadboard' && current.parts.some(isBoard) && current.parts.some(canPlug)))), // (a breadboard may be used with every board)
     // 🔬 the experiment part stands on the shelf of its own mission only
     ...(current?.lab && !current.lab.noPart ? [{ type: labPartType(current.lab), name: current.lab.part.name, emoji: current.lab.part.emoji, color: 'bg-sky-300 hover:bg-sky-200', cat: 'basics' as ShelfCat }] : []),
   ]
@@ -576,6 +579,9 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const labPower = {
     on: running && sim.lit.size + sim.sounding.size + sim.motors.size > 0,
     amps: running && lab && !lab.module && labWire && labPart ? labAmps(labWire, labVolts(lab.cell ? 'pos' : 'a'), labVolts(lab.cell ? 'neg' : 'b')) : 0,
+    sent: runtime.out.sent,
+    wakes: runtime.out.wakes,
+    slept: runtime.out.slept,
   }
   useLabClock(lab, running, labPower)
   const boardPart = parts.find((p) => isBoard(p.type))
@@ -762,7 +768,10 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
       const want = lab.meter.map((leg) => {
         const [type, term] = leg.split('.')
         const p = parts.find((x) => x.type === type)
-        return p && sim.nodeOf({ partId: p.id, term })
+        const node = (t: string) => p && sim.nodeOf({ partId: p.id, term: t })
+        // (the experiment part may be wired either way round: measure at the leg that is not joined to the battery's +)
+        const plus = parts.find((x) => x.type === 'battery')
+        return type === 'lab' && plus && node(term) === sim.nodeOf({ partId: plus.id, term: 'pos' }) ? node(term === 'a' ? 'b' : 'a') : node(term)
       })
       const got = probes.map((r) => sim.nodeOf(r))
       if (want[0] !== want[1] && want.every((n) => n && got.includes(n))) newFlags.push('metered')
@@ -955,6 +964,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
   const tryNow = tries && tryStage ? tries.list[tryNo] : undefined
   const exploring = missionDone && popup === 'closed' && !tryNow && !taskNow
   // 🎬 where is it used? One video after the mission, before anything else. The first time it comes by itself
+  const ready = canUse(useAccess(), READY) && !demo && hasReadyCode(current) // ⌨️ this login has the code already written
   const useFilm = filmsOpen ? filmFor(current?.id) : undefined
   const [filmOn, setFilmOn] = useState(false)
   const [filmOver, setFilmOver] = useState(false)
@@ -2260,7 +2270,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               {p.type === 'motor' && <Motor x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} rotation={p.rotation ?? 0} />}
               {p.type === 'pump' && <Pump x={p.x} y={p.y} speed={running ? sim.motors.get(p.id) ?? 0 : 0} />}
               {p.type === 'emagnet' && <Electromagnet x={p.x} y={p.y} on={running && sim.motors.has(p.id)} />}
-              {(p.type === 'labmod' || p.type === 'labmod2') && <LabModule x={p.x} y={p.y} lab={lab} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />}
+              {(p.type === 'labmod' || p.type === 'labmod2' || p.type === 'labmod3') && <LabModule x={p.x} y={p.y} lab={lab} powered={running && sim.powered.has(p.id)} rotation={p.rotation ?? 0} />}
               {(p.type === 'lab' || p.type === 'labcell') && <LabPart x={p.x} y={p.y} lab={lab} now={labWire} amps={labPower.amps} rotation={p.rotation ?? 0} />}
               {p.type === 'transistor' && <Transistor x={p.x} y={p.y} on={running && sim.transistorsOn.has(p.id)} rotation={p.rotation ?? 0} />}
               {isBoard(p.type) && (
@@ -2800,7 +2810,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                   />
                 ),
             )}
-            {has('temp') && (
+            {!lab?.room && has('temp') && (
               <RoomSlider
                 label={`${words.temp?.title ?? '🌡️ Room temperature'}: ${Math.round(room.temp)} °C ${words.temp ? '' : room.temp >= 30 ? '🥵' : room.temp <= 15 ? '🥶' : ''}`}
                 min={words.temp?.range?.[0] ?? 0}
@@ -2812,7 +2822,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 border="border-rose-300 bg-rose-50"
               />
             )}
-            {has('distance') && (
+            {!lab?.room && has('distance') && (
               <RoomSlider
                 label={`${words.distance?.title ?? '📏 Hand distance'}: ${Math.round(room.distance)} cm`}
                 min={2}
@@ -2824,7 +2834,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 border="border-sky-300 bg-sky-50"
               />
             )}
-            {has('soil') && (
+            {!lab?.room && has('soil') && (
               <RoomSlider
                 label={words.soil ? `${words.soil.title}: ${Math.round(room.moisture * 100)}%` : `🌱 Soil: ${Math.round(room.moisture * 100)}% wet ${room.moisture < 0.3 ? '(dry!)' : ''}`}
                 min={0}
@@ -2836,7 +2846,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 border="border-yellow-300 bg-yellow-50"
               />
             )}
-            {(has('pir') || has('sound')) && (
+            {!lab?.room && (has('pir') || has('sound')) && (
               <div className="flex gap-2">
                 {has('pir') && (
                   <button
@@ -2860,7 +2870,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
                 )}
               </div>
             )}
-            <SensorControls types={NEW_SENSORS.filter((t) => has(t) && !(t === 'irrecv' && lab?.room))} words={current?.words} materials={current?.materials} cards={current?.cards} />
+            <SensorControls types={NEW_SENSORS.filter((t) => has(t) && !lab?.room)} words={current?.words} materials={current?.materials} cards={current?.cards} />
             {has('car') && <CarArena car={runtime.car} powered={running && parts.some((p) => p.type === 'car' && sim.powered.has(p.id))} onReset={runtime.resetCar} />}
             {((boardType === 'esp32' && (programInfo.usesPhone || current?.phone)) || qrTablet) && (
               <div>
@@ -3436,7 +3446,7 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
             <span className="h-16 w-1.5 rounded-full bg-indigo-300 transition group-hover:h-24 group-hover:bg-indigo-500" />
           </div>
           )}
-          <div className={labCode ? `flex flex-col gap-1.5 ${compact ? 'min-h-0 flex-1' : 'h-full'}` : compact ? 'min-h-0 flex-1' : 'h-full'}>
+          <div className={labCode || ready ? `flex flex-col gap-1.5 ${compact ? 'min-h-0 flex-1' : 'h-full'}` : compact ? 'min-h-0 flex-1' : 'h-full'}>
           {labCode && (
             <div className="flex shrink-0 gap-1.5" role="tablist">
               {([['lab', '🔬 Experiment'], ['code', '🧩 Code']] as const).map(([tab, name]) => (
@@ -3452,7 +3462,15 @@ export default function Playground({ demo }: { demo?: DemoProps }) {
               ))}
             </div>
           )}
-          <div className={labCode ? 'min-h-0 flex-1' : 'contents'}>
+          {ready && !(lab && labTab !== 'code') && (
+            <div className="mb-1.5 flex shrink-0 items-center gap-2 rounded-xl bg-emerald-50 px-3 py-1 text-sm font-extrabold text-emerald-900 ring-1 ring-emerald-300">
+              <span className="min-w-0 flex-1">{isBugHunt(current!) ? '🐞 Find the mistake in this code' : '⌨️ The code is ready. Build the circuit!'}</span>
+              <button type="button" disabled={running} onClick={putCodeBack} className="shrink-0 rounded-full bg-emerald-600 px-3 py-1 text-white transition active:scale-95 disabled:opacity-40">
+                {isBugHunt(current!) ? '✅ Repaired code' : '↺ Put the code back'}
+              </button>
+            </div>
+          )}
+          <div className={labCode || ready ? 'min-h-0 flex-1' : 'contents'}>
           {lab && !(labCode && labTab === 'code') ? (
             <LabPanel
               lab={lab}

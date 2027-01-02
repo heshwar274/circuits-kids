@@ -75,6 +75,8 @@ export const WORDS: Word[] = [
   { word: 'Serial.read', group: 'Serial', meaning: 'Takes one typed letter. Compare it with a letter in single quotes.', example: "char letter = Serial.read();\nif (letter == 'a') { … }", complete: 'Serial.read()' },
   { word: 'Serial.parseInt', group: 'Serial', meaning: 'Reads a whole number you typed, like 90.', example: 'int angle = Serial.parseInt();', complete: 'Serial.parseInt()' },
 
+  { word: 'sleepMinutes', group: 'Time', meaning: 'Circuit Kids helper for the ESP32: nearly everything in the board switches off to save the battery. (Real code calls it deep sleep.) In the simulator 1 hour passes in 1 second.', example: 'sleepMinutes(30);', complete: 'sleepMinutes(30);' },
+
   // maths
   { word: 'map', group: 'Maths', meaning: 'Stretches a number from one range to another, like 0–1023 into 0–255.', example: 'int b = map(knob, 0, 1023, 0, 255);', complete: 'map(x, 0, 1023, 0, 255)' },
   { word: 'random', group: 'Maths', meaning: 'A surprise number. random(1, 7) gives 1 to 6, like a dice.', example: 'int dice = random(1, 7);', complete: 'random(1, 7)' },
@@ -95,6 +97,12 @@ export const WORDS: Word[] = [
   { word: 'KidsKeypad', group: 'Libraries', meaning: 'Circuit Kids helper for the keypad (on SDA/SCL). code() gives the number typed, or 0.', example: '#include "KidsKeypad.h"\nKidsKeypad keypad;\n// in setup: keypad.begin();\nif (keypad.code() == 1234) { … }', complete: 'KidsKeypad keypad;' },
   { word: 'KidsCardReader', group: 'Libraries', meaning: 'Circuit Kids helper for the RFID card reader (on SDA/SCL). cardNumber() gives the card on it, or 0.', example: '#include "KidsCardReader.h"\nKidsCardReader reader;\n// in setup: reader.begin();\nif (reader.cardNumber() == 101) { … }', complete: 'KidsCardReader reader;' },
   { word: 'KidsSteps', group: 'Libraries', meaning: 'Circuit Kids helper for the step counter (MPU6050, on SDA/SCL). count() gives the steps so far.', example: '#include "KidsSteps.h"\nKidsSteps steps;\n// in setup: steps.begin();\nlcd.print(steps.count());', complete: 'KidsSteps steps;' },
+  { word: 'QMC5883LCompass', group: 'Libraries', meaning: 'The compass sensor (on SDA/SCL). init() it, then read() and getAzimuth() give the angle: 0 north, 90 east, 180 south, 270 west.', example: '#include <QMC5883LCompass.h>\nQMC5883LCompass compass;\n// in setup: compass.init();\ncompass.read();\nint way = compass.getAzimuth();', complete: 'QMC5883LCompass compass;' },
+  { word: 'getAzimuth', group: 'Libraries', meaning: 'The angle of the compass, 0 to 359. Call read() first.', example: 'compass.read();\nint way = compass.getAzimuth();', complete: 'getAzimuth()' },
+  { word: 'KidsGPS', group: 'Libraries', meaning: 'Circuit Kids helper for the GPS. Make it with its TX pin. ready(), lat(), lng(), speed() and metresTo(lat, lng).', example: '#include "KidsGPS.h"\nKidsGPS gps(4);\n// in setup: gps.begin();\nfloat m = gps.metresTo(17.3850, 78.4867);', complete: 'KidsGPS gps(4);' },
+  { word: 'metresTo', group: 'Libraries', meaning: 'How many metres it is from the GPS to another place.', example: 'float m = gps.metresTo(17.3850, 78.4867);', complete: 'metresTo(17.3850, 78.4867)' },
+  { word: 'KidsInternet', group: 'Libraries', meaning: 'Circuit Kids helper for the internet (ESP32 only): hour(), minute(), temperature("Delhi") and rain("Delhi").', example: '#include <WiFi.h>\n#include "KidsInternet.h"\nKidsInternet net;\n// in setup: net.begin();\nint h = net.hour();', complete: 'KidsInternet net;' },
+  { word: 'KidsFriend', group: 'Libraries', meaning: 'Circuit Kids helper: two ESP32 boards talk without Wi-Fi. send(5) sends a number, got() is the last number that came, signal() how near the other one is.', example: '#include "KidsFriend.h"\nKidsFriend other;\n// in setup: other.begin();\nother.send(1);', complete: 'KidsFriend other;' },
   { word: 'KidsPhone', group: 'Libraries', meaning: 'Circuit Kids helper for the phone (ESP32 only). Give it a name, begin() it, then use its switches, buttons, sliders and charts.', example: '#include <WiFi.h>\n#include "KidsPhone.h"\nKidsPhone phone;\n// in setup:\nWiFi.begin("MyHomeWiFi", "password");\nphone.begin("my-esp32");', complete: 'KidsPhone phone;' },
   { word: 'switchOn', group: 'Libraries', meaning: 'Is this switch on the phone ON?', example: 'if (phone.switchOn("Light")) { … }', complete: 'switchOn("Light")' },
   { word: 'held', group: 'Libraries', meaning: 'Is this button on the phone held down?', example: 'if (phone.held("Forward")) { … }', complete: 'held("Forward")' },
@@ -144,6 +152,7 @@ export const FUNC_WORDS = new Set([
   'analogWrite',
   'delay',
   'delayMicroseconds',
+  'sleepMinutes',
   'millis',
   'micros',
   'tone',
@@ -167,5 +176,9 @@ export const FUNC_WORDS = new Set([
   'KidsCardReader',
   'KidsSteps',
   'KidsPhone',
+  'QMC5883LCompass',
+  'KidsGPS',
+  'KidsInternet',
+  'KidsFriend',
   'WiFi',
 ])

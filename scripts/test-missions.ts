@@ -12,7 +12,7 @@ import { COURSE_MISSIONS } from '../src/course'
 import type { CourseMission } from '../src/course/kit'
 import type { Act, BookMission } from '../src/book/kit'
 import { computeFacts } from '../src/facts'
-import { SECRETS } from '../src/secret'
+import { EXTRA_MISSIONS } from '../src/secret'
 import type { SecretMission } from '../src/secret/kit'
 import { FINISHED_CIRCUITS } from '../src/finishedCircuits'
 import type { Status } from '../src/missions'
@@ -21,6 +21,7 @@ import type { Outputs, World } from '../src/program'
 import { START_CAR } from '../src/runtime'
 import type { CodeView } from '../src/runtime'
 import { lampLight } from '../src/sensors'
+import { moreWorld } from '../src/moreSensors'
 import { simulate } from '../src/sim'
 import type { BoardDrive } from '../src/sim'
 import { DEFAULT_ROOM, buildCircuit } from '../src/store'
@@ -151,7 +152,7 @@ function play(b: BookMission & Partial<CourseMission> & Partial<SecretMission>, 
         const e = m.lab.wire(lab!)
         if (m.lab.room) room = { ...room, ...m.lab.room(lab!) }
         if (m.lab.meter) flags.add('metered') // (the two probes of the voltmeter)
-        lab = stepLab(m.lab, lab!, TICK / 1000, { on: sim.lit.size + sim.sounding.size + sim.motors.size > 0, amps: m.lab.module || m.lab.noPart ? 0 : m.lab.cell ? labAmps(e, v('pos'), v('neg')) : labAmps(e, v('a'), v('b')) })
+        lab = stepLab(m.lab, lab!, TICK / 1000, { on: sim.lit.size + sim.sounding.size + sim.motors.size > 0, sent: out.sent, wakes: out.wakes, slept: out.slept, amps: m.lab.module || m.lab.noPart ? 0 : m.lab.cell ? labAmps(e, v('pos'), v('neg')) : labAmps(e, v('a'), v('b')) })
         if (Object.values(lab).some((x) => !Number.isFinite(x))) fail(`${m.id}: a number of the experiment is broken: ${JSON.stringify(lab)}`)
         look()
       }
@@ -172,6 +173,7 @@ function play(b: BookMission & Partial<CourseMission> & Partial<SecretMission>, 
           dht: (pin) => (has('dht', (p) => joined(p, 'out', pin)) ? { temp: Math.round(room.temp), humidity: Math.round(room.humidity) } : null),
           irButton: (pin) => (has('irrecv', (p) => joined(p, 'out', pin)) ? room.irButton : 0),
           rssi: room.rssi,
+          ...moreWorld(type!, board.id, parts, sim, room),
           bus: (kind) => {
             const ok = has({ keypad: 'keypad', card: 'rfid', steps: 'accel' }[kind], (p) => joined(p, 'sda', def!.sda) && joined(p, 'scl', def!.scl))
             return !ok ? 0 : kind === 'keypad' ? room.keypadCode : kind === 'card' ? room.card : room.steps
@@ -210,6 +212,7 @@ function play(b: BookMission & Partial<CourseMission> & Partial<SecretMission>, 
       if (!compiled.ok) return fail(`${m.id}: round ${i + 1} does not compile: ${compiled.error.msg}`)
       runner = newRunner(compiled.sketch, type!, t)
       out = runner.out
+      if (m.lab?.fresh) lab = { ...lab!, ...(m.lab.fresh(lab!) as LabState) }
       ;[...flags].forEach((f) => m.keepFlags?.includes(f) || flags.delete(f))
     }
     round.play.forEach(({ secs, ...lab }, k) => act({ lab: { ...(i + k ? {} : { guess: 0 }), ...lab }, secs }))
@@ -220,7 +223,7 @@ function play(b: BookMission & Partial<CourseMission> & Partial<SecretMission>, 
 const args = process.argv.slice(2)
 const [part, parts] = args.find((a) => /^\d+\/\d+$/.test(a))?.split('/').map(Number) ?? [1, 1]
 const only = args.find((a) => !a.includes('/'))
-const ALL: (BookMission & Partial<CourseMission> & Partial<SecretMission>)[] = [...SECRETS, ...BOOK_MISSIONS, ...COURSE_MISSIONS]
+const ALL: (BookMission & Partial<CourseMission> & Partial<SecretMission>)[] = [...EXTRA_MISSIONS, ...BOOK_MISSIONS, ...COURSE_MISSIONS]
 const ids = ALL.map((b) => b.mission.id)
 ids.filter((x, i) => ids.indexOf(x) !== i).forEach((x) => fail(`two missions are called ${x}`))
 let played = 0

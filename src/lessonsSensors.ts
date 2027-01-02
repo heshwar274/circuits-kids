@@ -330,6 +330,98 @@ export const SENSOR_LESSONS: Record<string, LessonData> = {
   }),
 }
 
+// 🧰 the 8 new sensors (only with the owner's tick)
+Object.assign(SENSOR_LESSONS, {
+  pulse: sensorLesson('pulse', {
+    title: 'The heartbeat sensor',
+    story: ['Light can feel your heart', 'Smart watches count your heartbeat all day. They only shine a small light on your skin.'],
+    inside: 'The light goes into your finger. Blood swallows a part of it. With every beat more blood comes, so the light that comes back changes a little. One change = one beat.',
+    play: { text: 'Sleep, stand and run.', prompt: 'Let the person sleep, and then run.', hint: 'Slide it far to the left, then far to the right.', done: 'A running body needs more blood, so the heart beats faster.' },
+    formula: { text: 'Nobody has to count for a whole minute. Count for 10 seconds and multiply by 6.', formula: 'beats a minute = beats in 10 s × 6' },
+    quiz: [
+      q('You count 12 beats in 10 seconds. How many are that in a minute?', ['72', '120', '12'], 0, '12 × 6 = 72. That is normal for a resting body.'),
+      q('What does the sensor look at?', ['Light that comes back from your finger', 'The sound of your heart', 'How warm you are'], 0, 'More blood swallows more light.'),
+    ],
+  }),
+  weight: sensorLesson('weight', {
+    title: 'The weight sensor',
+    story: ['Weigh it', 'The shop scale, the school-bag check at the airport and the lift in a tall house all feel weight.'],
+    inside: 'Inside is a metal bar. A weight bends it, much less than you can see. A thin wire on the bar gets a little longer, and the board measures that.',
+    play: { text: 'Put more fruit on the scale.', prompt: 'Put 2 kg on it, and then 5 kg.', hint: 'Slide to the middle, then to the end.', done: 'Twice the weight = twice the number.' },
+    formula: { text: 'Our sensor carries 5 kg, and then it gives 1023.', formula: 'kg = number × 5 ÷ 1023' },
+    quiz: [
+      q('What happens inside when you put something on it?', ['A metal bar bends a tiny bit', 'A spring jumps out', 'A lamp gets brighter'], 0, 'The bend is tiny, but it can be measured.'),
+      q('1 kg gives 205. What does 2 kg give?', ['About 410', 'About 205', 'About 1023'], 0, 'Twice the weight, twice the number.'),
+    ],
+  }),
+  pressure: sensorLesson('pressure', {
+    title: 'The air pressure sensor',
+    story: ['Air is heavy', 'Above you there are many kilometres of air, and it presses on you. You do not notice it, because you are used to it.'],
+    inside: 'A tiny box with a thin skin is inside. When the air presses more, the skin bends in. Up on a mountain there is less air above you, so the skin bends less.',
+    play: { text: 'Climb from the sea to the top.', prompt: 'Go to the sea, and then up to 5000 metres.', hint: 'Slide to the left end, then to the right end.', done: 'Higher up = less air above you = less pressure.' },
+    formula: { text: 'Near the ground you lose about 1 kPa for every 85 metres that you climb.', formula: 'height ≈ (101.3 − pressure) × 85' },
+    quiz: [
+      q('You climb a mountain. What does the air pressure do?', ['It gets smaller', 'It gets bigger', 'It stays the same'], 0, 'There is less air above you.'),
+      q('How does a lift or a drone know its height?', ['It measures the air pressure', 'It counts the clouds', 'It listens'], 0, 'Less pressure means higher up.'),
+    ],
+  }),
+  compass: sensorLesson('compass', {
+    title: 'The compass sensor',
+    story: ['Which way is north?', 'Your phone turns the map when you turn around. It has a compass inside.'],
+    inside: 'The Earth is a giant, weak magnet. The sensor feels this magnetism from three sides and works out the angle to the north. A motor or a magnet close to it gives wrong numbers.',
+    play: { text: 'Turn all the way around.', prompt: 'Look to the east, the south and the west.', hint: 'Slide to 90, 180 and 270.', done: 'Four directions, one number.' },
+    formula: { text: 'A full circle has 360 degrees. North is 0.', formula: 'N 0°,  E 90°,  S 180°,  W 270°' },
+    quiz: [
+      q('The compass says 180. Where do you look?', ['To the south', 'To the north', 'To the east'], 0, 'Half a circle from the north is the south.'),
+      q('What disturbs a compass sensor?', ['A magnet or a motor close to it', 'Darkness', 'Rain'], 0, 'They have their own magnetism.'),
+    ],
+  }),
+  gps: sensorLesson('gps', {
+    title: 'GPS: where am I?',
+    story: ['Found by satellites', 'Maps, taxis and food delivery know where they are. Satellites far above the Earth help them.'],
+    inside: 'Every satellite calls: I am here, and it is exactly this time. The receiver hears when the call arrives. The later it comes, the farther away the satellite is. With at least 4 satellites it knows its place.',
+    play: { text: 'Go outside and let it hear more satellites.', prompt: 'Start with none, then find at least 4.', hint: 'Slide to the right.', done: 'With 4 satellites it knows the place.' },
+    formula: { text: 'The signal is radio. It flies as fast as light: 300,000 km every second.', formula: 'distance = time × speed of light' },
+    quiz: [
+      q('How many satellites does a GPS need at least?', ['4', '1', '100'], 0, 'Three for the place, and one more for the exact time.'),
+      q('Why does GPS work badly inside a house?', ['The roof and walls hold back the weak signals', 'It is too dark', 'The Wi-Fi is too strong'], 0, 'The signals come from very far away and are very weak.'),
+    ],
+  }),
+  wheel: sensorLesson('wheel', {
+    title: 'The wheel sensor',
+    story: ['How fast does my cycle go?', 'A cycle computer, and the brakes of a car, want to know how fast a wheel turns.'],
+    inside: 'A small magnet sits on the wheel. The sensor beside it feels the magnet each time it passes. So one turn gives one pulse.',
+    play: { text: 'Turn the wheel.', prompt: 'Turn the wheel 5 times.', hint: 'Tap it 5 times.', done: '5 turns = 5 pulses. Now you know how far you rode!' },
+    formula: { text: 'One turn of this wheel is 2 metres on the road.', formula: 'distance = turns × way around the wheel' },
+    quiz: [
+      q('The wheel is 2 metres around. You count 50 pulses. How far did you go?', ['100 metres', '52 metres', '25 metres'], 0, '50 × 2 = 100.'),
+      q('What gives the pulse?', ['The magnet that passes the sensor', 'The rubber of the tyre', 'The wind'], 0, 'One magnet, one pulse for each turn.'),
+    ],
+  }),
+  current: sensorLesson('current', {
+    title: 'The current sensor',
+    story: ['Feel electricity without touching it', 'The electricity meter of your house knows how much flows. Chargers and electric cars measure it too.'],
+    inside: 'Electricity in a wire makes magnetism around the wire. A small sensor feels this magnetism. More current = more magnetism.',
+    play: { text: 'Send more electricity through the wire.', prompt: 'Start with 0, then go up to 10 amperes.', hint: 'Slide to both ends.', done: 'More current moves the number away from the middle.' },
+    formula: { text: 'Without current it rests in the middle, at 512. So it can show both directions.', formula: 'amperes = (number − 512) ÷ 20.5' },
+    quiz: [
+      q('No current flows. What does analogRead give?', ['About 512', '0', '1023'], 0, 'It rests in the middle.'),
+      q('What does the sensor really feel?', ['The magnetism around the wire', 'The heat of the wire', 'The colour of the wire'], 0, 'Current makes magnetism.'),
+    ],
+  }),
+  flow: sensorLesson('flow', {
+    title: 'The water flow sensor',
+    story: ['Count the water', 'The water meter of a house and the petrol pump count litres with a little wheel.'],
+    inside: 'The water turns a small wheel inside the pipe. A magnet on the wheel makes pulses. Fast water = many short pulses.',
+    play: { text: 'Open the tap slowly.', prompt: 'Let a little water run, and then much water.', hint: 'Slide to both ends.', done: 'More water = shorter pulses.' },
+    formula: { text: 'pulseIn measures how long one pulse is, in millionths of a second.', formula: 'litres a minute = 66667 ÷ pulse' },
+    quiz: [
+      q('The pulses get shorter. What does the water do?', ['It flows faster', 'It flows slower', 'It gets warmer'], 0, 'The little wheel turns faster.'),
+      q('What does pulseIn give when no water flows?', ['0', '66667', 'The last number again'], 0, 'No wheel turns, so no pulse comes.'),
+    ],
+  }),
+})
+
 // which lesson goes before which mission (its first mission with that part)
 export const SENSOR_LESSON_BEFORE: [lesson: string, mission: string][] = [
   ['motor', 'fan'],
@@ -355,4 +447,12 @@ export const SENSOR_LESSON_BEFORE: [lesson: string, mission: string][] = [
   ['irrecv', 'tvremote'],
   ['keypad', 'doorlock'],
   ['rfid', 'schoolgate'],
+  ['pulse', 'new-pulse'],
+  ['weight', 'new-weight'],
+  ['pressure', 'new-pressure'],
+  ['compass', 'new-compass'],
+  ['gps', 'new-gps'],
+  ['wheel', 'new-wheel'],
+  ['current', 'new-current'],
+  ['flow', 'new-flow'],
 ]

@@ -23,13 +23,13 @@ export type LabControl =
   | (Base & { kind: 'toggle'; on: string }) // 1 or 0 (on = the words while it is 1)
   | (Base & { kind: 'tap' }) // adds 1 with every tap
 
-export type LabPower = { on: boolean; amps: number } // is the lamp, bell or motor working? the current through the experiment part
+export type LabPower = { on: boolean; amps: number;  sent?: number; wakes?: number; slept?: number } // sent: the last number the ESP32 sent to its friend. wakes, slept (minutes): since Start, with sleepMinutes(). The current goes through the experiment part
 export type LabView = LabPower & { running: boolean }
 
 export type Lab = {
   part: { name: string; emoji: string; help: string }
   cell: boolean // it makes electricity itself (+ and − leg), instead of letting it through
-  module?: 1 | 2 // 🕵️ it is a sensor module instead (VCC, GND and one or two signal legs) …
+  module?: 1 | 2 | 3 // 🕵️ it is a sensor module instead (VCC, GND and one to three signal legs) …
   legs?: string[] // … with these names on its legs
   meter?: [string, string] // 🕵️ where the voltmeter's two probes belong, like 'labmod.out'
   lit?: (s: LabState) => boolean // in the lesson's picture: is the LED on?
@@ -40,6 +40,7 @@ export type Lab = {
   guess: { question: string; options: string[]; answer: number; why: string }
   start: LabState
   controls: LabControl[]
+  fresh?: (s: LabState) => Partial<LabState> // with every ▶ Start: a new program remembers nothing, so these begin again
   step?: (s: LabState, dt: number, p: LabPower) => Record<string, number | undefined> // only what changes (time goes on by itself)
   wire: (s: LabState) => Electric
   say: (s: LabState, v: LabView) => string // what is happening right now
@@ -48,7 +49,7 @@ export type Lab = {
 }
 
 // which part stands on the board for this experiment
-export const labPartType = (lab: Lab): PartType => (lab.module === 2 ? 'labmod2' : lab.module ? 'labmod' : lab.cell ? 'labcell' : 'lab')
+export const labPartType = (lab: Lab): PartType => (lab.module === 3 ? 'labmod3' : lab.module === 2 ? 'labmod2' : lab.module ? 'labmod' : lab.cell ? 'labcell' : 'lab')
 
 export const firstState = (lab: Lab): LabState => ({ t: 0, guess: -1, ...lab.start })
 

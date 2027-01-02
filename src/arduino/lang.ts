@@ -148,7 +148,7 @@ export type Stmt =
   | { k: 'continue'; line: number }
 
 export type Func = { name: string; ret: VarType | 'void'; params: { name: string; type: VarType }[]; body: Stmt & { k: 'block' }; line: number }
-export type ObjectClass = 'Servo' | 'LCD' | 'DHT' | 'Remote' | 'Keypad' | 'Card' | 'Steps' | 'Phone'
+export type ObjectClass = 'Servo' | 'LCD' | 'DHT' | 'Remote' | 'Keypad' | 'Card' | 'Steps' | 'Phone' | 'Compass' | 'GPS' | 'Net' | 'Friend'
 
 export type Sketch = {
   globals: Stmt[] // variable and object declarations, in order
@@ -184,6 +184,10 @@ const CLASSES: Record<string, ObjectClass> = {
   KidsCardReader: 'Card',
   KidsSteps: 'Steps',
   KidsPhone: 'Phone',
+  QMC5883LCompass: 'Compass',
+  KidsGPS: 'GPS',
+  KidsInternet: 'Net',
+  KidsFriend: 'Friend',
 }
 // the word you type for each kind of object
 export const CLASS_WORD: Record<ObjectClass, string> = Object.fromEntries(Object.entries(CLASSES).map(([w, c]) => [c, w])) as Record<ObjectClass, string>
@@ -197,6 +201,10 @@ const CLASS_NEEDS: Record<ObjectClass, { include: RegExp; includeText: string; a
   Card: { include: /kidscardreader/i, includeText: '#include "KidsCardReader.h"', args: [0], example: 'KidsCardReader reader;' },
   Steps: { include: /kidssteps/i, includeText: '#include "KidsSteps.h"', args: [0], example: 'KidsSteps steps;' },
   Phone: { include: /kidsphone/i, includeText: '#include "KidsPhone.h"', args: [0], example: 'KidsPhone phone;' },
+  Compass: { include: /qmc5883lcompass/i, includeText: '#include <QMC5883LCompass.h>', args: [0], example: 'QMC5883LCompass compass;' },
+  GPS: { include: /kidsgps/i, includeText: '#include "KidsGPS.h"', args: [1], example: 'KidsGPS gps(4);' },
+  Net: { include: /kidsinternet/i, includeText: '#include "KidsInternet.h"', args: [0], example: 'KidsInternet net;' },
+  Friend: { include: /kidsfriend/i, includeText: '#include "KidsFriend.h"', args: [0], example: 'KidsFriend other;' },
 }
 
 // ---------- parser ----------
@@ -601,6 +609,7 @@ export const FUNCTIONS: Record<string, { args: number[]; example: string; return
   analogRead: { args: [1], example: 'analogRead(A0)', returns: true },
   analogWrite: { args: [2], example: 'analogWrite(9, 128);', returns: false },
   delay: { args: [1], example: 'delay(1000);', returns: false },
+  sleepMinutes: { args: [1], example: 'sleepMinutes(30);', returns: false },
   delayMicroseconds: { args: [1], example: 'delayMicroseconds(10);', returns: false },
   millis: { args: [0], example: 'millis()', returns: true },
   micros: { args: [0], example: 'micros()', returns: true },
@@ -661,6 +670,32 @@ export const METHODS: Record<string, Record<string, { args: number[]; example: s
   Steps: {
     begin: { args: [0], example: 'steps.begin();' },
     count: { args: [0], example: 'steps.count()', returns: true },
+  },
+  Compass: {
+    init: { args: [0], example: 'compass.init();' },
+    read: { args: [0], example: 'compass.read();' },
+    getAzimuth: { args: [0], example: 'compass.getAzimuth()', returns: true },
+  },
+  GPS: {
+    begin: { args: [0], example: 'gps.begin();' },
+    ready: { args: [0], example: 'gps.ready()', returns: true },
+    lat: { args: [0], example: 'gps.lat()', returns: true },
+    lng: { args: [0], example: 'gps.lng()', returns: true },
+    speed: { args: [0], example: 'gps.speed()', returns: true },
+    metresTo: { args: [2], example: 'gps.metresTo(17.3850, 78.4867)', returns: true },
+  },
+  Net: {
+    begin: { args: [0], example: 'net.begin();' },
+    hour: { args: [0], example: 'net.hour()', returns: true },
+    minute: { args: [0], example: 'net.minute()', returns: true },
+    temperature: { args: [1], example: 'net.temperature("Delhi")', returns: true },
+    rain: { args: [1], example: 'net.rain("Mumbai")', returns: true },
+  },
+  Friend: {
+    begin: { args: [0], example: 'other.begin();' },
+    send: { args: [1], example: 'other.send(1);' },
+    got: { args: [0], example: 'other.got()', returns: true },
+    signal: { args: [0], example: 'other.signal()', returns: true },
   },
   Phone: {
     begin: { args: [1], example: 'phone.begin("my-esp32");' },

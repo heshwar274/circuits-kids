@@ -166,3 +166,14 @@ export function Magnet({ x, y, flip = false, w = 70 }: { x: number; y: number; f
     </g>
   )
 }
+// a clock on the wall. m = minutes since midnight
+export function Clock({ x, y, r, m, light = true }: { x: number; y: number; r: number; m: number; light?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r={r} fill={light ? '#fff' : '#334155'} stroke="#1e293b" strokeWidth={4} />
+      {[0, 90, 180, 270].map((a) => <path key={a} d={`M0 ${-r + 4}V${-r + 11}`} stroke="#64748b" strokeWidth={3} transform={`rotate(${a})`} />)}
+      <path d={`M0 0V${-r * 0.5}`} stroke="#1e293b" strokeWidth={6} strokeLinecap="round" transform={`rotate(${(m / 720) * 360})`} />
+      <path d={`M0 0V${-r * 0.78}`} stroke="#dc2626" strokeWidth={3} strokeLinecap="round" transform={`rotate(${(m % 60) * 6})`} />
+    </g>
+  )
+}

@@ -21,13 +21,19 @@ export const LAB = 'new:lab' // students: my sensor lab
 export const START = 'new:start' // students: easier first steps, "What do you want to build?"
 export const TRIES = 'new:tries' // students: must-try experiments and the "What if?" quiz
 export const USES = 'new:uses' // students: 🎬 after a sensor mission a film shows where it is used
+export const READY = 'new:ready' // ⌨️ the code of every mission is already written: for demos and for checking
+export const PARTS = 'new:parts' // students: 🧰 8 new sensors, with their lessons and missions
+export const ESP = 'new:esp' // students: 📡 10 more ESP32 missions
 export const SECRETS = 'new:secrets' // students: 🕵️ a secret mission in every chapter of Lessons
 export const NEW_THINGS = [
   { key: START, emoji: '🌱', name: 'Easier first steps', for: 'students', about: 'Shorter first lessons, 2 more missions, and “What do you want to build?”' },
   { key: LAB, emoji: '🧪', name: 'My sensor lab', for: 'students', about: 'Invent own sensors. Comes after half of Chapter 5. Needs 🎨 Free Build' },
   { key: TRIES, emoji: '🔬', name: 'Must-try experiments', for: 'students', about: '3 experiments and a “What if?” quiz. A sample in 3 missions' },
-  { key: SECRETS, emoji: '🕵️', name: 'Secret missions', for: 'students', about: '8 rare missions, one in every chapter of Lessons: see through walls with Wi-Fi, stop a car thief …' },
+  { key: SECRETS, emoji: '🕵️', name: 'Secret missions', for: 'students', about: '24 rare missions in Lessons: see through walls with Wi-Fi, a child in a hot car, weigh without a scale …' },
+  { key: PARTS, emoji: '🧰', name: '8 new sensors', for: 'students', about: 'Heartbeat, weight, air pressure, compass, GPS, wheel, current and water flow: 8 lessons and 8 missions in Chapter 6' },
+  { key: ESP, emoji: '📡', name: '10 more ESP32 missions', for: 'students', about: 'Internet clock, weather, door alarm, two boards that talk … in Chapter 8. The bus tracker also needs the 8 new sensors' },
   { key: USES, emoji: '🎥', name: 'Where is it used? films', for: 'students', about: 'After a sensor mission one video: in cars, in space, in hospitals … A sample in 3 missions' },
+  { key: READY, emoji: '⌨️', name: 'Code already written', for: 'students', about: 'Only for your own demo login! Every mission opens with its finished code: build the circuit and press Start. Students would get stars without writing code' },
   { key: REPORT, emoji: '📄', name: 'Student report', for: 'teachers', about: 'One page about a student, to print for the parents' },
   { key: GUIDES, emoji: '🎮', name: 'Chapter game guides', for: 'teachers', about: 'Prepare a chapter game, and show it on the projector' },
   { key: PLANS, emoji: '🗓️', name: 'Lesson plans and tests', for: 'teachers', about: 'Class 7: lessons. Class 8: also worksheets and 25-mark tests' },

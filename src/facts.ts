@@ -105,6 +105,14 @@ export function computeFacts(i: Input): string[] {
   // 🕵️ an LED used as a sensor, with a resistor from leg to leg
   const eye = parts.find((p) => p.type === 'labcell')
   if (eye && parts.some((p) => p.type === 'resistor' && ['a,b', 'b,a'].some((w) => w.split(',').every((t, k) => sim.nodeOf({ partId: p.id, term: t }) === sim.nodeOf({ partId: eye.id, term: ['pos', 'neg'][k] }))) && sim.nodeOf({ partId: eye.id, term: 'pos' }) !== sim.nodeOf({ partId: eye.id, term: 'neg' }))) f.push('eyeWired')
+  // 🕵️ battery + → the experiment part → a resistor → battery −: a divider to measure at
+  const [cell, world] = [parts.find((p) => p.type === 'battery'), parts.find((p) => p.type === 'lab')]
+  if (cell && world) {
+    const at = (p: { id: number }, term: string) => sim.nodeOf({ partId: p.id, term })
+    const other = (p: { id: number }, node: string) => (at(p, 'a') === node ? at(p, 'b') : at(p, 'b') === node ? at(p, 'a') : null)
+    const mid = other(world, at(cell, 'pos'))
+    if (mid && mid !== at(cell, 'pos') && mid !== at(cell, 'neg') && parts.some((p) => p.type === 'resistor' && other(p, mid) === at(cell, 'neg'))) f.push('labDivider')
+  }
   // 🔬 the experiment part: with it closed the circuit works, with a gap it does not
   if (types.has('lab') || types.has('labcell')) {
     const works = (lab: Electric) => {
@@ -213,6 +221,7 @@ export function computeFacts(i: Input): string[] {
   const lastLine = i.out.serial[i.out.serial.length - 1] ?? ''
   const lastNum = lastLine.match(/-?\d+(\.\d+)?(?=\D*$)/)
   if (lastNum && Math.abs(Number(lastNum[0])) <= 300) f.push(`said:${Math.round(Number(lastNum[0]))}`)
+  if (lastNum && Math.abs(Number(lastNum[0])) > 300) f.push(`big:${Math.round(Number(lastNum[0]) / 10) * 10}`) // … a big one, to the next ten
   lastLine.match(/[a-z]+/gi)?.forEach((w) => f.push(`saidWord:${w.toLowerCase()}`))
   // counting up: the last three numbers printed each go up by one
   const last = nums.slice(-3)
@@ -261,6 +270,7 @@ export function computeFacts(i: Input): string[] {
   if ([...i.out.phone.values()].some((v) => v.length >= 5)) f.push('phoneData5')
   // what the phone shows now (phoneNow:heat:22) and which alerts came (note:water)
   i.out.phone.forEach((v, label) => f.push(`phoneNow:${label.toLowerCase()}:${Math.round(v[v.length - 1])}`))
+  if (i.out.notes.length) f.push(`notes:${i.out.notes.length}`) // how many alerts came
   i.out.notes.forEach((text) => f.push(`note:${text.toLowerCase().match(/[a-z]+/)?.[0]}`))
   if (i.out.notes.length) f.push('notified')
   if (Object.values(i.phone.switches).some(Boolean)) f.push('phoneSwitchOn')

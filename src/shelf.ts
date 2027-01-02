@@ -39,6 +39,7 @@ export const PART_NAMES: Record<PartType, string> = {
   labcell: 'experiment part',
   labmod: 'secret sensor',
   labmod2: 'secret sensor',
+  labmod3: 'secret sensor',
   battery: 'battery',
   led: 'LED',
   resistor: 'resistor',

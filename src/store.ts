@@ -25,6 +25,12 @@ export const setStartGate = (gate: typeof startGate) => {
   startGate = gate
 }
 
+// ⌨️ the finished code of a mission, for logins with the tick “Code already written” (readyCode.ts). null = as usual
+let readyLookup: (m: Mission) => { code?: string; program?: Program } | null = () => null
+export const setReadyLookup = (fn: typeof readyLookup) => {
+  readyLookup = fn
+}
+
 export type PartType =
   | 'battery'
   | 'led'
@@ -55,6 +61,7 @@ export type PartType =
   | 'labcell' // 🔬 the same, but it makes the electricity itself
   | 'labmod' // 🕵️ the secret missions' own sensor module
   | 'labmod2' // 🕵️ the same with two signal legs
+  | 'labmod3' // 🕵️ … with three
   | 'mysensor' // 🧪 a sensor the student invented (mySensors.ts)
   | NewSensor // the 14 sensors of "Sensors in real life" (sensors.ts)
 export type LedColor = 'red' | 'green' | 'yellow' | 'blue' | 'white'
@@ -175,6 +182,13 @@ export const TERMINALS: Record<PartType, { name: TerminalName; dx: number; dy: n
     { name: 'out', dx: 85, dy: 84 },
     { name: 'out2', dx: 115, dy: 84 },
   ],
+  labmod3: [
+    { name: 'vcc', dx: 25, dy: 84 },
+    { name: 'gnd', dx: 55, dy: 84 },
+    { name: 'out', dx: 85, dy: 84 },
+    { name: 'out2', dx: 115, dy: 84 },
+    { name: 'out3', dx: 145, dy: 84 },
+  ],
   labcell: [
     { name: 'neg', dx: 8, dy: 45 },
     { name: 'pos', dx: 142, dy: 45 },
@@ -266,6 +280,7 @@ const START_POSITION: Record<PartType, { x: number; y: number }> = {
   labcell: { x: 330, y: 260 },
   labmod: { x: 520, y: 300 },
   labmod2: { x: 500, y: 300 },
+  labmod3: { x: 500, y: 300 },
   ...fromSensors(() => ({ x: 520, y: 300 })),
 }
 
@@ -301,6 +316,7 @@ export const PART_SIZES: Record<PartType, { w: number; h: number }> = {
   labcell: { w: 150, h: 90 },
   labmod: { w: 110, h: 90 },
   labmod2: { w: 140, h: 90 },
+  labmod3: { w: 170, h: 90 },
   ...fromSensors((s) => ({ w: s.w, h: s.h })),
 }
 
@@ -452,6 +468,19 @@ export function buildCircuit(c: Circuit | undefined): { parts: Part[]; wires: Wi
 function starNow(step: number): string | undefined {
   const item = PATH[step]
   return item?.kind === 'mission' && (item.mission.tries || item.mission.mustExplore) ? undefined : item?.id
+}
+
+// ⌨️ with the tick: the right code each time, in front of anything saved, and the libraries it needs
+function readyFor(demo: CircuitState['demo'], step: number): Partial<CircuitState> {
+  const item = PATH[step]
+  const ready = !demo && item?.kind === 'mission' ? readyLookup(item.mission) : null
+  if (!ready || item?.kind !== 'mission') return {}
+  return {
+    code: ready.code ?? EMPTY_SKETCH,
+    program: ready.program ?? EMPTY_PROGRAM,
+    lang: item.mission.code !== undefined || (ready.code !== undefined && !ready.program) ? 'code' : 'blocks',
+    libraries: LIBRARIES.filter((l) => !l.builtIn).map((l) => l.id),
+  }
 }
 
 export const useCircuit = create<CircuitState>((set, get) => ({
@@ -644,6 +673,7 @@ export const useCircuit = create<CircuitState>((set, get) => ({
             // the circuit (and the blocks) the player built here before
             ...(!fresh && !state.demo && index === -1 ? unpackDraft(savedBoard('free')) : null),
             ...(!fresh && !state.demo && PATH[index]?.kind === 'mission' ? unpackBoard(savedBoard(PATH[index].id)) : null),
+            ...readyFor(state.demo, index),
             selected: null,
             running: false,
           },

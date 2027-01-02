@@ -33,6 +33,23 @@ export type SecretSpec = {
   extra?: Partial<Mission>
 }
 
+// ---------- what the board shows, for the checks ----------
+export const now = (facts: string[], ...f: string[]) => f.every((x) => facts.includes(x))
+export const GAP = { ohms: 1e9 } // the world itself is joined to no wire
+const numbers = (v: Status, start: string) => v.facts.filter((f) => f.startsWith(start)).map((f) => Number(f.slice(start.length)))
+export const screen = (v: Status) => numbers(v, 'lcdNum:')
+export const near = (v: Status, x: number, by: number) => screen(v).some((n) => Math.abs(n - x) <= by) // the 📺 screen shows about x
+export const phoneNear = (v: Status, name: string, x: number, by: number) => numbers(v, `phoneNow:${name}:`).some((n) => Math.abs(n - x) <= by)
+export const said = (v: Status, x: number, by: number) => [...numbers(v, 'said:'), ...numbers(v, 'big:')].some((n) => Math.abs(n - x) <= by) // the last number in the Serial Monitor
+export const noted = (v: Status, word: string) => v.facts.includes(`note:${word}`) // an alert that begins with this word
+
+// 🎭 a world with a few situations to pick from (key "what"): how long this one is on (same), and for how long the alarm rings (ring) or is silent (calm)
+export const CASES = { what: 0, was: 0, same: 0, ring: 0, calm: 0 }
+export const caseStep = (s: LabState, dt: number, p: { on: boolean }) =>
+  s.what !== s.was ? { was: s.what, same: 0, ring: 0, calm: 0 } : { same: s.same + dt, ring: p.on ? s.ring + dt : 0, calm: p.on ? 0 : s.calm + dt }
+export const rings = (s: LabState, what: number, secs = 0.7) => s.what === what && s.was === what && s.ring >= secs
+export const silent = (s: LabState, what: number, secs = 2) => s.what === what && s.was === what && s.calm >= secs
+
 const has = (s: Status, ...f: string[]) => f.every((x) => s.facts.includes(x))
 
 // the lines to type (👻 ghost letters): without empty lines, comments and lonely brackets

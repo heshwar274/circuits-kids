@@ -227,6 +227,49 @@ export default function SensorControls({ types, words = {}, materials, cards }: 
           <Slider value={room.magnet} set={(magnet) => setRoom({ magnet })} left="far" right="🧲" accent="accent-red-500" />
         </Box>
       )}
+      {has('pulse') && (
+        <Box title={`❤️ Finger: ${room.heart ? `${Math.round(room.heart)} beats a minute` : 'not on the sensor'}`} color="border-rose-300 bg-rose-50">
+          <Toggle on={room.heart > 0} onText="☝️ Take the finger away" offText="☝️ Put a finger on it" set={(v) => setRoom({ heart: v ? 75 : 0 })} color="bg-rose-500" />
+          {room.heart > 0 && <Slider value={(room.heart - 50) / 100} set={(v) => setRoom({ heart: Math.round(50 + v * 100) })} left="😴" right="🏃" accent="accent-rose-500" />}
+        </Box>
+      )}
+      {has('weight') && (
+        <Box title={`⚖️ On the scale: ${room.kilos.toFixed(2)} kg`} color="border-blue-300 bg-blue-50">
+          <Slider value={room.kilos / 5} set={(v) => setRoom({ kilos: v * 5 })} left="🪶" right="🎒" accent="accent-blue-500" />
+        </Box>
+      )}
+      {has('pressure') && (
+        <Box title={`🏔️ Air pressure: ${room.kpa.toFixed(1)} kPa`} color="border-sky-300 bg-sky-50">
+          <Slider value={(101.3 - room.kpa) / 51.3} set={(v) => setRoom({ kpa: 101.3 - v * 51.3 })} left="🏖️" right="🏔️" accent="accent-sky-500" />
+        </Box>
+      )}
+      {has('compass') && (
+        <Box title={`🧭 It points to ${Math.round(room.heading)}° (${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(room.heading / 45) % 8]})`} color="border-teal-300 bg-teal-50">
+          <Slider value={room.heading / 359} set={(v) => setRoom({ heading: Math.round(v * 359) })} left="N" right="N" accent="accent-teal-500" />
+        </Box>
+      )}
+      {has('gps') && (
+        <Box title={`🛰️ GPS: ${room.gpsFix ? `${room.gpsLat.toFixed(4)}, ${room.gpsLng.toFixed(4)}` : 'no satellites'}`} color="border-indigo-300 bg-indigo-50">
+          <Toggle on={room.gpsFix} onText="☀️ Under the sky (go inside)" offText="🏠 Inside (go outside)" set={(v) => setRoom({ gpsFix: v })} color="bg-indigo-500" />
+          <Slider value={(room.gpsLng - 78.4367) / 0.1} set={(v) => setRoom({ gpsLng: 78.4367 + v * 0.1 })} left="W" right="E" accent="accent-indigo-500" />
+          <Slider value={(room.gpsLat - 17.335) / 0.1} set={(v) => setRoom({ gpsLat: 17.335 + v * 0.1 })} left="S" right="N" accent="accent-indigo-500" />
+        </Box>
+      )}
+      {has('wheel') && (
+        <Box title={`🚲 Wheel: ${room.spin.toFixed(1)} turns a second`} color="border-stone-300 bg-stone-50">
+          <Slider value={room.spin / 3} set={(v) => setRoom({ spin: v * 3 })} left="🛑" right="💨" accent="accent-stone-500" />
+        </Box>
+      )}
+      {has('current') && (
+        <Box title={`⚡ Current: ${room.amps.toFixed(1)} A`} color="border-yellow-300 bg-yellow-50">
+          <Slider value={room.amps / 10} set={(v) => setRoom({ amps: v * 10 })} left="0" right="10" accent="accent-yellow-500" />
+        </Box>
+      )}
+      {has('flow') && (
+        <Box title={`🚰 Water: ${room.flow.toFixed(1)} litres a minute`} color="border-cyan-300 bg-cyan-50">
+          <Slider value={room.flow / 15} set={(v) => setRoom({ flow: v * 15 })} left="🚱" right="🌊" accent="accent-cyan-500" />
+        </Box>
+      )}
       {has('rfid') && (
         <Box title="💳 Cards (tap one to hold it on the reader)" color="border-fuchsia-300 bg-fuchsia-50">
           <div className="flex gap-1.5">

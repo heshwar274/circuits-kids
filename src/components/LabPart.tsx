@@ -32,9 +32,9 @@ export default function LabPart({ x, y, lab, now, amps, rotation = 0 }: { x: num
 
 // 🕵️ the sensor module of a secret mission: power, ground and one or two signal legs
 export function LabModule({ x, y, lab, powered, rotation = 0 }: { x: number; y: number; lab?: Lab; powered: boolean; rotation?: number }) {
-  const two = lab?.module === 2
-  const w = two ? 128 : 98
-  const names = lab?.legs ?? ['VCC', 'GND', 'OUT', 'OUT 2']
+  const two = (lab?.module ?? 1) >= 2
+  const w = lab?.module === 3 ? 158 : two ? 128 : 98
+  const names = lab?.legs ?? ['VCC', 'GND', 'OUT', 'OUT 2', 'OUT 3']
   return (
     <g transform={`translate(${x}, ${y})`}>
       <rect x={6} y={6} width={w} height={58} rx={7} fill="#0e7490" stroke="#164e63" strokeWidth={3} />
@@ -53,6 +53,7 @@ export function LabModule({ x, y, lab, powered, rotation = 0 }: { x: number; y: 
           { x: 55, name: names[1], color: '#111827' },
           { x: 85, name: names[2] },
           ...(two ? [{ x: 115, name: names[3] }] : []),
+          ...(lab?.module === 3 ? [{ x: 145, name: names[4] }] : []),
         ]}
       />
     </g>

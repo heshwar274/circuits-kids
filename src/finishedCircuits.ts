@@ -153,6 +153,16 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'r.a', to: 'bat.neg', bends: [{ x: 46, y: 207 },{ x: 106, y: 207 }] },
     ],
   },
+  'secret-battery': {
+    parts: [
+      { key: 'bat', type: 'labcell', x: 15, y: 150 },
+      { key: 'r', type: 'resistor', x: 40, y: 40, ohms: 330 },
+    ],
+    wires: [
+      { from: 'r.b', to: 'bat.pos', bends: [{ x: 134, y: 124 },{ x: 157, y: 124 }] },
+      { from: 'bat.neg', to: 'r.a', bends: [{ x: 23, y: 124 },{ x: 46, y: 124 }] },
+    ],
+  },
   lightmeter: {
     parts: [
       { key: 'bat', type: 'battery', x: 35, y: 249, volts: 9 },
@@ -256,6 +266,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
     wires: [
       { from: 'r.b', to: 'bat.pos', bends: [{ x: 134, y: 124 },{ x: 157, y: 124 }] },
       { from: 'bat.neg', to: 'r.a', bends: [{ x: 23, y: 124 },{ x: 46, y: 124 }] },
+    ],
+  },
+  'secret-heart': {
+    parts: [
+      { key: 'bat', type: 'battery', x: 80, y: 178, volts: 9 },
+      { key: 'r', type: 'resistor', x: 40, y: 68, ohms: 10000 },
+      { key: 'x', type: 'lab', x: 170, y: 40 },
+    ],
+    wires: [
+      { from: 'bat.pos', to: 'x.b', bends: [{ x: 274, y: 152 },{ x: 312, y: 152 }] },
+      { from: 'r.b', to: 'x.a', bends: [{ x: 134, y: 152 },{ x: 178, y: 152 }] },
+      { from: 'r.a', to: 'bat.neg', bends: [{ x: 46, y: 152 },{ x: 86, y: 152 }] },
     ],
   },
   'first-breadboard': {
@@ -417,6 +439,18 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'pot.w', to: 'B.A0', bends: [{ x: 90, y: 142 },{ x: 268, y: 142 },{ x: 268, y: 368 },{ x: 57, y: 368 }] },
     ],
   },
+  'secret-lightning': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -50, y: 194 },
+      { key: 'x', type: 'labmod2', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 33, y: 378 },{ x: -68, y: 378 },{ x: -68, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -22, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.D2', bends: [{ x: 125, y: 152 },{ x: 242, y: 152 }] },
+      { from: 'x.out2', to: 'B.D3', bends: [{ x: 155, y: 168 },{ x: 220, y: 168 }] },
+    ],
+  },
   blink: {
     parts: [
       { key: 'B', type: 'arduino', x: -25, y: 249 },
@@ -501,6 +535,17 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 3, y: 223 },{ x: 80, y: 223 }] },
     ],
   },
+  'secret-wire': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -65, y: 194 },
+      { key: 'x', type: 'labmod', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 18, y: 378 },{ x: -83, y: 378 },{ x: -83, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -37, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 125, y: 152 },{ x: 273, y: 152 },{ x: 273, y: 378 },{ x: 62, y: 378 }] },
+    ],
+  },
   nightlight: {
     parts: [
       { key: 'B', type: 'arduino', x: 120, y: 265 },
@@ -583,6 +628,27 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'pir.gnd', to: 'bz.neg', bends: [{ x: 95, y: 204 },{ x: 238, y: 204 }] },
     ],
   },
+  'secret-jump': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 85, y: 236 },
+      { key: 'd', type: 'distance', x: 40, y: 50 },
+      { key: 'screen', type: 'display', x: 210, y: 40 },
+      { key: 't', type: 'temp', x: 440, y: 50 },
+    ],
+    wires: [
+      { from: 'd.trig', to: 'B.D9', bends: [{ x: 95, y: 210 },{ x: 223, y: 210 }] },
+      { from: 'd.echo', to: 'B.D10', bends: [{ x: 125, y: 194 },{ x: 201, y: 194 }] },
+      { from: 'B.A0', to: 't.out', bends: [{ x: 212, y: 452 },{ x: 455, y: 452 },{ x: 455, y: 194 },{ x: 525, y: 194 }] },
+      { from: 'd.vcc', to: 'B.5V', bends: [{ x: 65, y: 162 },{ x: 67, y: 162 },{ x: 67, y: 420 },{ x: 168, y: 420 }] },
+      { from: 'B.5V', to: 'screen.vcc', bends: [{ x: 168, y: 420 },{ x: 67, y: 420 },{ x: 67, y: 162 },{ x: 250, y: 162 }] },
+      { from: 'screen.vcc', to: 't.vcc', bends: [{ x: 250, y: 162 },{ x: 465, y: 162 }] },
+      { from: 'B.GND2', to: 'd.gnd', bends: [{ x: 113, y: 178 },{ x: 155, y: 178 }] },
+      { from: 'd.gnd', to: 'screen.gnd', bends: [{ x: 155, y: 178 },{ x: 290, y: 178 }] },
+      { from: 'screen.gnd', to: 't.gnd', bends: [{ x: 290, y: 178 },{ x: 495, y: 178 }] },
+      { from: 'screen.sda', to: 'B.A4', bends: [{ x: 330, y: 210 },{ x: 439, y: 210 },{ x: 439, y: 436 },{ x: 300, y: 436 }] },
+      { from: 'screen.scl', to: 'B.A5', bends: [{ x: 370, y: 194 },{ x: 423, y: 194 },{ x: 423, y: 420 },{ x: 322, y: 420 }] },
+    ],
+  },
   wave: {
     parts: [
       { key: 'B', type: 'arduino', x: 65, y: 188 },
@@ -652,6 +718,28 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'x.out2', to: 'B.D3', bends: [{ x: 155, y: 168 },{ x: 220, y: 168 }] },
     ],
   },
+  'secret-hotcar': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 135, y: 246 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'p', type: 'pir', x: 160, y: 60 },
+      { key: 'm', type: 'sound', x: 300, y: 60 },
+      { key: 't', type: 'temp', x: 440, y: 60 },
+    ],
+    wires: [
+      { from: 'p.out', to: 'B.D7', bends: [{ x: 245, y: 204 },{ x: 317, y: 204 }] },
+      { from: 'B.D4', to: 'm.out', bends: [{ x: 383, y: 204 },{ x: 385, y: 204 }] },
+      { from: 'B.5V', to: 'p.vcc', bends: [{ x: 218, y: 430 },{ x: 117, y: 430 },{ x: 117, y: 172 },{ x: 185, y: 172 }] },
+      { from: 'p.vcc', to: 'm.vcc', bends: [{ x: 185, y: 172 },{ x: 325, y: 172 }] },
+      { from: 'm.vcc', to: 't.vcc', bends: [{ x: 325, y: 172 },{ x: 465, y: 172 }] },
+      { from: 'B.A0', to: 't.out', bends: [{ x: 262, y: 430 },{ x: 473, y: 430 },{ x: 473, y: 204 },{ x: 525, y: 204 }] },
+      { from: 'bz.pos', to: 'B.D8', bends: [{ x: 72, y: 220 },{ x: 295, y: 220 }] },
+      { from: 'bz.neg', to: 'B.GND2', bends: [{ x: 98, y: 188 },{ x: 163, y: 188 }] },
+      { from: 'B.GND2', to: 'p.gnd', bends: [{ x: 163, y: 188 },{ x: 215, y: 188 }] },
+      { from: 'p.gnd', to: 'm.gnd', bends: [{ x: 215, y: 188 },{ x: 355, y: 188 }] },
+      { from: 'm.gnd', to: 't.gnd', bends: [{ x: 355, y: 188 },{ x: 495, y: 188 }] },
+    ],
+  },
   plant: {
     parts: [
       { key: 'B', type: 'arduino', x: 83, y: 220 },
@@ -670,6 +758,17 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'relay.com', to: 'bat.pos', bends: [{ x: 275, y: 14 },{ x: 350, y: 14 },{ x: 350, y: 178 },{ x: 710, y: 178 }] },
       { from: 'relay.no', to: 'pump.a', bends: [{ x: 305, y: 30 },{ x: 334, y: 30 },{ x: 334, y: 162 },{ x: 416, y: 162 }] },
       { from: 'pump.b', to: 'bat.neg', bends: [{ x: 456, y: 162 },{ x: 522, y: 162 }] },
+    ],
+  },
+  'secret-shake': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -65, y: 194 },
+      { key: 'x', type: 'labmod', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 18, y: 378 },{ x: -83, y: 378 },{ x: -83, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -37, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.D2', bends: [{ x: 125, y: 152 },{ x: 227, y: 152 }] },
     ],
   },
   touchlamp: {
@@ -745,6 +844,28 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'tilt.gnd', to: 'bz.neg', bends: [{ x: 95, y: 188 },{ x: 238, y: 188 }] },
     ],
   },
+  'secret-wind': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 135, y: 246 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'p', type: 'pir', x: 160, y: 60 },
+      { key: 's', type: 'tilt', x: 300, y: 60 },
+      { key: 'd', type: 'reed', x: 440, y: 60 },
+    ],
+    wires: [
+      { from: 'B.D2', to: 'd.out', bends: [{ x: 427, y: 204 },{ x: 525, y: 204 }] },
+      { from: 's.out', to: 'B.D3', bends: [{ x: 385, y: 204 },{ x: 405, y: 204 }] },
+      { from: 'B.5V', to: 'p.vcc', bends: [{ x: 218, y: 430 },{ x: 117, y: 430 },{ x: 117, y: 172 },{ x: 185, y: 172 }] },
+      { from: 'p.vcc', to: 's.vcc', bends: [{ x: 185, y: 172 },{ x: 325, y: 172 }] },
+      { from: 's.vcc', to: 'd.vcc', bends: [{ x: 325, y: 172 },{ x: 465, y: 172 }] },
+      { from: 'p.out', to: 'B.D7', bends: [{ x: 245, y: 204 },{ x: 317, y: 204 }] },
+      { from: 'bz.pos', to: 'B.D8', bends: [{ x: 72, y: 220 },{ x: 295, y: 220 }] },
+      { from: 'bz.neg', to: 'B.GND2', bends: [{ x: 98, y: 188 },{ x: 163, y: 188 }] },
+      { from: 'B.GND2', to: 'p.gnd', bends: [{ x: 163, y: 188 },{ x: 215, y: 188 }] },
+      { from: 'p.gnd', to: 's.gnd', bends: [{ x: 215, y: 188 },{ x: 355, y: 188 }] },
+      { from: 's.gnd', to: 'd.gnd', bends: [{ x: 355, y: 188 },{ x: 495, y: 188 }] },
+    ],
+  },
   dustbin: {
     parts: [
       { key: 'B', type: 'arduino', x: 10, y: 220 },
@@ -760,6 +881,27 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'servo.sig', to: 'B.D9', bends: [{ x: 130, y: 178 },{ x: 148, y: 178 }] },
     ],
   },
+  'secret-glass': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 210, y: 281 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+      { key: 'd', type: 'distance', x: 260, y: 95 },
+      { key: 'i', type: 'irsensor', x: 430, y: 95 },
+    ],
+    wires: [
+      { from: 'B.D2', to: 'i.out', bends: [{ x: 502, y: 207 },{ x: 515, y: 207 }] },
+      { from: 'B.5V', to: 'd.vcc', bends: [{ x: 293, y: 465 },{ x: 192, y: 465 },{ x: 192, y: 223 },{ x: 285, y: 223 }] },
+      { from: 'd.vcc', to: 'i.vcc', bends: [{ x: 285, y: 223 },{ x: 455, y: 223 }] },
+      { from: 'd.trig', to: 'B.D9', bends: [{ x: 315, y: 255 },{ x: 348, y: 255 }] },
+      { from: 'B.D10', to: 'd.echo', bends: [{ x: 326, y: 207 },{ x: 345, y: 207 }] },
+      { from: 'r.a', to: 'B.D13', bends: [{ x: 46, y: 255 },{ x: 260, y: 255 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'led.cathode', to: 'B.GND2', bends: [{ x: 210, y: 239 },{ x: 238, y: 239 }] },
+      { from: 'B.GND2', to: 'd.gnd', bends: [{ x: 238, y: 239 },{ x: 375, y: 239 }] },
+      { from: 'd.gnd', to: 'i.gnd', bends: [{ x: 375, y: 239 },{ x: 485, y: 239 }] },
+    ],
+  },
   gasalarm: {
     parts: [
       { key: 'B', type: 'arduino', x: -5, y: 230 },
@@ -772,6 +914,28 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.D8', to: 'bz.pos', bends: [{ x: 155, y: 188 },{ x: 212, y: 188 }] },
       { from: 'B.GND2', to: 'gas.gnd', bends: [{ x: 23, y: 204 },{ x: 95, y: 204 }] },
       { from: 'gas.gnd', to: 'bz.neg', bends: [{ x: 95, y: 204 },{ x: 238, y: 204 }] },
+    ],
+  },
+  'secret-toast': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 80, y: 246 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 'f', type: 'flame', x: 160, y: 60 },
+      { key: 't', type: 'temp', x: 300, y: 60 },
+      { key: 'g', type: 'gas', x: 440, y: 60 },
+    ],
+    wires: [
+      { from: 'f.out', to: 'B.D2', bends: [{ x: 245, y: 204 },{ x: 372, y: 204 }] },
+      { from: 'B.A0', to: 'g.out', bends: [{ x: 207, y: 446 },{ x: 434, y: 446 },{ x: 434, y: 204 },{ x: 525, y: 204 }] },
+      { from: 'B.5V', to: 'f.vcc', bends: [{ x: 163, y: 430 },{ x: 62, y: 430 },{ x: 62, y: 172 },{ x: 185, y: 172 }] },
+      { from: 'f.vcc', to: 't.vcc', bends: [{ x: 185, y: 172 },{ x: 325, y: 172 }] },
+      { from: 't.vcc', to: 'g.vcc', bends: [{ x: 325, y: 172 },{ x: 465, y: 172 }] },
+      { from: 't.out', to: 'B.A1', bends: [{ x: 385, y: 220 },{ x: 418, y: 220 },{ x: 418, y: 430 },{ x: 229, y: 430 }] },
+      { from: 'bz.pos', to: 'B.D8', bends: [{ x: 72, y: 220 },{ x: 240, y: 220 }] },
+      { from: 'bz.neg', to: 'B.GND2', bends: [{ x: 98, y: 188 },{ x: 108, y: 188 }] },
+      { from: 'B.GND2', to: 'f.gnd', bends: [{ x: 108, y: 188 },{ x: 215, y: 188 }] },
+      { from: 'f.gnd', to: 't.gnd', bends: [{ x: 215, y: 188 },{ x: 355, y: 188 }] },
+      { from: 't.gnd', to: 'g.gnd', bends: [{ x: 355, y: 188 },{ x: 495, y: 188 }] },
     ],
   },
   greenhouse: {
@@ -793,6 +957,24 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 193, y: 239 },{ x: 210, y: 239 }] },
       { from: 'led.cathode', to: 'dht.gnd', bends: [{ x: 210, y: 239 },{ x: 315, y: 239 }] },
       { from: 'dht.gnd', to: 'screen.gnd', bends: [{ x: 315, y: 239 },{ x: 480, y: 239 }] },
+    ],
+  },
+  'secret-vote': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 55, y: 236 },
+      { key: 'screen', type: 'display', x: 40, y: 40 },
+      { key: 'x', type: 'labmod3', x: 270, y: 50 },
+    ],
+    wires: [
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 355, y: 162 },{ x: 457, y: 162 },{ x: 457, y: 484 },{ x: 182, y: 484 }] },
+      { from: 'x.out2', to: 'B.A1', bends: [{ x: 385, y: 178 },{ x: 441, y: 178 },{ x: 441, y: 468 },{ x: 204, y: 468 }] },
+      { from: 'x.out3', to: 'B.A2', bends: [{ x: 415, y: 194 },{ x: 425, y: 194 },{ x: 425, y: 452 },{ x: 226, y: 452 }] },
+      { from: 'B.5V', to: 'screen.vcc', bends: [{ x: 138, y: 420 },{ x: 37, y: 420 },{ x: 37, y: 162 },{ x: 80, y: 162 }] },
+      { from: 'screen.vcc', to: 'x.vcc', bends: [{ x: 80, y: 162 },{ x: 295, y: 162 }] },
+      { from: 'B.GND2', to: 'screen.gnd', bends: [{ x: 83, y: 178 },{ x: 120, y: 178 }] },
+      { from: 'screen.gnd', to: 'x.gnd', bends: [{ x: 120, y: 178 },{ x: 325, y: 178 }] },
+      { from: 'screen.sda', to: 'B.A4', bends: [{ x: 160, y: 210 },{ x: 409, y: 210 },{ x: 409, y: 436 },{ x: 270, y: 436 }] },
+      { from: 'screen.scl', to: 'B.A5', bends: [{ x: 200, y: 194 },{ x: 393, y: 194 },{ x: 393, y: 420 },{ x: 292, y: 420 }] },
     ],
   },
   camera: {
@@ -911,6 +1093,138 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.A5', to: 'card.scl', bends: [{ x: 327, y: 420 },{ x: 428, y: 420 },{ x: 428, y: 210 },{ x: 535, y: 210 }] },
     ],
   },
+  'new-pulse': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 55, y: 265 },
+      { key: 'p', type: 'pulse', x: 40, y: 95 },
+      { key: 'r', type: 'resistor', x: 180, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 310, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'p.vcc', bends: [{ x: 138, y: 449 },{ x: 37, y: 449 },{ x: 37, y: 207 },{ x: 65, y: 207 }] },
+      { from: 'p.out', to: 'B.A0', bends: [{ x: 125, y: 223 },{ x: 393, y: 223 },{ x: 393, y: 449 },{ x: 182, y: 449 }] },
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 105, y: 207 },{ x: 186, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
+      { from: 'B.GND2', to: 'p.gnd', bends: [{ x: 83, y: 239 },{ x: 95, y: 239 }] },
+      { from: 'p.gnd', to: 'led.cathode', bends: [{ x: 95, y: 239 },{ x: 350, y: 239 }] },
+    ],
+  },
+  'new-weight': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 55, y: 265 },
+      { key: 'w', type: 'weight', x: 40, y: 95 },
+      { key: 'r', type: 'resistor', x: 180, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 310, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'w.vcc', bends: [{ x: 138, y: 449 },{ x: 37, y: 449 },{ x: 37, y: 207 },{ x: 65, y: 207 }] },
+      { from: 'w.out', to: 'B.A0', bends: [{ x: 125, y: 239 },{ x: 393, y: 239 },{ x: 393, y: 449 },{ x: 182, y: 449 }] },
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 105, y: 207 },{ x: 186, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
+      { from: 'B.GND2', to: 'w.gnd', bends: [{ x: 83, y: 223 },{ x: 95, y: 223 }] },
+      { from: 'w.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
+    ],
+  },
+  'new-pressure': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 165, y: 281 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+      { key: 'p', type: 'pressure', x: 260, y: 95 },
+      { key: 'screen', type: 'display', x: 400, y: 85 },
+    ],
+    wires: [
+      { from: 'p.out', to: 'B.A0', bends: [{ x: 345, y: 207 },{ x: 535, y: 207 },{ x: 535, y: 497 },{ x: 292, y: 497 }] },
+      { from: 'B.5V', to: 'p.vcc', bends: [{ x: 248, y: 465 },{ x: 147, y: 465 },{ x: 147, y: 223 },{ x: 285, y: 223 }] },
+      { from: 'p.vcc', to: 'screen.vcc', bends: [{ x: 285, y: 223 },{ x: 440, y: 223 }] },
+      { from: 'B.A4', to: 'screen.sda', bends: [{ x: 380, y: 481 },{ x: 519, y: 481 },{ x: 519, y: 239 },{ x: 520, y: 239 }] },
+      { from: 'B.A5', to: 'screen.scl', bends: [{ x: 402, y: 465 },{ x: 503, y: 465 },{ x: 503, y: 223 },{ x: 560, y: 223 }] },
+      { from: 'r.a', to: 'B.D13', bends: [{ x: 46, y: 255 },{ x: 215, y: 255 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 193, y: 239 },{ x: 210, y: 239 }] },
+      { from: 'led.cathode', to: 'p.gnd', bends: [{ x: 210, y: 239 },{ x: 315, y: 239 }] },
+      { from: 'p.gnd', to: 'screen.gnd', bends: [{ x: 315, y: 239 },{ x: 480, y: 239 }] },
+    ],
+  },
+  'new-compass': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 60, y: 265 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+      { key: 'c', type: 'compass', x: 260, y: 95 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'c.vcc', bends: [{ x: 143, y: 449 },{ x: 42, y: 449 },{ x: 42, y: 223 },{ x: 285, y: 223 }] },
+      { from: 'c.sda', to: 'B.A4', bends: [{ x: 345, y: 223 },{ x: 414, y: 223 },{ x: 414, y: 465 },{ x: 275, y: 465 }] },
+      { from: 'c.scl', to: 'B.A5', bends: [{ x: 375, y: 207 },{ x: 398, y: 207 },{ x: 398, y: 449 },{ x: 297, y: 449 }] },
+      { from: 'r.a', to: 'B.D13', bends: [{ x: 46, y: 207 },{ x: 110, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 88, y: 239 },{ x: 210, y: 239 }] },
+      { from: 'led.cathode', to: 'c.gnd', bends: [{ x: 210, y: 239 },{ x: 315, y: 239 }] },
+    ],
+  },
+  'new-gps': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -5, y: 230 },
+      { key: 'g', type: 'gps', x: 40, y: 60 },
+      { key: 'bz', type: 'buzzer', x: 180, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'g.vcc', bends: [{ x: 78, y: 414 },{ x: -23, y: 414 },{ x: -23, y: 172 },{ x: 65, y: 172 }] },
+      { from: 'g.out', to: 'B.D4', bends: [{ x: 125, y: 204 },{ x: 243, y: 204 }] },
+      { from: 'B.D8', to: 'bz.pos', bends: [{ x: 155, y: 172 },{ x: 212, y: 172 }] },
+      { from: 'B.GND2', to: 'g.gnd', bends: [{ x: 23, y: 188 },{ x: 95, y: 188 }] },
+      { from: 'g.gnd', to: 'bz.neg', bends: [{ x: 95, y: 188 },{ x: 238, y: 188 }] },
+    ],
+  },
+  'new-wheel': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 50, y: 220 },
+      { key: 'w', type: 'wheel', x: 40, y: 50 },
+      { key: 'screen', type: 'display', x: 180, y: 40 },
+    ],
+    wires: [
+      { from: 'w.out', to: 'B.D2', bends: [{ x: 125, y: 194 },{ x: 342, y: 194 }] },
+      { from: 'B.5V', to: 'w.vcc', bends: [{ x: 133, y: 404 },{ x: 32, y: 404 },{ x: 32, y: 162 },{ x: 65, y: 162 }] },
+      { from: 'w.vcc', to: 'screen.vcc', bends: [{ x: 65, y: 162 },{ x: 220, y: 162 }] },
+      { from: 'B.GND2', to: 'w.gnd', bends: [{ x: 78, y: 178 },{ x: 95, y: 178 }] },
+      { from: 'w.gnd', to: 'screen.gnd', bends: [{ x: 95, y: 178 },{ x: 260, y: 178 }] },
+      { from: 'screen.sda', to: 'B.A4', bends: [{ x: 300, y: 162 },{ x: 404, y: 162 },{ x: 404, y: 420 },{ x: 265, y: 420 }] },
+      { from: 'screen.scl', to: 'B.A5', bends: [{ x: 340, y: 178 },{ x: 388, y: 178 },{ x: 388, y: 404 },{ x: 287, y: 404 }] },
+    ],
+  },
+  'new-current': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 55, y: 265 },
+      { key: 'c', type: 'current', x: 40, y: 95 },
+      { key: 'r', type: 'resistor', x: 180, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 310, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'c.vcc', bends: [{ x: 138, y: 449 },{ x: 37, y: 449 },{ x: 37, y: 207 },{ x: 65, y: 207 }] },
+      { from: 'c.out', to: 'B.A0', bends: [{ x: 125, y: 239 },{ x: 393, y: 239 },{ x: 393, y: 449 },{ x: 182, y: 449 }] },
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 105, y: 207 },{ x: 186, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
+      { from: 'B.GND2', to: 'c.gnd', bends: [{ x: 83, y: 223 },{ x: 95, y: 223 }] },
+      { from: 'c.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
+    ],
+  },
+  'new-flow': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 55, y: 265 },
+      { key: 'f', type: 'flow', x: 40, y: 95 },
+      { key: 'r', type: 'resistor', x: 180, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 310, y: 40, color: 'red' },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'f.vcc', bends: [{ x: 138, y: 449 },{ x: 37, y: 449 },{ x: 37, y: 207 },{ x: 65, y: 207 }] },
+      { from: 'f.out', to: 'B.D2', bends: [{ x: 125, y: 239 },{ x: 347, y: 239 }] },
+      { from: 'B.D13', to: 'r.a', bends: [{ x: 105, y: 207 },{ x: 186, y: 207 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 274, y: 207 },{ x: 330, y: 207 }] },
+      { from: 'B.GND2', to: 'f.gnd', bends: [{ x: 83, y: 223 },{ x: 95, y: 223 }] },
+      { from: 'f.gnd', to: 'led.cathode', bends: [{ x: 95, y: 223 },{ x: 350, y: 223 }] },
+    ],
+  },
   smartroom: {
     parts: [
       { key: 'B', type: 'arduino', x: 280, y: 281 },
@@ -941,6 +1255,30 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'rb.b', to: 'tr.base', bends: [{ x: 634, y: 207 },{ x: 705, y: 207 }] },
     ],
   },
+  'secret-fog': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 185, y: 281 },
+      { key: 'r', type: 'resistor', x: 40, y: 123, ohms: 330 },
+      { key: 'led', type: 'led', x: 170, y: 40, color: 'red' },
+      { key: 'd', type: 'distance', x: 260, y: 95 },
+      { key: 'x', type: 'labmod', x: 430, y: 95 },
+      { key: 'bz', type: 'buzzer', x: 570, y: 75 },
+    ],
+    wires: [
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 515, y: 207 },{ x: 523, y: 207 },{ x: 523, y: 465 },{ x: 312, y: 465 }] },
+      { from: 'B.5V', to: 'd.vcc', bends: [{ x: 268, y: 465 },{ x: 167, y: 465 },{ x: 167, y: 223 },{ x: 285, y: 223 }] },
+      { from: 'd.vcc', to: 'x.vcc', bends: [{ x: 285, y: 223 },{ x: 455, y: 223 }] },
+      { from: 'd.trig', to: 'B.D9', bends: [{ x: 315, y: 255 },{ x: 323, y: 255 }] },
+      { from: 'B.D10', to: 'd.echo', bends: [{ x: 301, y: 207 },{ x: 345, y: 207 }] },
+      { from: 'r.a', to: 'B.D13', bends: [{ x: 46, y: 255 },{ x: 235, y: 255 }] },
+      { from: 'r.b', to: 'led.anode', bends: [{ x: 134, y: 207 },{ x: 190, y: 207 }] },
+      { from: 'B.D8', to: 'bz.pos', bends: [{ x: 345, y: 255 },{ x: 602, y: 255 }] },
+      { from: 'led.cathode', to: 'B.GND2', bends: [{ x: 210, y: 239 },{ x: 213, y: 239 }] },
+      { from: 'B.GND2', to: 'd.gnd', bends: [{ x: 213, y: 239 },{ x: 375, y: 239 }] },
+      { from: 'd.gnd', to: 'x.gnd', bends: [{ x: 375, y: 239 },{ x: 485, y: 239 }] },
+      { from: 'x.gnd', to: 'bz.neg', bends: [{ x: 485, y: 239 },{ x: 628, y: 239 }] },
+    ],
+  },
   robotcar: {
     parts: [
       { key: 'B', type: 'arduino', x: -25, y: 266 },
@@ -969,6 +1307,27 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'x.gnd', to: 'bz.neg', bends: [{ x: 95, y: 188 },{ x: 238, y: 188 }] },
     ],
   },
+  'secret-lost': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 85, y: 252 },
+      { key: 'w', type: 'wheel', x: 40, y: 50 },
+      { key: 'c', type: 'compass', x: 180, y: 50 },
+      { key: 'screen', type: 'display', x: 350, y: 40 },
+    ],
+    wires: [
+      { from: 'w.out', to: 'B.D2', bends: [{ x: 125, y: 226 },{ x: 377, y: 226 }] },
+      { from: 'w.vcc', to: 'B.5V', bends: [{ x: 65, y: 162 },{ x: 67, y: 162 },{ x: 67, y: 436 },{ x: 168, y: 436 }] },
+      { from: 'B.5V', to: 'c.vcc', bends: [{ x: 168, y: 436 },{ x: 67, y: 436 },{ x: 67, y: 162 },{ x: 205, y: 162 }] },
+      { from: 'c.vcc', to: 'screen.vcc', bends: [{ x: 205, y: 162 },{ x: 390, y: 162 }] },
+      { from: 'w.gnd', to: 'B.GND2', bends: [{ x: 95, y: 178 },{ x: 113, y: 178 }] },
+      { from: 'B.GND2', to: 'c.gnd', bends: [{ x: 113, y: 178 },{ x: 235, y: 178 }] },
+      { from: 'c.gnd', to: 'screen.gnd', bends: [{ x: 235, y: 178 },{ x: 430, y: 178 }] },
+      { from: 'c.sda', to: 'B.A4', bends: [{ x: 265, y: 194 },{ x: 439, y: 194 },{ x: 439, y: 452 },{ x: 300, y: 452 }] },
+      { from: 'B.A4', to: 'screen.sda', bends: [{ x: 300, y: 452 },{ x: 439, y: 452 },{ x: 439, y: 194 },{ x: 470, y: 194 }] },
+      { from: 'c.scl', to: 'B.A5', bends: [{ x: 295, y: 210 },{ x: 423, y: 210 },{ x: 423, y: 436 },{ x: 322, y: 436 }] },
+      { from: 'B.A5', to: 'screen.scl', bends: [{ x: 322, y: 436 },{ x: 423, y: 436 },{ x: 423, y: 210 },{ x: 510, y: 210 }] },
+    ],
+  },
   weather: {
     parts: [
       { key: 'B', type: 'arduino', x: 105, y: 252 },
@@ -989,6 +1348,38 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'screen.gnd', to: 'B.GND2', bends: [{ x: 120, y: 194 },{ x: 133, y: 194 }] },
       { from: 'B.GND2', to: 'r.b', bends: [{ x: 133, y: 194 },{ x: 494, y: 194 }] },
       { from: 'r.b', to: 't.gnd', bends: [{ x: 494, y: 194 },{ x: 585, y: 194 }] },
+    ],
+  },
+  'secret-pump': {
+    parts: [
+      { key: 'B', type: 'arduino', x: -5, y: 230 },
+      { key: 'x', type: 'labmod', x: 40, y: 60 },
+      { key: 'bz', type: 'buzzer', x: 180, y: 40 },
+    ],
+    wires: [
+      { from: 'B.5V', to: 'x.vcc', bends: [{ x: 78, y: 414 },{ x: -23, y: 414 },{ x: -23, y: 172 },{ x: 65, y: 172 }] },
+      { from: 'x.out', to: 'B.A0', bends: [{ x: 125, y: 172 },{ x: 333, y: 172 },{ x: 333, y: 414 },{ x: 122, y: 414 }] },
+      { from: 'B.D8', to: 'bz.pos', bends: [{ x: 155, y: 204 },{ x: 212, y: 204 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: 23, y: 188 },{ x: 95, y: 188 }] },
+      { from: 'x.gnd', to: 'bz.neg', bends: [{ x: 95, y: 188 },{ x: 238, y: 188 }] },
+    ],
+  },
+  'secret-sleepy': {
+    parts: [
+      { key: 'B', type: 'arduino', x: 65, y: 230 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+      { key: 't', type: 'tilt', x: 160, y: 60 },
+      { key: 'p', type: 'pulse', x: 300, y: 60 },
+    ],
+    wires: [
+      { from: 'p.out', to: 'B.A0', bends: [{ x: 385, y: 172 },{ x: 403, y: 172 },{ x: 403, y: 414 },{ x: 192, y: 414 }] },
+      { from: 'B.5V', to: 't.vcc', bends: [{ x: 148, y: 414 },{ x: 47, y: 414 },{ x: 47, y: 172 },{ x: 185, y: 172 }] },
+      { from: 't.vcc', to: 'p.vcc', bends: [{ x: 185, y: 172 },{ x: 325, y: 172 }] },
+      { from: 't.out', to: 'B.D2', bends: [{ x: 245, y: 204 },{ x: 357, y: 204 }] },
+      { from: 'bz.pos', to: 'B.D8', bends: [{ x: 72, y: 204 },{ x: 225, y: 204 }] },
+      { from: 'B.GND2', to: 'bz.neg', bends: [{ x: 93, y: 188 },{ x: 98, y: 188 }] },
+      { from: 'bz.neg', to: 't.gnd', bends: [{ x: 98, y: 188 },{ x: 215, y: 188 }] },
+      { from: 't.gnd', to: 'p.gnd', bends: [{ x: 215, y: 188 },{ x: 355, y: 188 }] },
     ],
   },
   phonelight: {
@@ -1037,6 +1428,17 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'soil.out', to: 'B.D34', bends: [{ x: 125, y: 152 },{ x: 243, y: 152 },{ x: 243, y: 358 },{ x: 194, y: 358 }] },
     ],
   },
+  'secret-year': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -35, y: 194 },
+      { key: 'soil', type: 'soil', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'soil.vcc', bends: [{ x: -4, y: 358 },{ x: -53, y: 358 },{ x: -53, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'soil.gnd', bends: [{ x: -4, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'soil.out', to: 'B.D34', bends: [{ x: 125, y: 152 },{ x: 243, y: 152 },{ x: 243, y: 358 },{ x: 194, y: 358 }] },
+    ],
+  },
   btrobot: {
     parts: [
       { key: 'B', type: 'esp32', x: -5, y: 234 },
@@ -1047,6 +1449,128 @@ export const FINISHED_CIRCUITS: Record<string, Circuit> = {
       { from: 'B.GND2', to: 'car.gnd', bends: [{ x: 26, y: 208 },{ x: 86, y: 208 }] },
       { from: 'car.left', to: 'B.D25', bends: [{ x: 112, y: 208 },{ x: 273, y: 208 },{ x: 273, y: 398 },{ x: 136, y: 398 }] },
       { from: 'car.right', to: 'B.D26', bends: [{ x: 138, y: 192 },{ x: 289, y: 192 },{ x: 289, y: 414 },{ x: 114, y: 414 }] },
+    ],
+  },
+  'esp-clock': {
+    parts: [
+      { key: 'B', type: 'esp32', x: 60, y: 204 },
+      { key: 'screen', type: 'display', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'screen.vcc', bends: [{ x: 91, y: 368 },{ x: 42, y: 368 },{ x: 42, y: 178 },{ x: 80, y: 178 }] },
+      { from: 'B.GND2', to: 'screen.gnd', bends: [{ x: 91, y: 162 },{ x: 120, y: 162 }] },
+      { from: 'B.D21', to: 'screen.sda', bends: [{ x: 157, y: 162 },{ x: 160, y: 162 }] },
+      { from: 'B.D22', to: 'screen.scl', bends: [{ x: 135, y: 178 },{ x: 200, y: 178 }] },
+    ],
+  },
+  'esp-timer': {
+    parts: [
+      { key: 'B', type: 'esp32', x: 5, y: 249 },
+      { key: 'led', type: 'led', x: 40, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 130, y: 123, ohms: 330 },
+    ],
+    wires: [
+      { from: 'B.D2', to: 'r.b', bends: [{ x: 212, y: 207 },{ x: 224, y: 207 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 60, y: 207 },{ x: 136, y: 207 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 36, y: 223 },{ x: 80, y: 223 }] },
+    ],
+  },
+  'esp-bell': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -45, y: 214 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'bz.pos', to: 'B.D4', bends: [{ x: 72, y: 172 },{ x: 140, y: 172 }] },
+      { from: 'B.GND2', to: 'bz.neg', bends: [{ x: -14, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'esp-weather': {
+    parts: [
+      { key: 'B', type: 'esp32', x: 120, y: 265 },
+      { key: 'screen', type: 'display', x: 40, y: 85 },
+      { key: 'led', type: 'led', x: 270, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 360, y: 123, ohms: 330 },
+    ],
+    wires: [
+      { from: 'screen.vcc', to: 'B.3V3', bends: [{ x: 80, y: 207 },{ x: 102, y: 207 },{ x: 102, y: 429 },{ x: 151, y: 429 }] },
+      { from: 'screen.sda', to: 'B.D21', bends: [{ x: 160, y: 207 },{ x: 217, y: 207 }] },
+      { from: 'B.D22', to: 'screen.scl', bends: [{ x: 195, y: 223 },{ x: 200, y: 223 }] },
+      { from: 'B.D2', to: 'r.b', bends: [{ x: 327, y: 223 },{ x: 454, y: 223 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 290, y: 207 },{ x: 366, y: 207 }] },
+      { from: 'screen.gnd', to: 'B.GND2', bends: [{ x: 120, y: 239 },{ x: 151, y: 239 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 151, y: 239 },{ x: 310, y: 239 }] },
+    ],
+  },
+  'esp-door': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -35, y: 194 },
+      { key: 'd', type: 'reed', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'd.vcc', bends: [{ x: -4, y: 358 },{ x: -53, y: 358 },{ x: -53, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'd.gnd', bends: [{ x: -4, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'd.out', to: 'B.D4', bends: [{ x: 125, y: 152 },{ x: 150, y: 152 }] },
+    ],
+  },
+  'esp-tank': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -20, y: 210 },
+      { key: 'd', type: 'distance', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'd.vcc', bends: [{ x: 11, y: 374 },{ x: -38, y: 374 },{ x: -38, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'd.gnd', bends: [{ x: 11, y: 168 },{ x: 155, y: 168 }] },
+      { from: 'd.trig', to: 'B.D5', bends: [{ x: 95, y: 152 },{ x: 143, y: 152 }] },
+      { from: 'B.D18', to: 'd.echo', bends: [{ x: 121, y: 184 },{ x: 125, y: 184 }] },
+    ],
+  },
+  'esp-meter': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -35, y: 194 },
+      { key: 'x', type: 'labmod', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'x.vcc', bends: [{ x: -4, y: 358 },{ x: -53, y: 358 },{ x: -53, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'x.gnd', bends: [{ x: -4, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'x.out', to: 'B.D4', bends: [{ x: 125, y: 152 },{ x: 150, y: 152 }] },
+    ],
+  },
+  'esp-talk': {
+    parts: [
+      { key: 'B', type: 'esp32', x: 75, y: 265 },
+      { key: 't', type: 'touch', x: 40, y: 95 },
+      { key: 'led', type: 'led', x: 180, y: 40, color: 'red' },
+      { key: 'r', type: 'resistor', x: 270, y: 123, ohms: 330 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 't.vcc', bends: [{ x: 106, y: 429 },{ x: 57, y: 429 },{ x: 57, y: 207 },{ x: 65, y: 207 }] },
+      { from: 't.out', to: 'B.D4', bends: [{ x: 125, y: 239 },{ x: 260, y: 239 }] },
+      { from: 'B.D2', to: 'r.b', bends: [{ x: 282, y: 223 },{ x: 364, y: 223 }] },
+      { from: 'led.anode', to: 'r.a', bends: [{ x: 200, y: 207 },{ x: 276, y: 207 }] },
+      { from: 't.gnd', to: 'B.GND2', bends: [{ x: 95, y: 223 },{ x: 106, y: 223 }] },
+      { from: 'B.GND2', to: 'led.cathode', bends: [{ x: 106, y: 223 },{ x: 220, y: 223 }] },
+    ],
+  },
+  'esp-finder': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -45, y: 214 },
+      { key: 'bz', type: 'buzzer', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'bz.pos', to: 'B.D4', bends: [{ x: 72, y: 172 },{ x: 140, y: 172 }] },
+      { from: 'B.GND2', to: 'bz.neg', bends: [{ x: -14, y: 188 },{ x: 98, y: 188 }] },
+    ],
+  },
+  'esp-bus': {
+    parts: [
+      { key: 'B', type: 'esp32', x: -35, y: 194 },
+      { key: 'g', type: 'gps', x: 40, y: 40 },
+    ],
+    wires: [
+      { from: 'B.3V3', to: 'g.vcc', bends: [{ x: -4, y: 358 },{ x: -53, y: 358 },{ x: -53, y: 152 },{ x: 65, y: 152 }] },
+      { from: 'B.GND2', to: 'g.gnd', bends: [{ x: -4, y: 168 },{ x: 95, y: 168 }] },
+      { from: 'g.out', to: 'B.D4', bends: [{ x: 125, y: 152 },{ x: 150, y: 152 }] },
     ],
   },
   'b6-brighter': {

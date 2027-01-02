@@ -1,10 +1,12 @@
 import { create } from 'zustand'
+import { READY, canUse } from './access'
 import type { Access } from './access'
 import { useCircuit } from './store'
 import { PATH, trackOfStep } from './path'
 import { bookGradeOf } from './schoolBooks'
 import { setBoardLookup, setCodeLookup } from './progress'
-import { packBoard, packDraft } from './savedBoard'
+import { packBoard, packDraft, unpackBoard } from './savedBoard'
+import { EMPTY_PROGRAM } from './program'
 import { Cloud, courseShown } from './cloud'
 import type { Account, Session, Upload } from './cloud'
 import { MAX_BOARD } from './rules'
@@ -488,13 +490,25 @@ type BoardState = ReturnType<typeof useCircuit.getState>
 let boardWaiting: BoardState | null = null
 let boardTimer: ReturnType<typeof setTimeout> | undefined
 
+// ⌨️ “Code already written”: the ready code is not the player's work, so what they wrote themselves stays as it was
+const readyCode = () => {
+  const { status, account, guestAccess } = useAuth.getState()
+  return canUse((status === 'in' ? account?.access : guestAccess) ?? null, READY)
+}
+const ownBlocks = (step: number, saved: string | undefined) => {
+  const old = unpackBoard(saved)
+  const item = PATH[step]
+  const typed = item?.kind === 'mission' && item.mission.code !== undefined
+  return { program: old?.program ?? EMPTY_PROGRAM, lang: old?.lang ?? (typed ? ('code' as const) : ('blocks' as const)) }
+}
+
 function keepBoard() {
   clearTimeout(boardTimer)
   const s = boardWaiting
   boardWaiting = null
   const key = s && missionKey(s.step)
   if (!key) return
-  const text = s.step === -1 ? packDraft(s) : packBoard(s)
+  const text = s.step === -1 ? packDraft(s) : packBoard(readyCode() ? { ...s, ...ownBlocks(s.step, progress.boards?.[key]) } : s)
   if (text === (progress.boards?.[key] ?? '') || text.length > MAX_BOARD) return
   progress = { ...progress, boards: { ...progress.boards, [key]: text } }
   changed()
@@ -517,12 +531,12 @@ useCircuit.subscribe((state, prev) => {
     progress = { ...progress, goal: state.goal ?? undefined }
     dirty = true
   }
-  if (state.libraries !== prev.libraries) {
+  if (state.libraries !== prev.libraries && !(readyCode() && (state.step !== prev.step || state.screen !== prev.screen))) {
     progress = { ...progress, libraries: state.libraries }
     dirty = true
   }
   // typed code is saved per mission, a moment after the typing stops
-  if (state.code !== prev.code && state.screen === 'play' && state.step === prev.step) {
+  if (state.code !== prev.code && state.screen === 'play' && state.step === prev.step && !(readyCode() && state.step !== -1)) {
     progress = { ...progress, codes: { ...progress.codes, [missionKey(state.step)]: state.code } }
     dirty = true
   }

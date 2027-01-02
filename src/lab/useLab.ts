@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useCircuit } from '../store'
 import { stepLab } from './types'
-import type { Lab, LabPower } from './types'
+import type { Lab, LabPower, LabState } from './types'
 
 const TICK = 0.05
 
@@ -15,6 +15,8 @@ export function useLabClock(lab: Lab | undefined, running: boolean, power: LabPo
     if (!lab || !running) return
     // 🕵️ where code measures this world, both must keep the same time, also on a slow phone: late ticks are caught up
     const real = !!lab.module || !!lab.noPart
+    if (lab.fresh) useCircuit.getState().setLab(lab.fresh(useCircuit.getState().lab) as LabState)
+    if (lab.room) useCircuit.getState().setRoom(lab.room(useCircuit.getState().lab)) // (the first loop() must not feel the room of before)
     let last = performance.now()
     const id = window.setInterval(() => {
       const st = useCircuit.getState()

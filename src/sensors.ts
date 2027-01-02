@@ -1,3 +1,5 @@
+import { heartWave } from './moreSensors'
+
 // ======================================================================
 // The "Sensors in real life" modules: 16 more sensors, all described in one place.
 // store.ts builds the part list from this, sim.ts asks it what voltage each sensor
@@ -21,6 +23,15 @@ export const NEW_SENSORS = [
   'rfid',
   'probes',
   'hall',
+  // 🧰 2027: only on the shelf where the owner ticked “8 new sensors” (moreSensors.ts)
+  'pulse',
+  'weight',
+  'pressure',
+  'compass',
+  'gps',
+  'wheel',
+  'current',
+  'flow',
 ] as const
 export type NewSensor = (typeof NEW_SENSORS)[number]
 export const isNewSensor = (t: string): t is NewSensor => (NEW_SENSORS as readonly string[]).includes(t)
@@ -47,6 +58,22 @@ export type SensorRoom = {
   card: number // the card held on the reader, 0 = none
   material: number // what lies between the two test probes (its place in MATERIALS), 0 = nothing
   magnet: number // 0 no magnet near … 1 a magnet right at the magnet sensor
+  heart: number // beats a minute of the finger on the heartbeat sensor, 0 = no finger
+  kilos: number // kg on the weight sensor (it carries 5 kg)
+  kpa: number // the pressure of the air, 101.3 at the sea
+  heading: number // degrees: 0 north, 90 east, 180 south, 270 west
+  gpsFix: boolean // the GPS hears enough satellites
+  gpsLat: number
+  gpsLng: number
+  gpsSpeed: number // km/h
+  spin: number // turns a second of the wheel with the magnet
+  amps: number // the electric current through the current sensor
+  flow: number // litres a minute through the water pipe
+  clock: number // −1 = the real seconds; a mission's own world gives its own time (for the wheel: all its turns until now)
+  netMinutes: number // the internet's clock, minutes since midnight. −1 = the real time
+  cities: Record<string, [temp: number, rain: number]> // the weather service: °C and the chance of rain in %
+  friendNumber: number // the last number the other ESP32 sent
+  friendSignal: number // how strongly it is heard, like the Wi-Fi: nearer to 0 is stronger
 }
 export const DEFAULT_SENSOR_ROOM: SensorRoom = {
   touch: false,
@@ -69,6 +96,22 @@ export const DEFAULT_SENSOR_ROOM: SensorRoom = {
   card: 0,
   material: 0,
   magnet: 0,
+  heart: 0,
+  kilos: 0,
+  kpa: 101.3,
+  heading: 0,
+  gpsFix: true,
+  gpsLat: 17.385,
+  gpsLng: 78.4867,
+  gpsSpeed: 0,
+  spin: 0,
+  amps: 0,
+  flow: 0,
+  clock: -1,
+  netMinutes: -1,
+  cities: { Delhi: [31, 10], Mumbai: [29, 80], Hyderabad: [30, 20], Chennai: [32, 40], Kolkata: [30, 60], Leh: [4, 5] },
+  friendNumber: 0,
+  friendSignal: -100,
 }
 
 // The cards that come with the reader: their number and who they belong to.
@@ -218,7 +261,49 @@ export const SENSOR_INFO: Record<NewSensor, SensorInfo> = {
     help: 'VCC to {power}, GND to GND, AO to an analog pin. It feels a magnet without touching it: no magnet gives a small number, a near magnet a big one. (Many real ones rest in the middle and go up for one pole and down for the other.)',
     reading: (r) => (r.magnet > 0.6 ? 'strong!' : r.magnet > 0.1 ? 'weak' : 'no magnet'), level: (r) => r.magnet,
   },
+  pulse: {
+    name: 'Heartbeat', short: 'heartbeat sensor', emoji: '❤️', shelf: 'bg-rose-200 hover:bg-rose-100', pins: three('AO'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, AO to an analog pin. It shines light into your finger. With every beat more blood comes, and the number jumps up. Count the jumps. (It is for learning, not for a doctor.)',
+    reading: (r) => (r.heart ? `${Math.round(r.heart)} beats/min` : 'no finger'), level: (r) => (r.heart ? 1 : 0),
+  },
+  weight: {
+    name: 'Weight sensor', short: 'weight sensor', emoji: '⚖️', shelf: 'bg-blue-200 hover:bg-blue-100', pins: three('AO'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, AO to an analog pin. A metal bar bends a tiny bit under the weight: 0 kg gives 0, 5 kg gives the biggest number. (Many real scales use an HX711 board between the bar and the Arduino.)',
+    reading: (r) => `${r.kilos.toFixed(1)} kg`, level: (r) => r.kilos / 5,
+  },
+  pressure: {
+    name: 'Air pressure', short: 'air pressure sensor', emoji: '🏔️', shelf: 'bg-sky-200 hover:bg-sky-100', pins: three('AO'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, AO to an analog pin. It feels how strongly the air presses. Higher up there is less air above you, so the number gets smaller. That tells your height!',
+    reading: (r) => `${r.kpa.toFixed(1)} kPa`, level: (r) => Math.max(0, Math.min(1, (r.kpa - 30) / 80)),
+  },
+  compass: {
+    name: 'Compass', short: 'compass sensor', emoji: '🧭', shelf: 'bg-teal-200 hover:bg-teal-100', pins: i2c, w: 140, h: 90,
+    help: 'VCC to {power}, GND to GND, SDA and SCL to the board\'s SDA/SCL pins (A4/A5 on Arduino). It feels the magnetism of the Earth and gives an angle: 0 north, 90 east, 180 south, 270 west. Keep motors and magnets away from it!',
+    reading: (r) => `${Math.round(r.heading)}°`, level: () => 1,
+  },
+  gps: {
+    name: 'GPS', short: 'GPS receiver', emoji: '🛰️', shelf: 'bg-indigo-200 hover:bg-indigo-100', pins: three('TX'), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, TX to a digital pin. It listens to satellites and works out where you are. It needs to see the sky: inside a house it often finds nothing.',
+    reading: (r) => (r.gpsFix ? `${r.gpsLat.toFixed(3)}, ${r.gpsLng.toFixed(3)}` : 'no satellites'), level: (r) => (r.gpsFix ? 1 : 0),
+  },
+  wheel: {
+    name: 'Wheel sensor', short: 'wheel sensor', emoji: '🚲', shelf: 'bg-stone-300 hover:bg-stone-200', pins: three(), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, OUT to a digital pin. A small magnet sits on the wheel. Each time it passes, OUT goes HIGH for a moment: one pulse = one turn.',
+    reading: (r) => (r.spin > 0 ? `${r.spin.toFixed(1)} turns/s` : 'stands still'), level: (r) => Math.min(1, r.spin / 3),
+  },
+  current: {
+    name: 'Current sensor', short: 'current sensor', emoji: '⚡', shelf: 'bg-yellow-200 hover:bg-yellow-100', pins: three(), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, OUT to an analog pin. It feels the magnetism around a wire, so it knows how much electricity flows. No current gives the middle, about 512. Each ampere adds about 20. Never open a real mains cable for it!',
+    reading: (r) => `${r.amps.toFixed(1)} A`, level: (r) => Math.min(1, Math.abs(r.amps) / 10),
+  },
+  flow: {
+    name: 'Water flow', short: 'water flow sensor', emoji: '🚰', shelf: 'bg-cyan-200 hover:bg-cyan-100', pins: three(), w: 110, h: 90,
+    help: 'VCC to {power}, GND to GND, OUT to a digital pin. Water turns a little wheel inside the pipe, and OUT goes HIGH and LOW as it turns. Measure one pulse with pulseIn: short pulses = much water.',
+    reading: (r) => (r.flow > 0.05 ? `${r.flow.toFixed(1)} L/min` : 'no water'), level: (r) => Math.min(1, r.flow / 15),
+  },
 }
+
+const seconds = (r: SensorRoom) => (r.clock >= 0 ? r.clock : performance.now() / 1000)
 
 // the voltage on each output pin, for a given supply voltage (pins not listed are not driven)
 export function sensorOutputs(type: NewSensor, supply: number, r: SensorRoom): [string, number][] {
@@ -244,6 +329,18 @@ export function sensorOutputs(type: NewSensor, supply: number, r: SensorRoom): [
       return [['out', supply * (MATERIALS[r.material]?.level ?? 0)]]
     case 'hall':
       return [['out', supply * (0.02 + 0.95 * r.magnet)]]
+    case 'pulse':
+      return [['out', supply * heartWave(r.heart, seconds(r))]]
+    case 'weight':
+      return [['out', (supply * Math.max(0, Math.min(5, r.kilos))) / 5]]
+    case 'pressure':
+      return [['out', supply * Math.max(0, Math.min(1, 0.009 * r.kpa - 0.095))]] // (like the real MPX4115)
+    case 'wheel':
+      return hi((((seconds(r) * (r.clock < 0 ? r.spin : 1)) % 1) + 1) % 1 > 0.6 && (r.spin > 0 || r.clock >= 0))
+    case 'current':
+      return [['out', supply * Math.max(0, Math.min(1, 0.5 + r.amps / 50))]] // (like the real ACS712, 20 A: half without current, 0.1 V for each ampere)
+    case 'flow':
+      return hi(r.flow > 0.05 && (seconds(r) * 3) % 1 > 0.5) // (really much faster: pulseIn asks moreSensors.ts)
     case 'joystick':
       return [
         ['vrx', supply * (0.5 + 0.5 * r.joyX)],
@@ -256,6 +353,6 @@ export function sensorOutputs(type: NewSensor, supply: number, r: SensorRoom): [
 }
 
 // these talk through the board's SDA/SCL pins
-export const I2C_SENSORS: NewSensor[] = ['accel', 'keypad', 'rfid']
+export const I2C_SENSORS: NewSensor[] = ['accel', 'keypad', 'rfid', 'compass']
 // inputs that are "almost disconnected" (like a module's IN pin)
-export const SENSOR_INPUTS: Partial<Record<NewSensor, string[]>> = { accel: ['sda', 'scl'], keypad: ['sda', 'scl'], rfid: ['sda', 'scl'] }
+export const SENSOR_INPUTS: Partial<Record<NewSensor, string[]>> = { accel: ['sda', 'scl'], keypad: ['sda', 'scl'], rfid: ['sda', 'scl'], compass: ['sda', 'scl'] }

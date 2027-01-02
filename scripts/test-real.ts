@@ -2,6 +2,7 @@
 //  1. uploading into a pretend Uno, also when things go wrong;
 //  2. every Arduino mission's code is accepted by the real Arduino tools.
 // Run: npm run dev:compiler (in one window), then: npm run test:real   (add a word to check only missions with that id)
+import './ticked'
 import { compile } from '../src/arduino/lang'
 import { newRunner, runRunner, sendSerial } from '../src/arduino/run'
 import { finishedMission } from '../src/finished'
@@ -62,7 +63,7 @@ if (!word) {
 }
 
 // ---------- 2. every mission's code ----------
-const helpers = LIBRARIES.filter((l) => l.helper).flatMap((l) => l.headers)
+const helpers = LIBRARIES.filter((l) => l.helper).flatMap((l) => l.headers).concat('QMC5883LCompass.h') // (the compass library is not on our compiler yet)
 const codes = new Map<string, string[]>()
 const onlyScreen: string[] = []
 for (const item of PATH) {

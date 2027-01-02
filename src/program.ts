@@ -456,6 +456,11 @@ export type World = {
   rssi?: number // the strength of the Wi-Fi (ESP32)
   irButton: (pin: string) => number // a powered IR receiver on this pin: the button pressed, 0 = none
   bus: (kind: 'keypad' | 'card' | 'steps') => number // a powered keypad / card reader / step counter on SDA+SCL
+  pulse?: (pin: string) => number // a powered water flow sensor on this pin: how long one pulse is (µs)
+  compass?: () => number | null
+  gps?: (pin: string) => { lat: number; lng: number; speed: number } | null
+  net?: () => { minutes: number; cities: Record<string, [temp: number, rain: number]> }
+  friend?: () => { got: number; signal: number }
   floating?: (pin: string) => boolean // the pin is joined to nothing that holds it HIGH or LOW
 }
 
@@ -468,6 +473,9 @@ export type Outputs = {
   serial: string[] // the last lines printed
   phone: Map<string, number[]> // label → recent values sent to the phone
   notes: string[] // notifications sent to the phone
+  wakes?: number // 😴 how often the ESP32 woke up from sleepMinutes(), and how many minutes it slept
+  slept?: number
+  sent?: number // the last number sent to the other ESP32
 }
 
 type Frame = { list: Stmt[]; i: number; left?: number; repeat?: Stmt }

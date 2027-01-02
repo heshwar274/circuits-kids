@@ -1,6 +1,7 @@
 import { BOARDS } from '../board'
 import type { BoardType } from '../board'
 import type { Outputs, World } from '../program'
+import { metres } from '../moreSensors'
 import { constantValue, pinName } from './lang'
 import type { Expr, Func, ObjectClass, Sketch, Stmt, VarType } from './lang'
 
@@ -130,7 +131,7 @@ function* main(r: Runner): Generator<Pause, void, void> {
   for (const g of r.sketch.globals) {
     if (g.k === 'object') {
       // a DHT11 or remote is made with its pin: DHT dht(2, DHT11);  KidsRemote remote(11);
-      const pin = (g.cls === 'DHT' || g.cls === 'Remote') && g.args[0] ? pinOf(r, yield* expr(r, g.args[0], [r.globals]), g.line) : undefined
+      const pin = (g.cls === 'DHT' || g.cls === 'Remote' || g.cls === 'GPS') && g.args[0] ? pinOf(r, yield* expr(r, g.args[0], [r.globals]), g.line) : undefined
       r.objects.set(g.name, { cls: g.cls, pin })
       continue
     }
@@ -514,6 +515,15 @@ function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pa
       if (ms >= 1) yield { line, wait: ms }
       return I(0)
     }
+    case 'sleepMinutes': {
+      if (r.board !== 'esp32') throw new RunError(line, 'sleepMinutes() is for the ESP32. On an Arduino use delay().')
+      const min = Math.max(0, num(a[0]))
+      r.say = `The board sleeps for ${min} minutes and uses nearly no battery. (Here 1 hour passes in 1 second.)`
+      r.out.wakes = (r.out.wakes ?? 0) + 1
+      r.out.slept = (r.out.slept ?? 0) + min
+      yield { line, wait: Math.max(20, (min / 60) * 1000) }
+      return I(0)
+    }
     case 'millis':
       return I(r.now - r.startedAt)
     case 'micros':
@@ -564,6 +574,11 @@ function* builtin(r: Runner, name: string, a: Val[], line: number): Generator<Pa
       return F(Math.pow(num(a[0]), num(a[1])))
     case 'pulseIn': {
       const echo = pinOf(r, a[0], line)
+      const turn = w.pulse?.(echo) ?? 0 // 🚰 the little wheel of a water flow sensor
+      if (turn) {
+        r.say = `One pulse took ${turn} microseconds.`
+        return I(turn)
+      }
       const cm = r.lastTrig ? w.sonar(r.lastTrig, echo) : 0
       r.say = cm ? `The echo came back after ${Math.round(cm * 58)} microseconds.` : 'No echo came back (is the sensor wired and powered?).'
       return I(Math.round(cm * 58))
@@ -645,7 +660,7 @@ function method(r: Runner, obj: string, name: string, a: Val[], line: number): V
   }
   const o = r.objects.get(obj)!
   if (o.cls === 'Phone') return phoneMethod(r, o, obj, name, a, line)
-  if (o.cls !== 'Servo' && o.cls !== 'LCD') return sensorMethod(r, o, obj, name, line)
+  if (o.cls !== 'Servo' && o.cls !== 'LCD') return sensorMethod(r, o, obj, name, a, line)
   if (o.cls === 'Servo') {
     if (name === 'attach') {
       o.pin = pinOf(r, a[0], line)
@@ -738,15 +753,65 @@ function phoneMethod(r: Runner, o: { begun?: boolean }, obj: string, name: strin
 }
 
 // the sensors with their own library: DHT11, IR remote, keypad, card reader, step counter
-function sensorMethod(r: Runner, o: { cls: ObjectClass; pin?: string; begun?: boolean }, obj: string, name: string, line: number): Val {
-  if (name === 'begin') {
+function sensorMethod(r: Runner, o: { cls: ObjectClass; pin?: string; begun?: boolean }, obj: string, name: string, a: Val[], line: number): Val {
+  if (o.cls === 'Net' || o.cls === 'Friend') noWireless(r, line)
+  if (name === 'begin' || name === 'init') {
     o.begun = true
-    r.say = { DHT: 'The DHT11 wakes up and starts measuring.', Remote: 'The IR receiver starts listening for the remote.', Keypad: 'The keypad is ready for a code.', Card: 'The card reader is ready.', Steps: 'The step counter starts counting.' }[o.cls as 'DHT'] ?? 'Ready.'
+    r.say = { DHT: 'The DHT11 wakes up and starts measuring.', Remote: 'The IR receiver starts listening for the remote.', Keypad: 'The keypad is ready for a code.', Card: 'The card reader is ready.', Steps: 'The step counter starts counting.', Compass: 'The compass wakes up.', GPS: 'The GPS starts listening for satellites.', Net: 'The board asks the internet for the time and the weather.', Friend: 'The board listens for another ESP32.' }[o.cls as 'DHT'] ?? 'Ready.'
     return I(0)
   }
-  if (!o.begun) throw new RunError(line, `Start it first: put  ${obj}.begin();  in setup().`)
+  if (!o.begun) throw new RunError(line, `Start it first: put  ${obj}.${o.cls === 'Compass' ? 'init' : 'begin'}();  in setup().`)
   const w = r.world!
   switch (o.cls) {
+    case 'Compass': {
+      const d = w.compass?.() ?? null
+      if (d === null) r.say = 'No answer from the compass. Check its power, and SDA → A4, SCL → A5.'
+      else r.say = name === 'read' ? 'The compass measures the magnetism of the Earth.' : `The compass points to ${d}°. (0 north, 90 east, 180 south, 270 west)`
+      return I(d ?? 0)
+    }
+    case 'GPS': {
+      const g = w.gps?.(o.pin!) ?? null
+      if (name === 'ready') {
+        r.say = g ? 'The GPS hears enough satellites.' : `The GPS has no place yet. It needs the sky, power, and TX → pin ${show(o.pin!)}.`
+        return I(g ? 1 : 0)
+      }
+      if (!g) {
+        r.say = 'The GPS has no place yet, so it gives 0. Ask gps.ready() first.'
+        return F(0)
+      }
+      if (name === 'metresTo') {
+        const m = metres(g.lat, g.lng, num(a[0]), num(a[1]))
+        r.say = `That place is ${Math.round(m)} metres away.`
+        return F(m)
+      }
+      const v = name === 'lat' ? g.lat : name === 'lng' ? g.lng : g.speed
+      r.say = name === 'speed' ? `The GPS says ${v.toFixed(1)} km/h.` : `${name === 'lat' ? 'North' : 'East'}: ${v.toFixed(4)} degrees.`
+      return F(v)
+    }
+    case 'Net': {
+      const n = w.net?.() ?? { minutes: 0, cities: {} }
+      if (name === 'hour' || name === 'minute') {
+        const v = name === 'hour' ? Math.floor(n.minutes / 60) % 24 : Math.floor(n.minutes % 60)
+        r.say = `The internet says: the ${name} is ${v}.`
+        return I(v)
+      }
+      const city = fmtNum(a[0])
+      const found = Object.entries(n.cities).find(([c]) => c.toLowerCase() === city.toLowerCase())
+      if (!found) throw new RunError(line, `The weather service does not know "${city}". It knows: ${Object.keys(n.cities).join(', ')}.`)
+      const v = found[1][name === 'rain' ? 1 : 0]
+      r.say = name === 'rain' ? `Chance of rain in ${found[0]}: ${v}%.` : `It is ${v} °C in ${found[0]}.`
+      return I(v)
+    }
+    case 'Friend': {
+      if (name === 'send') {
+        r.out.sent = Math.round(num(a[0]))
+        r.say = `The number ${r.out.sent} flies to the other ESP32.`
+        return I(0)
+      }
+      const f = w.friend?.() ?? { got: 0, signal: -100 }
+      r.say = name === 'signal' ? `The other ESP32 is heard with ${Math.round(f.signal)}. Nearer to 0 is stronger.` : `The last number from the other ESP32: ${f.got}.`
+      return I(Math.round(name === 'signal' ? f.signal : f.got))
+    }
     case 'DHT': {
       const d = w.dht(o.pin!)
       if (!d) {
@@ -868,7 +933,7 @@ export function stepRunner(r: Runner, w: World, now: number): void {
 // a cheap fingerprint of the outputs, to know whether to redraw
 function outputKey(r: Runner) {
   const drive = [...r.out.drive].map(([p, d]) => `${p}${d.mode === 'out' ? d.duty : 'u'}`).join()
-  return `${drive}|${[...r.out.tones].join()}|${[...r.out.servos].join()}|${r.out.lcd.join('/')}|${r.out.serial.length}:${r.out.serial[r.out.serial.length - 1] ?? ''}|${r.phoneSent}`
+  return `${drive}|${[...r.out.tones].join()}|${[...r.out.servos].join()}|${r.out.lcd.join('/')}|${r.out.serial.length}:${r.out.serial[r.out.serial.length - 1] ?? ''}|${r.phoneSent}|${r.out.sent}|${r.out.wakes}`
 }
 
 // the variables you can see in the 📦 watch, with their values

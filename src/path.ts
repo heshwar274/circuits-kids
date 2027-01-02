@@ -2,8 +2,8 @@ import { BREADBOARD } from './lessonsBreadboard'
 import { PLUS_MINUS, WIRES } from './lessonsWires'
 import { ELECTROMAGNETS, GENERATORS, MAGNETS } from './lessonsMagnets'
 import { MISSIONS } from './missions'
-import { EASY_START, MUST_TRY, SECRET_MISSIONS_ON } from './extras'
-import { SECRET_AFTER } from './secret'
+import { EASY_START, ESP_ON, MUST_TRY, PARTS_ON, SECRET_MISSIONS_ON } from './extras'
+import { ESP_IDS, NEEDS_PARTS, PART_IDS, SECRET_AFTER, SECRET_MORE } from './secret'
 import * as easy from './easy/lessons'
 import { EASY_AFTER, EASY_MISSIONS } from './easy/missions'
 import { withTries } from './mustTry'
@@ -160,6 +160,7 @@ const MAIN_PATH: PathItem[] = [
   mission('tvremote'),
   mission('doorlock'),
   mission('schoolgate'),
+  ...(PARTS_ON ? PART_IDS.map(mission) : []), // 🧰
   // Chapter 5: big projects
   lesson('learn-projects', PROJECTS),
   mission('smartroom'),
@@ -172,13 +173,17 @@ const MAIN_PATH: PathItem[] = [
   mission('dashboard'),
   mission('smartplant'),
   mission('btrobot'),
+  ...(ESP_ON ? ESP_IDS.filter((id) => PARTS_ON || !NEEDS_PARTS.includes(id)).map(mission) : []), // 📡
 ]
+
+// 🕵️ the secret missions after a mission (two of them need a new sensor, so they wait for that tick)
+const secretsAfter = (id: string) => (SECRET_MISSIONS_ON ? [...(SECRET_AFTER[id] ? [SECRET_AFTER[id]] : []), ...(SECRET_MORE[id] ?? [])].filter((x) => PARTS_ON || !NEEDS_PARTS.includes(x)) : [])
 
 // 🎮 every sensor gets its own little lesson, just before the first mission that uses it
 const withSensorLessons = MAIN_PATH.flatMap((item) => {
   const before = SENSOR_LESSON_BEFORE.filter(([, m]) => m === item.id).map(([id]) => lesson(`learn-sensor-${id}`, SENSOR_LESSONS[id]))
   // 📚 the servo is the first part that needs a library
-  return [...(item.id === 'wave' ? [lesson('learn-libraries', LIBRARIES_ARDUINO)] : []), ...before, item, ...(SECRET_MISSIONS_ON && SECRET_AFTER[item.id] ? [mission(SECRET_AFTER[item.id])] : [])]
+  return [...(item.id === 'wave' ? [lesson('learn-libraries', LIBRARIES_ARDUINO)] : []), ...before, item, ...secretsAfter(item.id).map(mission)]
 })
 
 // 📖 the missions made for the school books: one chapter per class, after the main path.
@@ -202,7 +207,9 @@ export const CAME_WITH: Record<string, string> = {
   'learn-libraries': 'wave',
   'learn-libraries-esp32': 'phonelight',
   ...(EASY_START ? { 'first-alarm': 'glow', 'fast-fan': 'learn-voltage-current', 'learn-gnd': 'learn-breadboard' } : {}),
-  ...(SECRET_MISSIONS_ON ? Object.fromEntries(Object.entries(SECRET_AFTER).map(([older, id]) => [id, older])) : {}), // 🕵️
+  ...Object.fromEntries(MAIN_PATH.flatMap((p) => secretsAfter(p.id).map((id) => [id, p.id]))), // 🕵️
+  ...(PARTS_ON ? Object.fromEntries(SENSOR_LESSON_BEFORE.filter(([, m]) => PART_IDS.includes(m)).flatMap(([l, m]) => [[`learn-sensor-${l}`, 'schoolgate'], [m, 'schoolgate']])) : {}), // 🧰
+  ...(ESP_ON ? Object.fromEntries(ESP_IDS.map((id) => [id, 'btrobot'])) : {}), // 📡
 }
 export const MAIN_STEPS = withSensorLessons.length // the first steps of PATH are the main path
 export const isBookStep = (index: number) => index >= MAIN_STEPS
